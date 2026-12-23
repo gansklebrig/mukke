@@ -21,6 +21,7 @@
 - Playlists: Oft gespielte stehen oben (ab drei Starts in 90 Tagen), danach die neuesten zuerst.
 - Herz auf der Albumseite = Lieblingsalbum. Alle zusammen findest du unter Listen › Lieblingsalben und auf „Start“; dort lassen sie sich auch gemeinsam abspielen.
 - Zu Playlist hinzufügen: Ist ein Lied schon drin, fragt Mukke nach. Bei mehreren Liedern werden die vorhandenen übersprungen, und du siehst, wie viele.
+- „Für jetzt“ und „Nach Genre mischen“: nimmt zufällig bis zu 80 passende Titel und ordnet sie nach Tempo und Tonart. Läuft schon Musik, fragt Mukke vorher: sofort abspielen oder danach anhängen.
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
 

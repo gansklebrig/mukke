@@ -155,11 +155,11 @@ class StartSeite(a: MainActivity) : Seite(a) {
         val neueSicht = a.senkrecht()
         if (a.bib.platten.isNotEmpty()) {
             neueSicht.addView(ueberschrift(a, "Für jetzt"))
-            val c = arrayListOf<View>(a.knopf("Zufallsalbum", true, R.drawable.i_wuerfel) { starte(a, "zufallsalbum") })
-            if (a.bib.favoriten.isNotEmpty()) c += a.knopf("Favoriten", bild = R.drawable.i_herz_voll) { starte(a, "fav") }
-            for (m in Mischung.STIMMUNGEN) c += a.knopf(m.name) { starte(a, "mix:${m.name}") }
-            c += a.knopf("Passt zum Laufenden", bild = R.drawable.i_blende) { starte(a, "passend") }
-            if (a.e.handpan.isNotEmpty()) c += a.knopf("Passt zur Handpan", bild = R.drawable.i_handpan) { starte(a, "handpan") }
+            val c = arrayListOf<View>(a.knopf("Zufallsalbum", true, R.drawable.i_wuerfel) { mischen(a, "Zufallsalbum", "zufallsalbum") })
+            if (a.bib.favoriten.isNotEmpty()) c += a.knopf("Favoriten", bild = R.drawable.i_herz_voll) { mischen(a, "Favoriten", "fav") }
+            for (m in Mischung.STIMMUNGEN) c += a.knopf(m.name) { mischen(a, m.name, "mix:${m.name}") }
+            c += a.knopf("Passt zum Laufenden", bild = R.drawable.i_blende) { mischen(a, "Passt zum Laufenden", "passend") }
+            if (a.e.handpan.isNotEmpty()) c += a.knopf("Passt zur Handpan", bild = R.drawable.i_handpan) { mischen(a, "Passt zur Handpan", "handpan") }
             neueSicht.addView(a.reihe(c, 20))
         } else if (a.bib.geladen && a.bib.laeuft.isEmpty()) neueSicht.addView(leer(a, R.drawable.i_platte, "Noch keine Musik", if (a.bib.darf()) "Melde dich bei Bandcamp an oder leg Musik aufs Handy. Online-Drive und Heimserver richtest du in den Einstellungen unter „Musikquellen“ ein." else "Tippe oben auf „Handy“, damit Mukke deine Musik finden darf. Online-Drive und Heimserver richtest du in den Einstellungen unter „Musikquellen“ ein."))
         // Playlists: ein Tipp spielt sofort, gedrückt halten öffnet
@@ -172,7 +172,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (lieb.isNotEmpty()) { neueSicht.addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); neueSicht.addView(cover(lieb)) }
         if (zuletzt.isNotEmpty()) { neueSicht.addView(ueberschrift(a, "Zuletzt gehört")); neueSicht.addView(cover(zuletzt)) }
         if (neu.size > 2 && zuletzt.isNotEmpty()) { neueSicht.addView(ueberschrift(a, "Neu dabei")); neueSicht.addView(cover(neu)) }
-        if (genres.size > 1) { neueSicht.addView(ueberschrift(a, "Nach Genre mischen")); neueSicht.addView(a.reihe(genres.map { g -> a.chip(g, false) { starte(a, "genre:$g") } }, 20)) }
+        if (genres.size > 1) { neueSicht.addView(ueberschrift(a, "Nach Genre mischen")); neueSicht.addView(a.reihe(genres.map { g -> a.chip(g, false) { mischen(a, g, "genre:$g") } }, 20)) }
         if (lange.size > 5 && zuletzt.isNotEmpty()) { neueSicht.addView(ueberschrift(a, "Lange nicht gehört")); neueSicht.addView(cover(lange)) }
         if (sammlung.isNotEmpty()) neueSicht.addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") })
         rest.removeAllViews(); rest.addView(neueSicht)
@@ -183,6 +183,11 @@ class StartSeite(a: MainActivity) : Seite(a) {
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }
     App.im { val l = try { Dienst.liste(w) } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Geht gerade nicht") }; return@im }; App.oben { if (l.isEmpty()) a.sp.hinweis(if (w.startsWith("mix") || w == "passend" || w == "handpan") "Dafür kennt Mukke noch zu wenige Titel – die Analyse läuft im Hintergrund" else "Da ist noch nichts drin") else a.sp.spiele(l) } } }
+/** Die Misch-Knöpfe auf „Start“: Läuft schon Musik, erst fragen – man sieht ihnen nicht an, dass sie das Laufende ablösen. */
+fun mischen(a: MainActivity, name: String, w: String) { if (!a.sp.spielt) { starte(a, w); return }
+    Blatt(a, name, "Es läuft gerade Musik.").zeile(R.drawable.i_play, "Jetzt abspielen", "löst das Laufende ab") { starte(a, w) }
+        .zeile(R.drawable.i_schlange, "Danach spielen", "hängt es ans Ende der Warteschlange") { App.im { val l = try { Dienst.liste(w) } catch (e: Exception) { emptyList() }; App.oben { if (l.isEmpty()) a.sp.hinweis("Da ist noch nichts drin") else { a.sp.ansEnde(l); a.sp.hinweis("${l.size} Titel kommen danach") } } } }
+        .zeile(R.drawable.i_zu, "Doch nicht") { }.zeigen() }
 fun teilen(a: MainActivity, titel: String, text: String) { a.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_SUBJECT, titel).putExtra(android.content.Intent.EXTRA_TEXT, text), titel)) }
 
 // ------------------------------------------------------------------ Musik (alles in einer Liste)
