@@ -55,6 +55,12 @@ class ModellTest {
         assertEquals(4, listenOrdnen(l, l.associate { it.id to 3 + it.id.toInt() }).second.size)
     }
 
+    @Test fun doppelteInPlaylistsWerdenErkannt() {
+        val drin = listOf(t(1, name = "Tau"), t(2, name = "Nebel"))
+        assertEquals(listOf(3), nochNichtDrin(drin, listOf(t(1, name = "Tau"), t(3, name = "Reif"), t(3, name = "Reif"))).map { it.nr })
+        assertTrue(nochNichtDrin(drin, listOf(t(9, name = "tau"))).isEmpty())          // dasselbe Lied aus anderer Quelle
+    }
+
     @Test fun flussUndPassend() {
         val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
         assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })

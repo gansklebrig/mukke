@@ -99,6 +99,8 @@ class StartSeite(a: MainActivity) : Seite(a) {
     /** Unter den Reihen geht es mit der ganzen Sammlung weiter – zwei Cover je Zeile, erst beim Blättern gebaut. */
     private val raster = object : BaseAdapter() {
         override fun getCount() = (alle.size + 1) / 2; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong()
+        // Zeilen selbst sind nicht wählbar (nur die Cover darin): sonst springt die Liste nach einem Tastendruck zur ersten Zeile
+        override fun isEnabled(i: Int) = false; override fun areAllItemsEnabled() = false
         override fun getView(i: Int, v: View?, eltern: ViewGroup): View {
             val z = v as? LinearLayout ?: LinearLayout(a).apply { setPadding(a.dp(10), 0, a.dp(10), 0); repeat(2) { addView(AlbumKachel(a), lp(0, SOVIEL, 1f)) } }
             for (n in 0..1) { val x = z.getChildAt(n) as AlbumKachel; val p = alle.getOrNull(i * 2 + n); x.visibility = if (p == null) View.INVISIBLE else View.VISIBLE
@@ -107,7 +109,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
     }
     override fun bauen(): View {
         saeule.addView(hinweis); saeule.addView(kacheln); saeule.addView(rest)
-        val sicht = listenSicht(a).apply { selector = android.graphics.drawable.ColorDrawable(0); addHeaderView(saeule, null, false); adapter = raster }
+        val sicht = listenSicht(a).apply { selector = android.graphics.drawable.ColorDrawable(0); addHeaderView(saeule, null, false); itemsCanFocus = true; adapter = raster }
         return a.senkrecht(kopfzeile(a, "Mukke", false, a.bild(R.drawable.i_suche, "Suchen") { a.auf(SuchSeite(a)) }, a.bild(R.drawable.i_zahnrad, "Einstellungen") { a.auf(EinstellungenSeite(a)) })).apply { addView(sicht, lp(VOLL, 0, 1f)) }
     }
     private fun kachel(bild: Int, name: String, tipp: () -> Unit, lang: (() -> Unit)? = null): Triple<View, TextView, ImageView> { val z = a.text("", 13f, F.MATT, zeilen = 1); val b = ImageView(a).apply { setImageResource(bild) }; val r = a.dp(16).toFloat()
@@ -249,6 +251,7 @@ class PlattenSeite(a: MainActivity, private val titel: String, private val leerT
     private var l = listOf<Platte>(); private val hinweis = FrameLayout(a)
     private val raster = object : BaseAdapter() {
         override fun getCount() = (l.size + 1) / 2; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong()
+        override fun isEnabled(i: Int) = false; override fun areAllItemsEnabled() = false
         override fun getView(i: Int, v: View?, eltern: ViewGroup): View {
             val z = v as? LinearLayout ?: LinearLayout(a).apply { setPadding(a.dp(10), 0, a.dp(10), 0); repeat(2) { addView(AlbumKachel(a), lp(0, SOVIEL, 1f)) } }
             for (n in 0..1) { val x = z.getChildAt(n) as AlbumKachel; val p = l.getOrNull(i * 2 + n); x.visibility = if (p == null) View.INVISIBLE else View.VISIBLE

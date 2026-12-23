@@ -56,6 +56,9 @@ fun listenOrdnen(l: List<Playliste>, laeufe: Map<Long, Int>): Pair<List<Playlist
     return Pair(oft + l.filter { it.id !in ids }.sortedWith(compareBy<Playliste> { gruppe(it) }.thenByDescending { alter(it) }), ids)
 }
 
+/** Welche von [neu] in einer Playlist mit [drin] noch fehlen – dasselbe Lied aus einer anderen Quelle zählt als vorhanden. */
+fun nochNichtDrin(drin: List<Titel>, neu: List<Titel>): List<Titel> { val ids = drin.mapTo(HashSet()) { it.id }; val lieder = drin.mapTo(HashSet()) { it.schluessel }; return neu.filter { ids.add(it.id) && lieder.add(it.schluessel) } }
+
 /** Dateiendung, die ein fremdes Gerät nennt, nur übernehmen, wenn es eine bekannte Musik-Endung ist – nie Pfadteile. */
 fun sichereEndung(e: String): String = e.trim().lowercase().takeIf { it in AUDIO_ENDUNGEN || it == "aif" || it == "aiff" } ?: "mp3"
 

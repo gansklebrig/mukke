@@ -31,7 +31,15 @@ fun plattenMenue(a: MainActivity, p: Platte) { val b = Blatt(a, p.haupt.name, p.
 fun anhoeren(a: MainActivity, l: List<Titel>) { val n = App.analyse.wuenschen(l)
     a.sp.hinweis(if (n == 0) "Die kennt Mukke schon alle" else "$n Titel werden angehört" + if (l.any { !a.bib.istOffline(it) } && !App.quellen.wlan()) ", sobald WLAN da ist" else "") }
 fun inListe(a: MainActivity, l: List<Titel>) { val b = Blatt(a, "Zu Playlist hinzufügen", if (l.size == 1) l[0].name else "${l.size} Titel"); b.zeile(R.drawable.i_plus, "Neue Playlist") { a.eingabeFeld("Neue Playlist", "", "Name") { n -> a.bib.listeNeu(n, l.map { it.id }); a.sp.hinweis("„$n“ angelegt") } }
-    for (p in a.bib.listen.filter { it.herkunft == "eigen" }) b.zeile(R.drawable.i_listen, p.name, "${p.titel.size} Titel") { val neu = l.map { it.id }.filter { it !in p.titel }; a.bib.listeSetzen(p, p.titel + neu); a.sp.hinweis(if (neu.isEmpty()) "Ist schon drin" else "In „${p.name}“") }; b.zeigen() }
+    for (p in a.bib.listen.filter { it.herkunft == "eigen" }) b.zeile(R.drawable.i_listen, p.name, "${p.titel.size} Titel") { val neu = nochNichtDrin(a.bib.finden(p.titel), l); val schon = l.size - neu.size
+        fun dazu(x: List<Titel>, text: String) { a.bib.listeSetzen(p, p.titel + x.map { it.id }); a.sp.hinweis(text) }
+        when {
+            schon == 0 -> dazu(l, "In „${p.name}“")
+            // ein einzelnes Lied, das schon drin ist: nachfragen
+            l.size == 1 -> Blatt(a, "Schon in „${p.name}“", "„${l[0].name}“ ist dort bereits drin.").zeile(R.drawable.i_zu, "Nicht nochmal hinzufügen") { }.zeile(R.drawable.i_plus, "Trotzdem ein zweites Mal hinzufügen") { dazu(l, "Nochmal in „${p.name}“") }.zeigen()
+            neu.isEmpty() -> a.sp.hinweis("Alle ${l.size} Titel sind schon in „${p.name}“")
+            else -> dazu(neu, "${neu.size} Titel in „${p.name}“ · $schon waren schon drin und wurden übersprungen")
+        } }; b.zeigen() }
 fun listenMenue(a: MainActivity, p: Playliste) { val l = a.bib.finden(p.titel); val b = Blatt(a, p.name, "${p.titel.size} Titel")
     b.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { a.sp.ansEnde(l) }.zeile(R.drawable.i_laden, "Offline verfügbar machen", "nur die Titel dieser Playlist") { val n = App.lader.titel(l); a.sp.hinweis(if (n == 0) "Alles schon auf dem Handy" else "$n Titel werden geladen") }
     b.zeile(R.drawable.i_blende, "Anhören lassen", "Tempo, Tonart und kluge Übergänge für diese Titel") { anhoeren(a, l) }
@@ -59,7 +67,7 @@ class ListenSeite(a: MainActivity) : Seite(a) {
             if (spielen != null) addView(a.bild(R.drawable.i_play, "$name abspielen", F.GOLD, 42, 12) { spielen() })
             setOnClickListener { tipp() }; if (lang != null) setOnLongClickListener { lang(); true } } }
     /** Zwei Kacheln je Zeile: halb so viel Blättern. */
-    private fun paare(l: List<View>) { val m = a.dp(4); for (p in l.chunked(2)) s.addView(LinearLayout(a).apply { setPadding(a.dp(12), 0, a.dp(12), 0); for (v in p) addView(v, lp(0, VOLL, 1f, m, m, m, m)); if (p.size == 1) addView(View(a), lp(0, 1, 1f, m, m, m, m)) }) }
+    private fun paare(l: List<View>) { val m = a.dp(4); for (p in l.chunked(2)) s.addView(LinearLayout(a).apply { setPadding(a.dp(12), 0, a.dp(12), 0); for (v in p) addView(v, lp(0, VOLL, 1f, m, m, m, m)); if (p.size == 1) addView(View(a), lp(0, VOLL, 1f, m, m, m, m)) }) }
 
     override fun auffrischen() { val n = "${a.bib.listen.map { "${it.id}${it.name}${it.titel.size}" }}|${a.bib.oftListen}|${a.bib.favoriten.size}|${a.bib.herzAlben.size}|${App.lader.auftraege.size}|${App.lader.stand?.name}"; if (n == stand) return; stand = n; s.removeAllViews()
         paare(listOf(
