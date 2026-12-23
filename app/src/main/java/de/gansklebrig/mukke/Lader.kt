@@ -103,7 +103,7 @@ class Lader(private val ctx: Context) {
             for ((i, t) in l.withIndex()) {
                 if (App.bib.istOffline(t)) continue
                 platz(ziel, 60_000_000)
-                val o = File(ziel, sauberName((if (t.nr > 0) "%02d ".format(t.nr % 1000) else "") + "${t.kuenstler} - ${t.name}", 150) + "." + t.pfad.ifEmpty { "mp3" })
+                val o = File(ziel, sauberName((if (t.nr > 0) "%02d ".format(t.nr % 1000) else "") + "${t.kuenstler} - ${t.name}", 150) + "." + sichereEndung(t.pfad))
                 val teil = File(zwischen, "t-" + t.id.hashCode())
                 val adr = if (t.quelle == Quelle.SERVER) App.quellen.server()!!.original(t.ort) else App.quellen.strom(t)
                 if (!Netz.laden(adr, teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }

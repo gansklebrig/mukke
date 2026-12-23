@@ -111,8 +111,10 @@ class Dienst : MediaBrowserService() {
 
     // ---- Durchblättern (Android Auto, Uhr …) ----
     override fun onGetRoot(paket: String, uid: Int, hints: Bundle?): BrowserRoot? {
+        // den Paketnamen nennt der Anrufer selbst: er muss auch wirklich zu ihm gehören
+        if (uid != 1000 && packageManager.getPackagesForUid(uid)?.contains(paket) != true) return null
         val system = try { packageManager.getApplicationInfo(paket, 0).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 } catch (_: Exception) { false }
-        val darf = uid == android.os.Process.myUid() || uid == 1000 || system || paket.startsWith("com.google.android.")
+        val darf = uid == android.os.Process.myUid() || uid == 1000 || system
         if (!darf) return null
         if (hints?.getBoolean(BrowserRoot.EXTRA_RECENT) == true) return BrowserRoot("neulich", Bundle().apply { putBoolean(BrowserRoot.EXTRA_RECENT, true) })
         return BrowserRoot("start", null)

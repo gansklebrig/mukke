@@ -1,1 +1,1 @@
-Die erste Fassung: Musik vom Handy, von Bandcamp, vom Online-Drive und vom Heimserver in einer App. Mit klugen Übergängen, Plattenkiste, Offline-Downloads, Songtexten, Widgets und Anlage im WLAN.
+Mehr Sicherheit: Passwörter gehen nie unverschlüsselt ins offene Internet, Updates werden zusätzlich auf deinen Schlüssel geprüft, fremde Apps und Geräte haben weniger Zugriff.

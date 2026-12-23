@@ -44,6 +44,19 @@ fun sauberName(s: String, laenge: Int = 90): String =
 
 val AUDIO_ENDUNGEN = setOf("mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "oga", "mka")
 
+/** Dateiendung, die ein fremdes Gerät nennt, nur übernehmen, wenn es eine bekannte Musik-Endung ist – nie Pfadteile. */
+fun sichereEndung(e: String): String = e.trim().lowercase().takeIf { it in AUDIO_ENDUNGEN || it == "aif" || it == "aiff" } ?: "mp3"
+
+/** Adresse im eigenen Netz (oder Tailscale)? Dort darf unverschlüsselt gesprochen werden. */
+fun imHeimnetz(url: String): Boolean {
+    val h = try { java.net.URI(url).host } catch (_: Exception) { null } ?: return false
+    if (h == "localhost" || h.endsWith(".local") || h.endsWith(".fritz.box") || h.endsWith(".lan") || h.endsWith(".ts.net") || !h.contains('.')) return true
+    val t = h.split('.').map { it.toIntOrNull() ?: return false }; if (t.size != 4 || t.any { it !in 0..255 }) return false
+    return t[0] == 10 || t[0] == 127 || (t[0] == 192 && t[1] == 168) || (t[0] == 172 && t[1] in 16..31) || (t[0] == 100 && t[1] in 64..127) || (t[0] == 169 && t[1] == 254)
+}
+/** Passwörter nie unverschlüsselt durchs offene Internet schicken. */
+fun nurSicher(url: String) { if (!url.startsWith("https://") && !imHeimnetz(url)) throw QuellFehler("Unverschlüsselt geht nur im Heimnetz – bitte eine Adresse mit https:// nehmen") }
+
 /** Gleiche Platten aus verschiedenen Quellen zusammenlegen; die Fassung mit der besten Quelle steht vorn. */
 fun zusammenlegen(alben: List<Album>): List<Platte> = alben.groupBy { it.schluessel }.values.map { l ->
     val s = l.sortedBy { it.quelle.ordinal }; Platte(s[0], s)

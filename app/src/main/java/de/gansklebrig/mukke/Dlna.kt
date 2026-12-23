@@ -79,7 +79,7 @@ class Sender {
     fun adresse(ip: String) = "http://$ip:$port/$wort/mukke.wav"
     val anzahl: Int get() = hoerer.size
 
-    init { Thread({ while (!zu) try { val s = server.accept(); Thread({ bedienen(s) }, "mukke-hoerer").apply { isDaemon = true; start() } } catch (_: IOException) { if (zu) break } }, "mukke-sender").apply { isDaemon = true; start() } }
+    init { Thread({ while (!zu) try { val s = server.accept(); if (hoerer.size >= 4 || !s.inetAddress.let { it.isSiteLocalAddress || it.isLoopbackAddress }) { s.close(); continue }; Thread({ bedienen(s) }, "mukke-hoerer").apply { isDaemon = true; start() } } catch (_: IOException) { if (zu) break } }, "mukke-sender").apply { isDaemon = true; start() } }
 
     private fun bedienen(s: Socket) = s.use { k ->
         try {

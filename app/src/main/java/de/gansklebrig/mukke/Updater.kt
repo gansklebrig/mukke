@@ -43,13 +43,20 @@ object Updater {
 
     private fun apkFile(ctx: Context, code: Long) = File(ctx.cacheDir, "update-$code.apk")
 
+    /** Nur Dateien annehmen, die mit demselben Schlüssel unterschrieben sind wie diese App. */
+    private fun gleicherSchluessel(ctx: Context, f: File): Boolean {
+        val was = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        fun s(p: android.content.pm.PackageInfo?) = p?.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() ?: emptySet()
+        val ich = s(ctx.packageManager.getPackageInfo(ctx.packageName, was)); return ich.isNotEmpty() && ich == s(ctx.packageManager.getPackageArchiveInfo(f.path, was))
+    }
+
     /** Liegt genau diese Version schon vollständig heruntergeladen vor (und ist ein lesbares Paket)? */
     fun cached(ctx: Context, info: UpdateInfo): File? {
         val f = apkFile(ctx, info.versionCode)
         if (!f.exists() || f.length() < 100_000) return null
         val pi = ctx.packageManager.getPackageArchiveInfo(f.path, 0) ?: return null
         val code = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        return if (pi.packageName == ctx.packageName && code == info.versionCode) f else null
+        return if (pi.packageName == ctx.packageName && code == info.versionCode && gleicherSchluessel(ctx, f)) f else null
     }
 
     /**

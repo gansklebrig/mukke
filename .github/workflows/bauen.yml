@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: bau-${{ github.ref }}
@@ -19,12 +19,12 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       signiert: ${{ steps.ver.outputs.signiert }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Berechtigungen prüfen
         run: python3 tools/erlaubnis-pruefen.py
@@ -54,7 +54,7 @@ jobs:
           if [ -n "$MUKKE_KEY" ]; then echo "signiert=ja" >> "$GITHUB_OUTPUT"; else echo "signiert=nein" >> "$GITHUB_OUTPUT"; echo "::warning::Secret MUKKE_KEY fehlt – nur Probebau, kein Release"; fi
           cp app/build/outputs/apk/release/app-release.apk Mukke.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Mukke
           path: Mukke.apk
@@ -62,11 +62,13 @@ jobs:
   # Emulator: bedient die App wirklich und legt Bericht + Bildschirmfotos im Zweig „testbericht“ ab
   test:
     needs: bauen
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Mukke
       - name: KVM freischalten
@@ -76,7 +78,7 @@ jobs:
       - name: Werkzeuge
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q numpy mutagen
       - name: Emulator-Test
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: google_apis
@@ -102,10 +104,12 @@ jobs:
   ausgabe:
     if: github.ref == 'refs/heads/main' && needs.bauen.outputs.signiert == 'ja'
     needs: [bauen, test]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Mukke
       - name: version.json
@@ -118,7 +122,7 @@ jobs:
           json.dump({"versionCode": 100 + int(v.split(".")[-1]), "versionName": v, "apk": f"https://github.com/gansklebrig/mukke/releases/download/v{v}/Mukke.apk",
                      "sha256": hashlib.sha256(open("Mukke.apk", "rb").read()).hexdigest(), "notes": neu[:900]}, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           PY
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ needs.bauen.outputs.version }}
           name: Mukke ${{ needs.bauen.outputs.version }}

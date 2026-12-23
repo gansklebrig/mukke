@@ -58,7 +58,7 @@ private fun holeVomZynthian(a: MainActivity, z: Zynthian, p: Zynthian.Liste) { a
     val t = z.titel(p.ids); val o = java.io.File(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC), "Mukke/Zynthian"), sauberName(p.name)); val neu = ArrayList<String>()
     fun ids() = zuordnen(a, t.map { M3u.Eintrag(it.datei, it.kuenstler, it.name, it.dauerS) })
     val l = a.bib.sichtbar(emptySet()); val s = l.associateBy { it.schluessel }; val n = l.groupBy { normTitel(it.name) }
-    for (x in t) if (M3u.finden(M3u.Eintrag("", x.kuenstler, x.name, x.dauerS), s, n) == null && x.datei.isNotEmpty()) { o.mkdirs(); val f = java.io.File(o, sauberName(x.datei.substringBeforeLast('.'), 140) + "." + x.datei.substringAfterLast('.')); if (!f.isFile || f.length() != x.groesse) { f.delete(); Netz.laden(z.datei(x.id), f) }; neu += f.path }
+    for (x in t) if (M3u.finden(M3u.Eintrag("", x.kuenstler, x.name, x.dauerS), s, n) == null && x.datei.isNotEmpty()) { o.mkdirs(); val f = java.io.File(o, sauberName(x.datei.substringBeforeLast('.'), 140) + "." + sichereEndung(x.datei.substringAfterLast('.'))); if (!f.isFile || f.length() != x.groesse) { f.delete(); Netz.laden(z.datei(x.id), f) }; neu += f.path }
     if (neu.isNotEmpty()) { val w = java.util.concurrent.CountDownLatch(neu.size); android.media.MediaScannerConnection.scanFile(a, neu.toTypedArray(), null) { _, _ -> w.countDown() }; w.await(60, java.util.concurrent.TimeUnit.SECONDS); a.bib.lokalLesen() }
     val x = ids(); a.bib.listeNeu(p.name, x); App.oben { a.sp.hinweis("„${p.name}“: ${x.size} von ${t.size} Titeln, ${neu.size} neu geladen") } } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Ging nicht") } } } }
 

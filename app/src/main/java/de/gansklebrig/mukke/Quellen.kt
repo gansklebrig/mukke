@@ -23,6 +23,7 @@ class Subsonic(adresse: String, private val nutzer: String, private val wort: St
     fun url(weg: String, vararg p: Pair<String, Any>) = "$basis/rest/$weg?u=${kodiert(nutzer)}&t=$zeichen&s=$salz&v=1.16.1&c=Mukke&f=json" + p.joinToString("") { "&${it.first}=${kodiert(it.second.toString())}" }
 
     private fun ruf(weg: String, vararg p: Pair<String, Any>): Map<*, *> {
+        nurSicher(basis)
         val a = try { web.ruf(url(weg, *p), wartenMs = 60_000) } catch (_: Exception) { throw QuellFehler("Heimserver nicht erreichbar") }
         if (a.code != 200) throw QuellFehler("Heimserver meldet ${a.code}")
         val r = try { map(map(Json.lesen(a.text))?.get("subsonic-response")) } catch (_: Exception) { null } ?: throw QuellFehler("Unter der Adresse antwortet kein Musikserver")
@@ -104,6 +105,7 @@ class WebDav(adresse: String, private val nutzer: String, private val wort: Stri
     private class Stueck(val href: String, val ordner: Boolean, val groesse: Long, val zeit: Long)
 
     private fun ordner(url: String): List<Stueck> {
+        nurSicher(url)
         val a = try { web.ruf(url, "PROPFIND", kopf + mapOf("Depth" to "1", "Content-Type" to "application/xml"), """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>""", 60_000) }
             catch (e: java.io.IOException) { throw QuellFehler("Laufwerk nicht erreichbar") }
         when (a.code) { 207, 200 -> {}; 401, 403 -> throw QuellFehler("Name oder Passwort stimmt nicht"); 404 -> throw QuellFehler("Den Ordner gibt es auf dem Laufwerk nicht"); else -> throw QuellFehler("Laufwerk meldet ${a.code}") }
@@ -122,7 +124,8 @@ class WebDav(adresse: String, private val nutzer: String, private val wort: Stri
         }
     }
 
-    private fun ganz(href: String) = if (href.startsWith("http")) href else wurzel + href
+    /** Nennt der Server eine fremde Adresse, bleibt es trotzdem beim eigenen: sonst ginge das Passwort dorthin. */
+    private fun ganz(href: String) = if (href.startsWith("http")) wurzel + href.substringAfter("://").let { "/" + it.substringAfter("/", "") } else wurzel + href
     private fun klar(href: String): String = java.net.URLDecoder.decode(href.replace("+", "%2B"), "UTF-8")
 
     fun pruefen() { ordner(start) }

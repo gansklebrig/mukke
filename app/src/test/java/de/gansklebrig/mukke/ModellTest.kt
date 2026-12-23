@@ -36,6 +36,15 @@ class ModellTest {
         val x = t(1, name = "Tau"); assertEquals(x, M3u.finden(M3u.Eintrag("", "", "tau", 0), emptyMap(), mapOf("tau" to listOf(x))))
     }
 
+    @Test fun sicherheit() {
+        assertEquals("mp3", sichereEndung("/../../boese")); assertEquals("flac", sichereEndung("FLAC")); assertEquals("mp3", sichereEndung("apk"))
+        for (u in listOf("http://192.168.0.42:4533", "http://100.101.1.2:4533", "http://zynthian.local:8091", "http://server:1")) assertTrue(u, imHeimnetz(u))
+        for (u in listOf("http://8.8.8.8", "http://172.32.0.1", "http://beispiel.de/dav", "http://192.168.0.1.boese.de")) assertFalse(u, imHeimnetz(u))
+        try { nurSicher("http://beispiel.de"); assertTrue(false) } catch (e: QuellFehler) { }; nurSicher("https://beispiel.de")
+        val w = Attrappe { _, _, _ -> Antwort(207, "<d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>http://boese.de/dav/a.mp3</d:href></d:response></d:multistatus>") }
+        assertEquals("https://nc.de/dav/a.mp3", WebDav("https://nc.de/dav", "a", "b", w).alles().titel[0].ort)
+    }
+
     @Test fun flussUndPassend() {
         val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
         assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })

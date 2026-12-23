@@ -49,3 +49,9 @@ Android Auto zeigt Apps von außerhalb des Play Stores erst nach einem Schalter:
 
 ## Widgets
 **Einstellungen › Bedienung › Widget auf den Startbildschirm legen**, oder lange auf den Startbildschirm drücken. Die linke Taste ist frei belegbar. Playlists legst du über ihr Menü auf das große Widget.
+
+## Sicherheit
+- Passwörter liegen verschlüsselt auf dem Handy. Bandcamp- und Microsoft-Passwörter sieht Mukke nie.
+- Zum Heimserver und zu Laufwerken geht es ohne `https://` nur im eigenen Netz oder über Tailscale.
+- Updates werden nur angenommen, wenn sie mit dem festen Schlüssel unterschrieben sind. Darum das GitHub-Konto mit Zwei-Faktor-Anmeldung schützen.
+- Der Heimserver sollte nicht direkt aus dem Internet erreichbar sein (keine Portfreigabe im Router).
