@@ -64,6 +64,7 @@ class Einstellungen(ctx: Context) {
     var davAdresse by text(""); var davName by text(""); var davWort by geheim()
     var odKennung by text(""); var odOrdner by text("Musik"); var odErneuern by geheim()
     var zynthian by text("")
+    var scKennung by geheim(); var scGeheim by geheim(); var scErneuern by geheim(); var scStand by geheim(); var scPruef by geheim(); var scName by text("")
     var bcStand by zahl(0); var serverStand by zahl(0); var driveStand by zahl(0)
 
     // Bedienung (frei belegbar)

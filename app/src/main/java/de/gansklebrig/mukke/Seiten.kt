@@ -95,6 +95,8 @@ class StartSeite(a: MainActivity) : Seite(a) {
     private var stand = ""; private var holt = false
     override fun bauen(): View {
         for (paar in listOf(listOf(Quelle.LOKAL, Quelle.BANDCAMP), listOf(Quelle.DRIVE, Quelle.SERVER))) kacheln.addView(a.waagrecht().apply { for (q in paar) addView(kachel(q), lp(0, a.dp(96), 1f, a.dp(6), a.dp(6), a.dp(6), a.dp(6))) })
+        val r = a.dp(16).toFloat()
+        kacheln.addView(a.menueZeile(R.drawable.i_wolke, "SoundCloud", "Likes und Playlists, spielt in der SoundCloud-App") { a.auf(SoundCloudSeite(a)) }.apply { background = tippbar(flaeche(F.FLAECHE, r, F.LINIE, a.dp(1)), r); setPadding(a.dp(15), a.dp(10), a.dp(12), a.dp(10)) }, lp(VOLL, SOVIEL, l = a.dp(6), o = a.dp(6), r = a.dp(6), u = a.dp(6)))
         saeule.addView(hinweis); saeule.addView(kacheln); saeule.addView(rest)
         return a.senkrecht(kopfzeile(a, "Mukke", false, a.bild(R.drawable.i_suche, "Suchen") { a.auf(SuchSeite(a)) }, a.bild(R.drawable.i_zahnrad, "Einstellungen") { a.auf(EinstellungenSeite(a)) })).apply { addView(ScrollView(a).apply { addView(saeule); isVerticalScrollBarEnabled = false }, lp(VOLL, 0, 1f)) }
     }

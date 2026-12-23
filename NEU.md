@@ -1,1 +1,1 @@
-Mehr Sicherheit: Passwörter gehen nie unverschlüsselt ins offene Internet, Updates werden zusätzlich auf deinen Schlüssel geprüft, fremde Apps und Geräte haben weniger Zugriff.
+Neu: SoundCloud-Bereich auf „Start“. Deine Likes und Playlists durchsuchen, ein Tipp öffnet sie in der SoundCloud-App.

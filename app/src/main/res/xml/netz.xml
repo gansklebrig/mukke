@@ -8,5 +8,7 @@
         <domain includeSubdomains="true">github.com</domain>
         <domain includeSubdomains="true">microsoft.com</domain>
         <domain includeSubdomains="true">lrclib.net</domain>
+        <domain includeSubdomains="true">soundcloud.com</domain>
+        <domain includeSubdomains="true">sndcdn.com</domain>
     </domain-config>
 </network-security-config>

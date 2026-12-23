@@ -11,7 +11,7 @@ android {
         minSdk = 29          // Android 10 und neuer
         targetSdk = 35
         // Hauptversion von Hand pflegen; die Build-Nummer hängt GitHub bei jedem Bau an.
-        val basisVersion = "1.0"
+        val basisVersion = "1.1"
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
         versionCode = 100 + run
         versionName = "$basisVersion.$run"

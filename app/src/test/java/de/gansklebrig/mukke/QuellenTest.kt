@@ -82,6 +82,20 @@ class QuellenTest {
         val b = o.alles("Meine Musik", { "z" }); assertEquals("Echt", b.titel[0].name); assertEquals("od:D1", b.titel[0].id); assertEquals("od:B1", b.alben[0].cover)
     }
 
+    @Test fun soundcloud() {
+        val w = Attrappe { _, u, k -> when {
+            u.endsWith("/oauth/token") -> if (k!!.contains("code=gut") || k.contains("refresh_token=r1")) Antwort(200, """{"access_token": "z", "refresh_token": "r2", "expires_in": 3599}""") else Antwort(400, """{"error": "invalid_grant"}""")
+            u.contains("/me/likes/tracks") && !u.contains("cursor") -> Antwort(200, """{"collection": [{"kind": "track", "title": "Lied", "duration": 65000, "artwork_url": "https://i1.sndcdn.com/a-large.jpg", "permalink_url": "https://soundcloud.com/x/lied", "user": {"username": "X"}}, {"title": "Falsch", "permalink_url": "https://soundcloud.com.boese.de/x"}], "next_href": "https://api.soundcloud.com/me/likes/tracks?cursor=2"}""")
+            u.contains("cursor=2") -> Antwort(200, """{"collection": [], "next_href": null}""")
+            else -> Antwort(401, "") } }
+        val s = SoundCloud("id&1", "geheim", w); val u = s.anmeldeAdresse("st", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        assertTrue(u, u.contains("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") && u.contains("client_id=id%261") && !u.contains("geheim"))       // Beispiel aus RFC 7636
+        assertEquals("r2", s.tauschen("gut", "p").erneuern); assertEquals("z", s.erneuern("r1").zugang)
+        try { s.erneuern("alt"); assertTrue(false) } catch (e: ScAbgemeldet) { }
+        val a = s.seite(SoundCloud.LIKES, "z"); assertEquals(listOf("Lied"), a.eintraege.map { it.name }); assertEquals("X", a.eintraege[0].von); assertEquals(65000L, a.eintraege[0].dauerMs); assertNull(s.seite(a.weiter!!, "z").weiter)
+        try { s.seite("https://boese.de/x", "z"); assertTrue(false) } catch (e: QuellFehler) { }; assertTrue(w.log.none { it.contains("boese") })
+    }
+
     @Test fun songtexte() {
         val t = lrcLesen("[ar:x]\n[00:12.50][00:40.00]Refrain\n[00:01.2]Los\n", "t")!!; assertTrue(t.mitZeiten); assertEquals(listOf(1200L, 12500L, 40000L), t.zeilen.map { it.first }); assertEquals("Refrain", t.zeilen[t.zeileBei(13000)].second); assertEquals(-1, t.zeileBei(0))
         assertTrue(!lrcLesen("nur\ntext", "t")!!.mitZeiten); assertNull(lrcLesen("\n\n", "t"))

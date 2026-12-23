@@ -52,7 +52,10 @@ class Bilder(private val ctx: Context) {
         if (cover.isEmpty() || cover in fehlt) return null
         val b = try {
             if (cover.startsWith("bild:")) ctx.contentResolver.loadThumbnail(ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, cover.substring(5).toLong()), Size(s, s), null)
-            else {
+            else if (cover.contains(".sndcdn.com/")) {                 // SoundCloud: nichts auf dem Handy ablegen
+                val c = java.net.URL(cover.replace("-large.", if (s <= 200) "-t200x200." else "-t500x500.")).openConnection() as java.net.HttpURLConnection; c.connectTimeout = 12_000; c.readTimeout = 20_000
+                try { c.inputStream.use { it.readBytes() }.let { BitmapFactory.decodeByteArray(it, 0, it.size) } } finally { c.disconnect() }
+            } else {
                 val f = File(ordner, "%08x%08x_%d".format(cover.hashCode(), cover.reversed().hashCode(), if (s <= 480) 480 else 1000))
                 if (!f.isFile) { val t = File(f.path + "." + System.nanoTime()); if (Netz.laden(adresse(cover, s), t)) t.renameTo(f) else t.delete() }
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)

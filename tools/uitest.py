@@ -153,6 +153,10 @@ def main():
     klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); klick("Start"); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
     klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
 
+    # SoundCloud: Bereich, Einrichten, und eine untergeschobene Anmeldung wird abgewiesen
+    klick("Start"); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck(); n6 = len(echos())
+    adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x' {PKG}"); pruefe("Fremde SoundCloud-Anmeldung abgewiesen", bool(warte("kam nicht von Mukke", 10, n6))); zurueck()
+
     # Bandcamp: kommt die echte Anmeldeseite im eingebauten Browser?
     klick("Start"); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); klick("Schließen")
 
