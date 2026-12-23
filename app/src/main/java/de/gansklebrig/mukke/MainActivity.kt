@@ -57,6 +57,8 @@ class MainActivity : Activity() {
         for ((k, n, b) in listOf(Triple("start", "Start", R.drawable.i_start), Triple("musik", "Musik", R.drawable.i_note), Triple("kiste", "Kiste", R.drawable.i_kiste), Triple("listen", "Listen", R.drawable.i_listen))) leiste.addView(senkrecht().apply {
             gravity = Gravity.CENTER; tag = k; background = tippbar(null, dp(28).toFloat()); contentDescription = n; isFocusable = true
             addView(ImageView(context).apply { setImageResource(b) }, lp(dp(24), dp(24))); addView(text(n, 11f), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { zuTab(k) } }, lp(0, dp(60), 1f))
+        leiste.addView(senkrecht().apply { gravity = Gravity.CENTER; tag = "suche"; background = tippbar(null, dp(28).toFloat()); contentDescription = "Suche"; isFocusable = true
+            addView(ImageView(context).apply { setImageResource(R.drawable.i_suche); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(text("Suche", 11f, F.MATT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { if (oben() !is SuchSeite) auf(SuchSeite(this@MainActivity)) } }, lp(0, dp(60), 1f))
         saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(mini.v); addView(leiste) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
         setContentView(rahmen)
@@ -71,8 +73,8 @@ class MainActivity : Activity() {
     var raender = intArrayOf(0, 0, 0, 0); private set
     var updateDa: UpdateInfo? = null
 
-    override fun onStart() { super.onStart(); bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); neuBib(); neuSpieler(); App.lader.starten() }
-    override fun onStop() { super.onStop(); bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
+    override fun onStart() { super.onStart(); sp.zeiger = { s, r -> meldung(s, r) }; bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); neuBib(); neuSpieler(); App.lader.starten() }
+    override fun onStop() { super.onStop(); sp.zeiger = null; bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i); if (i.action == Intent.ACTION_MAIN && AnmeldeActivity.offen) anmelden() }
     private fun absichtLesen(i: Intent?) {
         i?.data?.let { u -> if (u.scheme == "mukke" && u.host == "soundcloud") { i.data = null; rahmen.post { ScSitzung.zurueck(this, u) }; return } }
@@ -87,13 +89,14 @@ class MainActivity : Activity() {
         if (tab == k && stapel.isEmpty()) return
         tastaturWeg(); stapel.clear(); tab = k; e.ansicht = k
         val s = haupt.getOrPut(k) { when (k) { "musik" -> MusikSeite(this); "kiste" -> KisteSeite(this); "listen" -> ListenSeite(this); else -> StartSeite(this) } }
-        tausch(s, 0); for (i in 0 until leiste.childCount) (leiste.getChildAt(i) as LinearLayout).let { x -> val an = x.tag == k; (x.getChildAt(0) as ImageView).farbe(if (an) F.GOLD else F.MATT); (x.getChildAt(1) as TextView).setTextColor(if (an) F.GOLD else F.MATT); x.isSelected = an }
+        tausch(s, 0); for (i in 0 until leiste.childCount) (leiste.getChildAt(i) as LinearLayout).takeIf { it.tag != "suche" }?.let { x -> val an = x.tag == k; (x.getChildAt(0) as ImageView).farbe(if (an) F.GOLD else F.MATT); (x.getChildAt(1) as TextView).setTextColor(if (an) F.GOLD else F.MATT); x.isSelected = an }
     }
     fun auf(s: Seite) { tastaturWeg(); if (spielerSeite != null) spielerZu(); stapel += s; tausch(s, 1) }
 
     private fun tausch(s: Seite, richtung: Int) {
         val alt = if (inhalt.childCount > 0) inhalt.getChildAt(inhalt.childCount - 1) else null
         if (alt === s.v) return
+        auswahl?.auswahlWeg()
         (s.v.parent as? FrameLayout)?.removeView(s.v)
         s.v.animate().cancel(); inhalt.addView(s.v, FrameLayout.LayoutParams(VOLL, VOLL)); s.gezeigt(); s.auffrischen()
         s.v.alpha = 0f; s.v.translationX = richtung * dp(28).toFloat(); s.v.animate().alpha(1f).translationX(0f).setDuration(170).start()
@@ -101,12 +104,47 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java") override fun onBackPressed() {
+        if (auswahl != null) { auswahl?.auswahlWeg(); return }
         if (spielerSeite != null) { if (!spielerSeite!!.zurueck()) spielerZu(); return }
         if (oben()?.zurueck() == true) return
         if (stapel.isNotEmpty()) { tastaturWeg(); stapel.removeAt(stapel.size - 1); oben()?.let { tausch(it, -1) }; return }
         if (tab != "start") zuTab("start") else moveTaskToBack(true)
     }
     fun zurueck() { @Suppress("DEPRECATION") onBackPressed() }
+
+    // ---- Hinweis-Leiste unten, auf Wunsch mit „Rückgängig“ ----
+    private var meldeText: TextView? = null; private var meldeKnopf: TextView? = null; private var meldeFeld: LinearLayout? = null; private var meldeTat: (() -> Unit)? = null
+    private val meldeWeg = Runnable { meldeFeld?.animate()?.alpha(0f)?.setDuration(160)?.withEndAction { meldeFeld?.visibility = View.GONE; meldeTat = null }?.start() }
+    private fun meldung(s: String, rueck: (() -> Unit)?) {
+        val f = meldeFeld ?: waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; background = flaeche(F.FLAECHE2, dp(14).toFloat(), 0x66C9A961, dp(1)); setPadding(dp(16), dp(4), dp(6), dp(4)); minimumHeight = dp(48); isClickable = true
+            meldeText = text("", 14f, F.TEXT).also { addView(it, lp(0, SOVIEL, 1f)) }
+            meldeKnopf = text("Rückgängig", 14f, F.GOLD, MITTEL).apply { gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(12), 0, dp(12), 0); background = tippbar(null, dp(20).toFloat()); isFocusable = true
+                setOnClickListener { val t = meldeTat; meldeTat = null; rahmen.removeCallbacks(meldeWeg); meldeFeld?.visibility = View.GONE; t?.invoke() } }.also { addView(it) }
+            rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); meldeFeld = this }
+        (f.layoutParams as FrameLayout.LayoutParams).setMargins(dp(14) + raender[0], 0, dp(14) + raender[2], raender[3] + dp(if (spielerSeite != null) 20 else 138)); f.requestLayout()
+        meldeText?.text = s; meldeTat = rueck; meldeKnopf?.visibility = if (rueck != null) View.VISIBLE else View.GONE
+        f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck != null) 6000 else 2300)
+    }
+
+    // ---- Mehrfachauswahl: Leiste mit dem, was man mit den gewählten Titeln tun kann ----
+    private var auswahl: TitelListe? = null; private var wahlFeld: LinearLayout? = null; private var wahlText: TextView? = null
+    private fun wahlKnopf(b: Int, s: String, f: (List<Titel>, TitelListe) -> Unit) = senkrecht().apply { gravity = Gravity.CENTER; background = tippbar(null, dp(20).toFloat()); contentDescription = s; isFocusable = true
+        addView(ImageView(context).apply { setImageResource(b); farbe(F.GOLD) }, lp(dp(22), dp(22))); addView(text(s, 11f, F.TEXT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { auswahl?.let { l -> f(l.gewaehlteTitel(), l) } } }
+    fun auswahlNeu(l: TitelListe) {
+        if (auswahl != null && auswahl !== l) { val alt = auswahl; auswahl = null; alt?.auswahlWeg() }
+        val n = l.gewaehlt.size
+        if (n == 0) { if (auswahl === l) { auswahl = null; wahlFeld?.visibility = View.GONE }; return }
+        auswahl = l
+        val f = wahlFeld ?: senkrecht().apply { background = flaeche(F.FLAECHE2, 0f, 0x66C9A961, dp(1)); isClickable = true
+            wahlText = text("", 13f, F.MATT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(2)) }.also { addView(it) }
+            addView(waagrecht().apply {
+                for (k in listOf(wahlKnopf(R.drawable.i_zu, "Fertig") { _, x -> x.auswahlWeg() }, wahlKnopf(R.drawable.i_haken, "Alle") { _, x -> x.alleWaehlen() },
+                    wahlKnopf(R.drawable.i_schlange, "Schlange") { t, x -> x.auswahlWeg(); sp.ansEnde(t) }, wahlKnopf(R.drawable.i_plus, "Playlist") { t, x -> x.auswahlWeg(); inListe(this@MainActivity, t) },
+                    wahlKnopf(R.drawable.i_herz, "Favorit") { t, x -> x.auswahlWeg(); for (y in t.reversed()) bib.favorit(y, true); sp.hinweis("${t.size} Titel sind jetzt Favoriten") },
+                    wahlKnopf(R.drawable.i_laden, "Offline") { t, x -> x.auswahlWeg(); App.lader.titel(t.filter { !bib.istOffline(it) }); sp.hinweis("Wird geladen") })) addView(k, lp(0, dp(60), 1f)) })
+            rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); wahlFeld = this }
+        f.setPadding(raender[0], 0, raender[2], raender[3]); wahlText?.text = if (n == 1) "1 Titel gewählt – tippe weitere an" else "$n Titel gewählt"; f.visibility = View.VISIBLE; f.bringToFront()
+    }
 
     fun spielerAuf() {
         if (spielerSeite != null || sp.titel == null) return

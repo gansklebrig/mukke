@@ -1,1 +1,1 @@
- Das Klangbild ist neu gebaut: fünf fließende Welten (Nebel, Tunnel, Mandala, Dünen, Polarlicht), die genau dem folgen, was gerade zu hören ist.
+Schneller bedienen: Titel nach rechts wischen = in die Warteschlange, nach links = in eine Playlist. Titel gedrückt halten startet die Mehrfachauswahl. „Suche“ sitzt jetzt unten in der Leiste. Der Spieler zeigt „Als Nächstes“ (tippen öffnet die Schlange, wegwischen überspringt). Nach Entfernen und Löschen gibt es kurz „Rückgängig“. Wischen zum Titelwechsel geht jetzt auch auf dem Klangbild.

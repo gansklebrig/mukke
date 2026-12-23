@@ -30,12 +30,15 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private val textFeld = FrameLayout(a).apply { visibility = View.GONE }; private var textVon = ""; private var songtext: Songtext? = null; private val zeilen = ArrayList<TextView>(); private var zeileJetzt = -2
     private val textKnopf = a.werkzeug(R.drawable.i_text, "Text") { textUmschalten() }
     private var zieht = -1f
+    // „Als Nächstes“: tippen öffnet die Warteschlange, zur Seite wischen überspringt den Titel
+    private val gleich: TextView = a.text("", 13f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER; minHeight = a.dp(40); setPadding(a.dp(12), 0, a.dp(12), 0); background = tippbar(null, a.dp(20).toFloat()); isFocusable = true }
+    private fun gleichWeg() { val k = sp.schlange.kommt ?: return; val i = sp.schlange.titel.indexOfFirst { it === k }; if (i >= 0 && i != sp.schlange.stelle) sp.entfernen(i) }
     // Klangbild: erst gebaut, wenn man es einschaltet
     private var klang: Klangbild? = null; private lateinit var buehne: FrameLayout; private var randWeg = emptyList<View>(); private var voll = false
     private val klangKnopf: ImageView = a.bild(R.drawable.i_welle, "Klangbild") { klangSetzen(klang?.visibility != View.VISIBLE) }
     private fun klangSetzen(an: Boolean) {
         a.e.klangbild = an
-        if (an && klang == null) klang = Klangbild(a, sp.motor, { a.e.klangArt = it }) { vollbild(!voll) }.also { it.art = a.e.klangArt; buehne.addView(it, 1) }
+        if (an && klang == null) klang = Klangbild(a, sp.motor, { a.e.klangArt = it }) { vollbild(!voll) }.also { it.wisch = { w -> when (w) { 1 -> sp.naechster(); -1 -> sp.zurueck(); else -> if (voll) vollbild(false) else a.spielerZu() } }; it.art = a.e.klangArt; buehne.addView(it, 1) }
         klang?.visibility = if (an) View.VISIBLE else View.GONE; if (!an && voll) vollbild(false)
         klangKnopf.farbe(if (an) F.GOLD else F.TEXT); klangKnopf.contentDescription = if (an) "Klangbild ausschalten" else "Klangbild"; deckkraft()
     }
@@ -68,6 +71,12 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
             addView(a.waagrecht().apply { addView(a.senkrecht(name, wer.apply { setPadding(0, a.dp(7), 0, 0); setOnClickListener { sp.titel?.let { a.auf(KuenstlerSeite(a, it.kuenstler)) } } }), lp(0, SOVIEL, 1f)); addView(herz) })
             addView(welle, lp(VOLL, SOVIEL, o = a.dp(10))); addView(a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; addView(links); addView(sprung("−15", "15 Sekunden zurück", -15_000)); addView(mitte, lp(0, SOVIEL, 1f, a.dp(4), 0, a.dp(4))); addView(sprung("+15", "15 Sekunden vor", 15_000)); addView(rechts) }, lp(VOLL, SOVIEL))
             addView(a.waagrecht().apply { gravity = Gravity.CENTER; addView(zufall); addView(View(a), lp(0, 1, 1f)); addView(a.bild(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, 62, 15) { sp.zurueck() }); addView(play, lp(a.dp(76), a.dp(76), l = a.dp(10), r = a.dp(10))); addView(a.bild(R.drawable.i_weiter, "Nächster Titel", F.TEXT, 62, 15) { sp.naechster() }); addView(View(a), lp(0, 1, 1f)); addView(wieder) }, lp(VOLL, SOVIEL, o = a.dp(4), u = a.dp(8)))
+            val gw = GestureDetector(a, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent) = true
+                override fun onSingleTapUp(e: MotionEvent): Boolean { schlangeAuf(); return true }
+                override fun onScroll(x: MotionEvent?, y: MotionEvent, dx: Float, dy: Float): Boolean { gleich.translationX -= dx; gleich.alpha = (1f - abs(gleich.translationX) / (gleich.width * 0.5f)).coerceIn(0.2f, 1f); return true } })
+            gleich.setOnTouchListener { _, e -> gw.onTouchEvent(e); if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { val x = gleich.translationX; gleich.animate().translationX(0f).alpha(1f).setDuration(160).start(); if (abs(x) > gleich.width * 0.22f && e.actionMasked == MotionEvent.ACTION_UP) gleichWeg() }; true }
+            addView(gleich, lp(VOLL, SOVIEL))
             addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() }, blende, timer, anlage, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() })) addView(w, lp(0, a.dp(62), 1f)) }) }
         val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
         val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle) else listOf(kopf, z, unten)
@@ -96,6 +105,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
         App.bilder.zeigen(cover, t.cover, t.album, 1000)
         val fav = a.bib.istFavorit(t); herz.setImageResource(if (fav) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (fav) "Kein Favorit mehr" else "Favorit"
         play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play); play.contentDescription = if (sp.spielt) "Pause" else "Abspielen"; play.alpha = if (sp.laedt) 0.6f else 1f
+        val gl = sp.schlange.kommt?.takeIf { it !== sp.schlange.jetzt }?.let { "Als Nächstes: ${it.name} · ${it.kuenstler}" } ?: "Danach ist Schluss"; if (gleich.text.toString() != gl) { gleich.text = gl; gleich.contentDescription = "$gl. Tippen öffnet die Warteschlange." }
         zufall.farbe(if (sp.schlange.zufall) F.GOLD else F.MATT); wieder.farbe(if (sp.schlange.wiederholung != Wiederholung.AUS) F.GOLD else F.MATT); wieder.setImageResource(if (sp.schlange.wiederholung == Wiederholung.EINS) R.drawable.i_schleife1 else R.drawable.i_schleife)
         val x = a.bib.angaben(t.id); val s = listOfNotNull(x?.bpm?.takeIf { it > 0 }?.let { "${Math.round(it)} BPM" }, x?.tonart?.ifEmpty { null }?.let { "${tonartText(it)} · ${camelot(it)}" }).joinToString("   "); angaben.text = if (s.isEmpty()) (if (x == null) "wird angehört …" else "ohne festen Beat") else s
         ausgang.text = if (sp.laedt) "lädt …" else if (sp.motor.puffert) "wartet aufs Netz …" else "über ${sp.ausgangName()}"; ausgang.setTextColor(if (sp.box != null) F.GOLD else F.MATT)
@@ -176,7 +186,7 @@ fun uebenBlatt(a: MainActivity) { val m = a.sp.motor; val b = Blatt(a, "Üben", 
 // ------------------------------------------------------------------ Warteschlange
 class SchlangeSeite(a: MainActivity) : Seite(a), TitelSicht {
     private val liste = TitelListe(a) { t, i -> titelMenue(a, t) { a.sp.entfernen(i) } }; private lateinit var sicht: ListView; private val info = a.text("", 13f, F.MATT); private var erst = true
-    override fun bauen(): View { sicht = listenSicht(a).apply { adapter = liste; setOnItemClickListener { _, _, i, _ -> a.sp.gehe(i) }; setOnItemLongClickListener { _, _, i, _ -> titelMenue(a, liste.l[i]) { a.sp.entfernen(i) }; true } }; ziehbar(a, sicht, liste) { von, nach -> a.sp.verschieben(von, nach); zeigen() }
+    override fun bauen(): View { sicht = listenSicht(a).apply { adapter = liste; wischRechts = "Aus der Schlange"; wischLinks = "Aus der Schlange"; wisch = { _, i, _ -> a.sp.entfernen(i) }; setOnItemClickListener { _, _, i, _ -> a.sp.gehe(i) }; setOnItemLongClickListener { _, _, i, _ -> titelMenue(a, liste.l[i]) { a.sp.entfernen(i) }; true } }; ziehbar(a, sicht, liste) { von, nach -> a.sp.verschieben(von, nach); zeigen() }
         return a.senkrecht(kopfzeile(a, "Warteschlange", true, a.bild(R.drawable.i_blende, "Nach Tempo und Tonart ordnen") { a.sp.flussOrdnen() }, a.bild(R.drawable.i_plus, "Als Playlist sichern") { a.eingabeFeld("Neue Playlist", "", "Name") { n -> a.bib.listeNeu(n, a.sp.schlange.titel.map { it.id }); a.sp.hinweis("„$n“ gesichert") } }), info.apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }
     private fun zeigen() { val l = a.sp.schlange.titel; liste.setzen(ArrayList(l)); val r = l.drop(a.sp.schlange.stelle + 1); info.text = if (r.isEmpty()) "Danach ist Schluss" else "noch ${r.size} Titel · ${dauerText(r.sumOf { it.dauerMs })}" }
     override fun spielerNeu() = zeigen()

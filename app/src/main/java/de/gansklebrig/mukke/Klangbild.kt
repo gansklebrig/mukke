@@ -27,6 +27,8 @@ import kotlin.math.sqrt
  */
 class Klangbild(ctx: Context, private val motor: Motor, private val gewechselt: (Int) -> Unit, private val voll: () -> Unit) : android.widget.FrameLayout(ctx) {
     companion object { val ARTEN = listOf("Nebel", "Tunnel", "Mandala", "Dünen", "Polarlicht"); private const val N = 2048 }
+    /** Wischen: 1 = nächster Titel, -1 = voriger, 0 = nach unten (schließen). */
+    var wisch: ((Int) -> Unit)? = null
     var art = 0; set(v) { field = ((v % ARTEN.size) + ARTEN.size) % ARTEN.size; schrift = 90; alt?.art = field; schild.invalidate() }
     private var schrift = 0
     private val alt: KlangAlt? = if (android.os.Build.VERSION.SDK_INT < 33) KlangAlt(ctx, motor) else null
@@ -37,6 +39,7 @@ class Klangbild(ctx: Context, private val motor: Motor, private val gewechselt: 
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean { art += 1; gewechselt(art); return true }
         override fun onDoubleTap(e: MotionEvent): Boolean { voll(); return true }
+        override fun onFling(x: MotionEvent?, y: MotionEvent, vx: Float, vy: Float): Boolean { if (Math.abs(vx) > Math.abs(vy) * 1.5f && Math.abs(vx) > 900) wisch?.invoke(if (vx < 0) 1 else -1) else if (vy > 900 && vy > Math.abs(vx) * 1.5f) wisch?.invoke(0); return true }
     })
     init { keepScreenOn = true; contentDescription = "Klangbild. Tippen wechselt die Welt, doppelt tippen schaltet Vollbild."; isFocusable = true; setBackgroundColor(Color.BLACK)
         alt?.let { addView(it, LayoutParams(-1, -1)) }

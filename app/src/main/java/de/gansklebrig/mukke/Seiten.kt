@@ -38,6 +38,8 @@ class TitelZeile(private val a: MainActivity, mitCover: Boolean, private val men
     private val herkunft = ImageView(a); private val laeuft = View(a)
     val griff = ImageView(a).apply { setImageResource(R.drawable.i_griff); farbe(F.MATT); val p = a.dp(13); setPadding(p, p, p, p); contentDescription = "Verschieben"; visibility = View.GONE }
     var t: Titel? = null; private set; private var i = 0
+    val ort: Int get() = i
+    var imWaehlen = false; private set
     init {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(62); descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         addView(laeuft, lp(a.dp(3), a.dp(34)))
@@ -46,14 +48,15 @@ class TitelZeile(private val a: MainActivity, mitCover: Boolean, private val men
         addView(rechts, lp(SOVIEL, SOVIEL, l = a.dp(8))); addView(griff, lp(a.dp(48), a.dp(48)))
         addView(a.bild(R.drawable.i_mehr, "Mehr", F.MATT, 44, 12) { t?.let { x -> menue(x, i) } })
     }
-    fun setzen(x: Titel, ort: Int, mitAlbum: Boolean) {
+    fun setzen(x: Titel, ort: Int, mitAlbum: Boolean, gewaehlt: Boolean = false, waehlen: Boolean = false) {
+        imWaehlen = waehlen; setBackgroundColor(if (gewaehlt) 0x33C9A961 else 0); translationX = 0f
         t = x; i = ort; val jetzt = a.sp.titel?.id == x.id
         name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0)
         info.text = if (mitAlbum && x.album.isNotEmpty()) "${x.kuenstler} · ${x.album}" else x.kuenstler
         val off = a.bib.istOffline(x); herkunft.setImageResource(quellenBild(if (off && x.quelle != Quelle.LOKAL) Quelle.LOKAL else x.quelle)); herkunft.farbe(if (off) F.GOLD else 0xFF6E6656.toInt())
         val an = a.bib.angaben(x.id); rechts.text = listOfNotNull(if (x.dauerMs > 0) zeitText(x.dauerMs) else null, an?.let { listOfNotNull(if (it.bpm > 0) "${Math.round(it.bpm)}" else null, it.tonart.ifEmpty { null }).joinToString(" ") }?.ifEmpty { null }).joinToString("\n")
         if (cover.parent != null) App.bilder.zeigen(cover, x.cover, x.album, a.dp(46)) else nr.text = if (x.nr > 0) "${x.nr % 1000}" else "·"
-        contentDescription = "${x.name} von ${x.kuenstler}"
+        contentDescription = "${x.name} von ${x.kuenstler}" + if (gewaehlt) ", ausgewählt" else ""
     }
 }
 
@@ -63,19 +66,61 @@ class TitelListe(private val a: MainActivity, private val mitCover: Boolean = tr
     var abschnitt: ((Titel) -> String)? = null
     private var marken = emptyArray<String>(); private var stellen = IntArray(0)
     var ziehen: ((TitelZeile, Int) -> Unit)? = null
+    // Mehrfachauswahl: gedrückt halten fängt an, danach wählt jeder Tipp dazu oder ab
+    val gewaehlt = LinkedHashSet<String>()
+    fun gewaehlteTitel() = l.filter { it.id in gewaehlt }
+    fun lang(i: Int) { l.getOrNull(i)?.let { umschalten(it) } }
+    fun tipp(i: Int): Boolean { if (gewaehlt.isEmpty()) return false; l.getOrNull(i)?.let { umschalten(it) }; return true }
+    private fun umschalten(t: Titel) { if (!gewaehlt.remove(t.id)) gewaehlt += t.id; notifyDataSetChanged(); a.auswahlNeu(this) }
+    fun alleWaehlen() { l.mapTo(gewaehlt) { it.id }; notifyDataSetChanged(); a.auswahlNeu(this) }
+    fun auswahlWeg() { if (gewaehlt.isEmpty()) return; gewaehlt.clear(); notifyDataSetChanged(); a.auswahlNeu(this) }
     fun setzen(neu: List<Titel>) { if (neu == l) { notifyDataSetChanged(); return }; l = neu
         val f = abschnitt; if (f != null) { val m = ArrayList<String>(); val s = ArrayList<Int>(); neu.forEachIndexed { i, t -> val x = f(t); if (m.lastOrNull() != x) { m += x; s += i } }; marken = m.toTypedArray(); stellen = s.toIntArray() } else { marken = emptyArray(); stellen = IntArray(0) }
         notifyDataSetChanged() }
     override fun getCount() = l.size; override fun getItem(i: Int) = l[i]; override fun getItemId(i: Int) = i.toLong()
     @SuppressLint("ClickableViewAccessibility")
-    override fun getView(i: Int, alt: View?, eltern: ViewGroup): View { val z = alt as? TitelZeile ?: TitelZeile(a, mitCover, menue); z.setzen(l[i], i, mitAlbum)
+    override fun getView(i: Int, alt: View?, eltern: ViewGroup): View { val z = alt as? TitelZeile ?: TitelZeile(a, mitCover, menue); z.setzen(l[i], i, mitAlbum, l[i].id in gewaehlt, gewaehlt.isNotEmpty())
         ziehen?.let { f -> z.griff.visibility = View.VISIBLE; z.griff.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) f(z, i); false } }; return z }
     override fun getSections(): Array<String> = marken
     override fun getPositionForSection(s: Int) = if (stellen.isEmpty()) 0 else stellen[s.coerceIn(stellen.indices)]
     override fun getSectionForPosition(p: Int): Int { var n = 0; for (i in stellen.indices) if (stellen[i] <= p) n = i; return n }
 }
 
-fun listenSicht(a: Context) = ListView(a).apply { divider = null; selector = tippbar(null, 0f); setBackgroundColor(F.GRUND); clipToPadding = false; setPadding(0, 0, 0, a.dp(16)); isVerticalScrollBarEnabled = false }
+/**
+ * Liste, in der man Titelzeilen zur Seite wischen kann. Solange [wisch] leer ist, verhält sie sich wie jede Liste.
+ */
+class Liste(c: Context) : ListView(c) {
+    /** (Titel, Ort in der Liste, nach rechts?) */
+    var wisch: ((Titel, Int, Boolean) -> Unit)? = null
+    var wischRechts = "In die Schlange"; var wischLinks = "Zur Playlist"
+    private var x0 = 0f; private var y0 = 0f; private var zeile: TitelZeile? = null; private var zieht = false
+    private val schwelle = android.view.ViewConfiguration.get(c).scaledTouchSlop
+    private val stift = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = c.dp(14).toFloat(); typeface = MITTEL }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        val f = wisch ?: return super.dispatchTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; zieht = false; val i = pointToPosition(e.x.toInt(), e.y.toInt()); zeile = if (i >= 0) getChildAt(i - firstVisiblePosition) as? TitelZeile else null; if (zeile?.imWaehlen == true) zeile = null }
+            MotionEvent.ACTION_MOVE -> zeile?.let { z -> val dx = e.x - x0
+                if (!zieht && Math.abs(dx) > schwelle * 2 && Math.abs(dx) > Math.abs(e.y - y0) * 2) { zieht = true; parent?.requestDisallowInterceptTouchEvent(true); val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(c); c.recycle() }
+                if (zieht) { z.translationX = dx.coerceIn(-width * 0.6f, width * 0.6f); invalidate(); return true } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (zieht) { val z = zeile; zieht = false; zeile = null
+                if (z != null) { val dx = z.translationX; z.animate().translationX(0f).setDuration(160).start(); if (e.actionMasked == MotionEvent.ACTION_UP && Math.abs(dx) > width * 0.25f) { z.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); z.t?.let { f(it, z.ort, dx > 0) } } }
+                invalidate(); return true }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+    // hinter der weggeschobenen Zeile steht, was das Loslassen bewirkt
+    override fun dispatchDraw(c: android.graphics.Canvas) {
+        val z = zeile
+        if (zieht && z != null) { val dx = z.translationX; stift.color = if (Math.abs(dx) > width * 0.25f) F.GOLD else F.MATT; val y = z.top + z.height / 2f + stift.textSize / 3
+            if (dx > 0) { stift.textAlign = android.graphics.Paint.Align.LEFT; c.drawText(wischRechts, context.dp(20).toFloat(), y, stift) } else { stift.textAlign = android.graphics.Paint.Align.RIGHT; c.drawText(wischLinks, width - context.dp(20).toFloat(), y, stift) } }
+        super.dispatchDraw(c)
+    }
+}
+/** Üblich in Titellisten: nach rechts = ans Ende der Warteschlange, nach links = in eine Playlist. */
+fun Liste.titelWisch(a: MainActivity): Liste { wisch = { t, _, rechts -> if (rechts) a.sp.ansEnde(listOf(t)) else inListe(a, listOf(t)) }; return this }
+
+fun listenSicht(a: Context) = Liste(a).apply { divider = null; selector = tippbar(null, 0f); setBackgroundColor(F.GRUND); clipToPadding = false; setPadding(0, 0, 0, a.dp(16)); isVerticalScrollBarEnabled = false }
 
 /** Album-Kachel fürs Raster. */
 @SuppressLint("ViewConstructor")
@@ -199,7 +244,7 @@ class MusikSeite(a: MainActivity) : Seite(a), TitelSicht {
     private val titel = TitelListe(a)
     private val raster by lazy { GridView(a).apply { numColumns = a.e.spalten; stretchMode = GridView.STRETCH_COLUMN_WIDTH; clipToPadding = false; setPadding(a.dp(10), 0, a.dp(10), a.dp(16)); isVerticalScrollBarEnabled = false; isFastScrollEnabled = true; selector = tippbar(null, 0f); adapter = rasterAdapter
         setOnItemClickListener { _, _, i, _ -> platten.getOrNull(i)?.let { a.auf(AlbumSeite(a, it)) } }; setOnItemLongClickListener { _, _, i, _ -> platten.getOrNull(i)?.let { plattenMenue(a, it) }; true } } }
-    private val liste by lazy { listenSicht(a).apply { isFastScrollEnabled = true; adapter = titel; setOnItemClickListener { _, _, i, _ -> a.sp.spiele(titel.l, i) }; setOnItemLongClickListener { _, _, i, _ -> titelMenue(a, titel.l[i]); true } } }
+    private val liste by lazy { listenSicht(a).apply { isFastScrollEnabled = true; adapter = titel; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (!titel.tipp(i)) a.sp.spiele(titel.l, i) }; setOnItemLongClickListener { _, _, i, _ -> titel.lang(i); true } } }
     private val gruppe by lazy { listenSicht(a).apply { isFastScrollEnabled = true; adapter = gruppenAdapter; setOnItemClickListener { _, _, i, _ -> gruppen.getOrNull(i)?.let { g -> if (was == "genre") a.auf(TitelSeite(a, g.first) { val aus = aus(); a.bib.sichtbar(aus).filter { it.genre == g.first } }) else a.auf(KuenstlerSeite(a, g.first)) } } } }
     private val rasterAdapter = object : BaseAdapter() { override fun getCount() = platten.size; override fun getItem(i: Int) = platten[i]; override fun getItemId(i: Int) = i.toLong(); override fun getView(i: Int, v: View?, p: ViewGroup) = (v as? AlbumKachel ?: AlbumKachel(a)).setzen(platten[i]) }
     private val gruppenAdapter = object : BaseAdapter() { override fun getCount() = gruppen.size; override fun getItem(i: Int) = gruppen[i]; override fun getItemId(i: Int) = i.toLong()
@@ -291,8 +336,8 @@ class AlbumSeite(a: MainActivity, private var p: Platte) : Seite(a), TitelSicht 
         val kopf = a.senkrecht().apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(20), a.dp(4), a.dp(20), a.dp(14)); val b = minOf(a.resources.displayMetrics.widthPixels * 7 / 10, a.dp(320)); addView(c, lp(b, SOVIEL))
             addView(a.text(p.haupt.name, 22f, F.TEXT, MITTEL, 3).apply { gravity = Gravity.CENTER }, lp(SOVIEL, SOVIEL, o = a.dp(18))); addView(a.text(p.haupt.kuenstler, 16f, F.GOLD, zeilen = 1).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); background = tippbar(null, a.dp(16).toFloat()); setOnClickListener { a.auf(KuenstlerSeite(a, p.haupt.kuenstler)) } }, lp(SOVIEL, SOVIEL)); addView(info.apply { gravity = Gravity.CENTER }, lp(SOVIEL, SOVIEL, u = a.dp(14)))
             addView(a.waagrecht().apply { addView(a.knopf("Abspielen", true, R.drawable.i_play) { spielePlatte(a, p) }, lp(0, SOVIEL, 1.2f, r = a.dp(8))); addView(lade, lp(0, SOVIEL, 1f)) }, lp(VOLL, SOVIEL))
-            addView(a.waagrecht().apply { addView(a.knopf("Zur Playlist", bild = R.drawable.i_plus) { spielePlatte(a, p) { inListe(a, it) } }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("In die Schlange", bild = R.drawable.i_schlange) { spielePlatte(a, p) { a.sp.ansEnde(it); a.sp.hinweis("${it.size} Titel in der Warteschlange") } }, lp(0, SOVIEL, 1f)) }, lp(VOLL, SOVIEL, o = a.dp(8))) }
-        return a.senkrecht(kopfzeile(a, "", true, herz, a.bild(R.drawable.i_zufall, "Gemischt abspielen") { spielePlatte(a, p, true) }, a.bild(R.drawable.i_mehr, "Mehr") { plattenMenue(a, p) })).apply { addView(listenSicht(a).apply { addHeaderView(kopf, null, false); adapter = liste; setOnItemClickListener { _, _, i, _ -> if (i > 0) a.sp.spiele(liste.l, i - 1) }; setOnItemLongClickListener { _, _, i, _ -> if (i > 0) titelMenue(a, liste.l[i - 1]); true } }, lp(VOLL, 0, 1f)) }
+            addView(a.waagrecht().apply { addView(a.knopf("Zur Playlist", bild = R.drawable.i_plus) { spielePlatte(a, p) { inListe(a, it) } }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("In die Schlange", bild = R.drawable.i_schlange) { spielePlatte(a, p) { a.sp.ansEnde(it) } }, lp(0, SOVIEL, 1f)) }, lp(VOLL, SOVIEL, o = a.dp(8))) }
+        return a.senkrecht(kopfzeile(a, "", true, herz, a.bild(R.drawable.i_zufall, "Gemischt abspielen") { spielePlatte(a, p, true) }, a.bild(R.drawable.i_mehr, "Mehr") { plattenMenue(a, p) })).apply { addView(listenSicht(a).apply { addHeaderView(kopf, null, false); adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (i > 0 && !liste.tipp(i - 1)) a.sp.spiele(liste.l, i - 1) }; setOnItemLongClickListener { _, _, i, _ -> if (i > 0) liste.lang(i - 1); true } }, lp(VOLL, 0, 1f)) }
     }
     override fun spielerNeu() = liste.notifyDataSetChanged()
     override fun auffrischen() {
@@ -322,10 +367,10 @@ class TitelSeite(a: MainActivity, private val name: String, private val pl: Play
     private fun jetzt() = pl?.let { p -> a.bib.listen.firstOrNull { it.id == p.id } }
     /** Merkt sich, dass diese Playlist gespielt wurde – oft gespielte rücken nach oben. */
     private fun gezaehlt() { pl?.let { a.bib.listeGespielt(it.id) } }
-    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val ids = p.titel.toMutableList(); ids.remove(t.id); a.bib.listeSetzen(p, ids) }
+    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val vorher = p.titel; val ids = vorher.toMutableList(); ids.remove(t.id); a.bib.listeSetzen(p, ids); a.sp.hinweis("„${t.name}“ aus „${p.name}“ entfernt") { jetzt()?.let { a.bib.listeSetzen(it, vorher) } } }
     override fun bauen(): View { val r = ArrayList<View>(); if (pl != null) r += a.bild(R.drawable.i_mehr, "Mehr") { listenMenue(a, jetzt() ?: pl) }
         kopf = kopfzeile(a, name, true, *r.toTypedArray())
-        sicht = listenSicht(a).apply { isFastScrollEnabled = true; adapter = liste; setOnItemClickListener { _, _, i, _ -> gezaehlt(); a.sp.spiele(liste.l, i) }; setOnItemLongClickListener { _, _, i, _ -> titelMenue(a, liste.l[i], if (pl?.herkunft == "eigen") ({ entfernen(i) }) else null); true } }
+        sicht = listenSicht(a).apply { isFastScrollEnabled = true; adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (!liste.tipp(i)) { gezaehlt(); a.sp.spiele(liste.l, i) } }; setOnItemLongClickListener { _, _, i, _ -> liste.lang(i); true } }
         if (pl?.herkunft == "eigen") ziehbar(a, sicht, liste) { von, nach -> jetzt()?.let { p -> val ids = p.titel.toMutableList(); if (von in ids.indices && nach in ids.indices) { ids.add(nach, ids.removeAt(von)); a.bib.listeSetzen(p, ids) } } }
         return a.senkrecht(kopf!!, a.waagrecht().apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(12)); addView(a.knopf("Abspielen", true, R.drawable.i_play) { gezaehlt(); a.sp.spiele(liste.l) }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("Gemischt", bild = R.drawable.i_zufall) { gezaehlt(); a.sp.spiele(liste.l, 0, true) }, lp(0, SOVIEL, 1f)) }, info.apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }
     override fun spielerNeu() = liste.notifyDataSetChanged()
@@ -346,12 +391,12 @@ fun ziehbar(a: MainActivity, sicht: ListView, liste: TitelListe, verschieben: (I
 class SuchSeite(a: MainActivity) : Seite(a), TitelSicht {
     private val f = a.feld("", "Titel, Album, Künstler, Playlist …"); private val liste = TitelListe(a); private val oben = a.senkrecht(); private var nr = 0; private var alle: List<Titel>? = null
     override fun bauen(): View { f.addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) = suchen(); override fun beforeTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {} }); f.setOnEditorActionListener { _, _, _ -> a.tastaturWeg(); true }
-        return a.senkrecht(a.waagrecht().apply { setPadding(a.dp(4), a.dp(8), a.dp(16), a.dp(8)); addView(a.bild(R.drawable.i_links, "Zurück") { a.zurueck() }); addView(f, lp(0, SOVIEL, 1f)) }).apply { addView(listenSicht(a).apply { addHeaderView(oben, null, false); adapter = liste; setOnItemClickListener { _, _, i, _ -> if (i > 0) { a.tastaturWeg(); a.sp.spiele(liste.l, i - 1) } }; setOnItemLongClickListener { _, _, i, _ -> if (i > 0) titelMenue(a, liste.l[i - 1]); true } }, lp(VOLL, 0, 1f)) } }
+        return a.senkrecht(a.waagrecht().apply { setPadding(a.dp(4), a.dp(8), a.dp(16), a.dp(8)); addView(a.bild(R.drawable.i_links, "Zurück") { a.zurueck() }); addView(f, lp(0, SOVIEL, 1f)) }).apply { addView(listenSicht(a).apply { addHeaderView(oben, null, false); adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (i > 0 && !liste.tipp(i - 1)) { a.tastaturWeg(); a.sp.spiele(liste.l, i - 1) } }; setOnItemLongClickListener { _, _, i, _ -> if (i > 0) { a.tastaturWeg(); liste.lang(i - 1) }; true } }, lp(VOLL, 0, 1f)) } }
     override fun gezeigt() { f.requestFocus(); f.postDelayed({ a.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(f, 0) }, 180) }
     override fun spielerNeu() = liste.notifyDataSetChanged()
     private fun suchen() { val n = ++nr; val s = Suche(f.text.toString()); App.eilig.execute { if (n != nr) return@execute
         val t = if (s.leer) emptyList() else (alle ?: a.bib.sichtbar(emptySet()).also { alle = it }).filter { s.passt(it.name, it.kuenstler, it.album) }.sortedBy { if (s.passt(it.name)) 0 else 1 }.take(300)
         val p = if (s.leer) emptyList() else a.bib.platten.filter { s.passt(it.haupt.name, it.haupt.kuenstler) }.take(20); val l = if (s.leer) emptyList() else a.bib.listen.filter { s.passt(it.name) }.take(6)
-        App.haupt.post { if (n != nr) return@post; oben.removeAllViews(); for (x in l) oben.addView(a.menueZeile(R.drawable.i_listen, x.name, "${x.titel.size} Titel") { a.auf(playlistSeite(a, x)) }); if (p.isNotEmpty()) oben.addView(a.reihe(p.map { x -> AlbumKachel(a, a.dp(124)).setzen(x).apply { setOnClickListener { a.auf(AlbumSeite(a, x)) } } }, 12)); if (!s.leer && t.isEmpty() && p.isEmpty() && l.isEmpty()) oben.addView(leer(a, R.drawable.i_suche, "Nichts gefunden", if (a.bib.alben.values.any { it.quelle == Quelle.BANDCAMP && !it.titelDa }) "Die Titel deiner Bandcamp-Alben werden noch nach und nach geholt. Such solange nach Album oder Künstler." else "Vielleicht anders geschrieben?")); liste.setzen(t) } } }
+        App.haupt.post { if (n != nr) return@post; oben.removeAllViews(); for (x in l) oben.addView(a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; addView(a.menueZeile(R.drawable.i_listen, x.name, "${x.titel.size} Titel") { a.auf(playlistSeite(a, x)) }, lp(0, SOVIEL, 1f)); if (x.titel.isNotEmpty()) addView(a.bild(R.drawable.i_play, "${x.name} abspielen", F.GOLD, 48, 13) { a.tastaturWeg(); starte(a, "liste:${x.id}") }, lp(a.dp(48), a.dp(48), r = a.dp(10))) }); if (p.isNotEmpty()) oben.addView(a.reihe(p.map { x -> AlbumKachel(a, a.dp(124)).setzen(x).apply { setOnClickListener { a.auf(AlbumSeite(a, x)) } } }, 12)); if (!s.leer && t.isEmpty() && p.isEmpty() && l.isEmpty()) oben.addView(leer(a, R.drawable.i_suche, "Nichts gefunden", if (a.bib.alben.values.any { it.quelle == Quelle.BANDCAMP && !it.titelDa }) "Die Titel deiner Bandcamp-Alben werden noch nach und nach geholt. Such solange nach Album oder Künstler." else "Vielleicht anders geschrieben?")); liste.setzen(t) } } }
 }
 fun playlistSeite(a: MainActivity, p: Playliste) = TitelSeite(a, p.name, p) { a.bib.listen.firstOrNull { it.id == p.id }?.let { a.bib.finden(it.titel) } ?: emptyList() }

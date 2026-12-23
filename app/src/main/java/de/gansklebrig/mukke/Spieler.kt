@@ -73,8 +73,10 @@ class Spieler(private val ctx: Context) {
     fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
     fun alsNaechstes(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
-    fun ansEnde(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis("Ans Ende der Warteschlange gestellt"); melden() }
-    fun entfernen(i: Int) { val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden() }
+    fun ansEnde(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "„${l[0].name}“ kommt ans Ende der Warteschlange" else "${l.size} Titel ans Ende der Warteschlange gestellt") { endeWeg(l) }; melden() }
+    private fun endeWeg(l: List<Titel>) { val t = schlange.titel; if (t.size > l.size && t.takeLast(l.size).map { it.id } == l.map { it.id }) { repeat(l.size) { schlange.entfernen(schlange.titel.size - 1) }; naechstesNeu(); melden() } }
+    fun entfernen(i: Int) { val t = schlange.titel.getOrNull(i) ?: return; val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden()
+        if (!war) hinweis("„${t.name}“ aus der Warteschlange genommen") { schlange.ansEnde(listOf(t)); schlange.verschieben(schlange.titel.size - 1, i.coerceAtMost(schlange.titel.size - 1)); naechstesNeu(); melden() } }
     fun verschieben(a: Int, b: Int) { schlange.verschieben(a, b); naechstesNeu(); melden() }
     /** Was noch kommt, durch [l] ersetzen. */
     fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; e.zufall = false; naechstesNeu(); hinweis("${l.size} passende Titel kommen danach"); melden() }
@@ -85,7 +87,9 @@ class Spieler(private val ctx: Context) {
     fun naechstesNeu() { if (motor.inBlende) return; if (naechsteId.isNotEmpty()) { naechsteId = ""; naechste = null; motor.vormerken(null, null) }; uebergang = ""; vorladenId = "" }
     fun lautstaerkeNeu() { spur?.let { motor.gain(it, gain(it.titel)) }; naechstesNeu() }
 
-    fun hinweis(s: String) { hinweis = s; App.echo("Hinweis $s"); Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show() }
+    /** Die offene App zeigt Hinweise selbst an (mit „Rückgängig“, wenn es eins gibt); sonst als Toast. */
+    var zeiger: ((String, (() -> Unit)?) -> Unit)? = null
+    fun hinweis(s: String, rueck: (() -> Unit)? = null) { hinweis = s; App.echo("Hinweis $s"); zeiger?.let { it(s, rueck) } ?: Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show() }
 
     // ---- Öffnen ----
     private var startSpielen = true

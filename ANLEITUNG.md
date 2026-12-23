@@ -22,6 +22,11 @@
 - Herz auf der Albumseite = Lieblingsalbum. Alle zusammen findest du unter Listen › Lieblingsalben und auf „Start“; dort lassen sie sich auch gemeinsam abspielen.
 - Zu Playlist hinzufügen: Ist ein Lied schon drin, fragt Mukke nach. Bei mehreren Liedern werden die vorhandenen übersprungen, und du siehst, wie viele.
 - „Für jetzt“ und „Nach Genre mischen“: nimmt zufällig bis zu 80 passende Titel und ordnet sie nach Tempo und Tonart. Läuft schon Musik, fragt Mukke vorher: sofort abspielen oder danach anhängen.
+- Wischen in Titellisten: Zeile nach rechts = ans Ende der Warteschlange, nach links = in eine Playlist. In der Warteschlange nimmt Wischen den Titel heraus.
+- Mehrere Titel auf einmal: einen Titel gedrückt halten, weitere antippen. Unten erscheinen Schlange, Playlist, Favorit und Offline. Das Menü eines einzelnen Titels öffnen die drei Punkte.
+- „Suche“ unten in der Leiste öffnet sofort die Tastatur.
+- Im Spieler: Cover oder Klangbild nach links/rechts wischen wechselt den Titel, nach unten schließt den Spieler. „Als Nächstes“ antippen öffnet die Warteschlange, zur Seite wischen überspringt den Titel.
+- Nach „entfernt“, „gelöscht“ oder „in die Schlange“ steht unten ein paar Sekunden „Rückgängig“.
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
 

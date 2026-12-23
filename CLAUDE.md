@@ -9,6 +9,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - `Klangbild.kt` + `Welten.kt` (Visualisierung im Spieler: AGSL-Schattierer ab Android 13, sonst `KlangAlt`; liest über `Motor.bildLesen` mit; Fehler im Schattierer zeigt erst der Emulator-Test), `Wiim` in `Dlna.kt` (Anlagen koppeln; ohne Zertifikatsprüfung, darum nur Heimnetz-Adressen und nie Geheimes), `listenOrdnen()` in `Modell.kt` (Playlist-Reihenfolge).
 - Im Emulator-Test sind die zwei SoundCloud-Player-Prüfungen nur `merke()` (fremde Seite, dort nicht verlässlich); alles andere bleibt `pruefe()`.
 - **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`, `ScPlayer.kt`): stöbern, abspielen nur mit SoundClouds offiziellem Einbett-Player im eigenen Bereich, nie gleichzeitig mit Mukke. Nie selbst streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
+- Bedienung: `Liste` in `Seiten.kt` (Titelzeilen wischen), Mehrfachauswahl in `TitelListe` + `MainActivity.auswahlNeu`, Hinweise über `Spieler.hinweis(text, rueck)` (Leiste mit „Rückgängig“ in `MainActivity.meldung`).
 - Kennungen: `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern
