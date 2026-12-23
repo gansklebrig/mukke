@@ -1,0 +1,350 @@
+package de.gansklebrig.mukke
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/*
+ * Der Ton-Kern: Umrechnen auf 48 kHz, Puffer, zwei Stimmen, Überblenden, Begrenzer.
+ * Alles Stereo, Float, verschachtelt (L R L R …). Ohne Android – darum hier am Rechner prüfbar.
+ */
+
+const val RATE = 48000
+
+/** Liefert fertige 48-kHz-Frames. */
+interface PcmStrom {
+    /** Kopiert bis zu [frames] Frames nach [ziel] ab Frame [ab]. 0 = gerade nichts da. */
+    fun lies(ziel: FloatArray, ab: Int, frames: Int): Int
+    /** Alles gelesen und es kommt nichts mehr. */
+    val fertig: Boolean
+    /** Frames, die sofort lesbar sind. */
+    val bereit: Int
+    /** Gesamtlänge ab Stückanfang, sobald der Dekoder das Ende gesehen hat (sonst -1). */
+    val gesamt: Long
+}
+
+/** Ringpuffer zwischen Dekoder-Faden (schreibt) und Ton-Faden (liest). */
+class RingStrom(kapazitaet: Int) : PcmStrom {
+    private val puffer = FloatArray(kapazitaet * 2)
+    private val kap = kapazitaet
+    private var lesen = 0
+    private var gefuellt = 0
+    private var ende = false
+    private var zu = false
+    private val riegel = Object()
+    @Volatile override var gesamt = -1L; private set
+
+    override val bereit: Int get() = synchronized(riegel) { gefuellt }
+    override val fertig: Boolean get() = synchronized(riegel) { ende && gefuellt == 0 }
+    val endeGesehen: Boolean get() = synchronized(riegel) { ende }
+
+    /** Blockiert, bis Platz ist. false = geschlossen. */
+    fun schreiben(quelle: FloatArray, frames: Int): Boolean {
+        var ab = 0
+        while (ab < frames) synchronized(riegel) {
+            while (gefuellt == kap && !zu) riegel.wait(200)
+            if (zu) return false
+            val n = min(frames - ab, kap - gefuellt)
+            var ziel = (lesen + gefuellt) % kap
+            val erst = min(n, kap - ziel)
+            System.arraycopy(quelle, ab * 2, puffer, ziel * 2, erst * 2)
+            if (n > erst) { ziel = 0; System.arraycopy(quelle, (ab + erst) * 2, puffer, 0, (n - erst) * 2) }
+            gefuellt += n; ab += n
+        }
+        return true
+    }
+
+    fun beenden(gesamtFrames: Long) = synchronized(riegel) { ende = true; gesamt = gesamtFrames }
+    fun schliessen() = synchronized(riegel) { zu = true; riegel.notifyAll() }
+
+    override fun lies(ziel: FloatArray, ab: Int, frames: Int): Int = synchronized(riegel) {
+        val n = min(frames, gefuellt)
+        val erst = min(n, kap - lesen)
+        System.arraycopy(puffer, lesen * 2, ziel, ab * 2, erst * 2)
+        if (n > erst) System.arraycopy(puffer, 0, ziel, (ab + erst) * 2, (n - erst) * 2)
+        lesen = (lesen + n) % kap; gefuellt -= n
+        if (n > 0) riegel.notifyAll()
+        n
+    }
+}
+
+/** Hochwertige Umrechnung der Abtastrate (gefensterter Sinc). Stereo rein, Stereo raus, stückweise. */
+class Umrechner(private val von: Int, private val nach: Int = RATE) {
+    private val gleich = von == nach
+    private val schnitt = min(1.0, nach.toDouble() / von) * 0.94
+    private val halb = ceil(16 / min(1.0, nach.toDouble() / von)).toInt()
+    private val stuetzen = halb * 2
+    private val phasen = 256
+    private val tabelle: Array<FloatArray> = if (gleich) emptyArray() else Array(phasen + 1) { p ->
+        val f = p.toDouble() / phasen
+        val z = DoubleArray(stuetzen) { i ->
+            val x = i - halb + 1 - f
+            val s = if (abs(x) < 1e-9) schnitt else sin(PI * x * schnitt) / (PI * x)
+            val w = 0.42 + 0.5 * cos(PI * x / halb) + 0.08 * cos(2 * PI * x / halb)   // Blackman
+            if (abs(x) >= halb) 0.0 else s * w
+        }
+        val summe = z.sum()
+        FloatArray(stuetzen) { (z[it] / summe).toFloat() }
+    }
+    private var rest = FloatArray(0)      // noch nicht verbrauchte Eingangsframes
+    private var pos = 0.0                 // Leseposition in „rest“ (Frames)
+    private var angefangen = false
+    private val schritt = von.toDouble() / nach
+    var aus = FloatArray(8192); private set
+
+    /** Verarbeitet [frames] Eingangsframes, Ergebnis liegt in [aus]; Rückgabe: Anzahl Ausgangsframes. */
+    fun rechne(ein: FloatArray, frames: Int, schluss: Boolean = false): Int {
+        if (gleich) {
+            if (aus.size < frames * 2) aus = FloatArray(frames * 2)
+            System.arraycopy(ein, 0, aus, 0, frames * 2)
+            return frames
+        }
+        val vorne = if (!angefangen) halb - 1 else 0         // Vorlauf aus Stille: erster Ton bleibt an seinem Platz
+        val hinten = if (schluss) halb else 0
+        angefangen = true
+        val alt = rest.size / 2
+        val neu = FloatArray((vorne + alt + frames + hinten) * 2)
+        System.arraycopy(rest, 0, neu, vorne * 2, rest.size)
+        System.arraycopy(ein, 0, neu, (vorne + alt) * 2, frames * 2)
+        val da = neu.size / 2
+        val moeglich = max(0, ((da - stuetzen - pos) / schritt).toInt() + 1)
+        if (aus.size < moeglich * 2) aus = FloatArray(moeglich * 2)
+        var n = 0
+        while (true) {
+            val i = pos.toInt()
+            if (i + stuetzen > da || n >= moeglich) break
+            val f = (pos - i) * phasen
+            val p = f.toInt(); val g = (f - p).toFloat()
+            val a = tabelle[p]; val b = tabelle[min(p + 1, phasen)]
+            var l = 0f; var r = 0f
+            var k = i * 2
+            for (t in 0 until stuetzen) {
+                val w = a[t] + (b[t] - a[t]) * g
+                l += neu[k] * w; r += neu[k + 1] * w; k += 2
+            }
+            aus[n * 2] = l; aus[n * 2 + 1] = r
+            n++; pos += schritt
+        }
+        val weg = min(pos.toInt(), da)
+        rest = neu.copyOfRange(weg * 2, neu.size); pos -= weg
+        return n
+    }
+}
+
+/** Tiefen abtrennen (24 dB/Okt. grob, zwei einfache Stufen) – für den Bass-Tausch beim Überblenden. */
+private class Tiefpass(hz: Double) {
+    private val a = (1 - exp(-2 * PI * hz / RATE)).toFloat()
+    private var l1 = 0f; private var l2 = 0f; private var r1 = 0f; private var r2 = 0f
+    fun links(x: Float): Float { l1 += a * (x - l1); l2 += a * (l1 - l2); return l2 }
+    fun rechts(x: Float): Float { r1 += a * (x - r1); r2 += a * (r1 - r2); return r2 }
+}
+
+/**
+ * Wie von einem Stück ins nächste gegangen wird. Zeiten in Frames (48 kHz).
+ * [startA] Stelle im laufenden Stück, [dauer] Länge der Blende (0 = lückenlos aneinander), [startB] Einstieg ins neue,
+ * [tempoB] anfängliche Geschwindigkeit des neuen (1 = unverändert), [bassTausch] Tiefen gegeneinander tauschen,
+ * [aKlingtSelbst] das alte Stück blendet schon von allein aus – dann kaum zusätzlich leiser machen.
+ */
+data class Plan(
+    val startA: Long, val dauer: Int, val startB: Long = 0, val tempoB: Double = 1.0,
+    val bassTausch: Boolean = false, val aKlingtSelbst: Boolean = false, val grund: String = "",
+)
+
+/** Ein spielendes Stück: liest aus seinem Strom, kann die Geschwindigkeit leicht ziehen, kennt seine Stelle. */
+class Stimme(val strom: PcmStrom, startFrame: Long, var gain: Float, val kennung: Any? = null) {
+    /** Stelle im Stück (Frames bei 48 kHz). */
+    var pos: Double = startFrame.toDouble(); private set
+    var tempo = 1.0
+    private var tempoSchritt = 0.0
+    private val tief = Tiefpass(170.0)
+    private var puf = FloatArray(4096 * 2); private var pufN = 0
+    private var bruch = 0.0
+    private var gainIst = gain
+
+    val fertig: Boolean get() = strom.fertig && pufN < 4
+
+    /** Zieht das Tempo über [frames] Ausgangsframes weich auf 1 zurück. */
+    fun tempoLoesen(frames: Int) { if (tempo != 1.0) tempoSchritt = (1.0 - tempo) / frames }
+
+    /** Mischt bis zu [n] Frames nach [ziel] ab [ab]; [kurve] = Lautstärke, [bass] = Anteil der Tiefen, je Frame (Felder, damit im Ton-Faden nichts angelegt wird). */
+    fun mischen(ziel: FloatArray, ab: Int, n: Int, zwischen: FloatArray, kurve: FloatArray?, bass: FloatArray?): Int {
+        val m = holen(zwischen, n)
+        for (i in 0 until m) {
+            gainIst += (gain - gainIst) * 0.0005f
+            var l = zwischen[2 * i]; var r = zwischen[2 * i + 1]
+            val tl = tief.links(l); val tr = tief.rechts(r)
+            if (bass != null) { val b = 1 - bass[i]; l -= tl * b; r -= tr * b }
+            val g = gainIst * (if (kurve != null) kurve[i] else 1f)
+            ziel[2 * (ab + i)] += l * g; ziel[2 * (ab + i) + 1] += r * g
+        }
+        return m
+    }
+
+    private fun holen(z: FloatArray, n: Int): Int {
+        if (tempo == 1.0 && pufN == 0) { val m = strom.lies(z, 0, n); pos += m; return m }
+        if (tempo == 1.0) {                                  // Rest aus der Tempo-Phase aufbrauchen, dann direkt
+            val m = min(n, pufN)
+            System.arraycopy(puf, 0, z, 0, m * 2)
+            System.arraycopy(puf, m * 2, puf, 0, (pufN - m) * 2); pufN -= m; bruch = 0.0
+            pos += m
+            if (m == n) return n
+            val k = strom.lies(z, m, n - m); pos += k
+            return m + k
+        }
+        val brauch = (n * max(tempo, 1.0) + bruch).toInt() + 5
+        if (puf.size < brauch * 2) puf = puf.copyOf(brauch * 2)
+        if (pufN < brauch) pufN += strom.lies(puf, pufN, brauch - pufN)
+        var aus = 0
+        while (aus < n) {
+            val i = bruch.toInt()
+            if (i + 3 >= pufN) break
+            val f = (bruch - i).toFloat()
+            for (c in 0..1) {
+                val a = puf[2 * i + c]; val b = puf[2 * i + 2 + c]; val d = puf[2 * i + 4 + c]; val e = puf[2 * i + 6 + c]
+                val m0 = (d - a) * 0.5f; val m1 = (e - b) * 0.5f
+                val f2 = f * f; val f3 = f2 * f
+                z[2 * aus + c] = (2 * f3 - 3 * f2 + 1) * b + (f3 - 2 * f2 + f) * m0 + (3 * f2 - 2 * f3) * d + (f3 - f2) * m1
+            }
+            aus++; bruch += tempo; pos += tempo
+            if (tempoSchritt != 0.0) {
+                tempo += tempoSchritt
+                if ((tempoSchritt > 0 && tempo >= 1) || (tempoSchritt < 0 && tempo <= 1)) { tempo = 1.0; tempoSchritt = 0.0; break }
+            }
+        }
+        val weg = min(bruch.toInt(), pufN)
+        System.arraycopy(puf, weg * 2, puf, 0, (pufN - weg) * 2); pufN -= weg; bruch -= weg
+        if (tempo == 1.0 && aus < n) {                       // mitten im Block fertig gezogen
+            val teil = FloatArray((n - aus) * 2)
+            val m = holen(teil, n - aus)
+            System.arraycopy(teil, 0, z, aus * 2, m * 2); aus += m
+        }
+        return aus
+    }
+}
+
+/** Begrenzer mit 5 ms Vorausschau: nichts übersteuert, auch wenn zwei Stücke zusammenkommen. */
+class Begrenzer(private val decke: Float = 0.97f) {
+    private val v = 240
+    private val halten = FloatArray(v * 2)
+    private val spitze = FloatArray(v) { 0f }
+    private var i = 0
+    private var g = 1f
+    private val auf = (1 - exp(-1.0 / (0.12 * RATE))).toFloat()
+    private val zu = (1 - exp(-1.0 / (0.0011 * RATE))).toFloat()
+
+    fun lauf(b: FloatArray, frames: Int) {
+        var hoch = 0f; for (x in spitze) if (x > hoch) hoch = x
+        for (k in 0 until frames) {
+            val l = b[2 * k]; val r = b[2 * k + 1]
+            val s = max(abs(l), abs(r))
+            val altSpitze = spitze[i]
+            spitze[i] = s
+            if (s >= hoch) hoch = s else if (altSpitze >= hoch) { hoch = 0f; for (x in spitze) if (x > hoch) hoch = x }
+            val ziel = if (hoch > decke) decke / hoch else 1f
+            g += (ziel - g) * (if (ziel < g) zu else auf)
+            val al = halten[2 * i]; val ar = halten[2 * i + 1]
+            halten[2 * i] = l; halten[2 * i + 1] = r
+            b[2 * k] = (al * g).coerceIn(-1f, 1f); b[2 * k + 1] = (ar * g).coerceIn(-1f, 1f)
+            i = (i + 1) % v
+        }
+    }
+}
+
+enum class Ereignis { NICHTS, UEBERGANG_BEGINNT, WECHSEL, UEBERGANG_FERTIG, ENDE, PUFFERT }
+
+/** Hält das laufende und das nächste Stück und mischt den Übergang framegenau. */
+class Mischer {
+    var laufend: Stimme? = null; private set
+    var naechste: Stimme? = null; private set
+    var plan: Plan? = null
+    private var blende = -1          // Frames seit Beginn der Blende, -1 = keine
+    private var blendeLang = 0
+    private var gewechselt = false
+    private val zwischen = FloatArray(4096 * 2)
+    private val kA = FloatArray(1024); private val kB = FloatArray(1024); private val bA = FloatArray(1024); private val bB = FloatArray(1024)
+    private val grenze = Begrenzer()
+    private var einblenden = 0; private var einblendenLang = 1
+
+    val inBlende: Boolean get() = blende >= 0
+    /** Stimme, die gerade als „das Stück“ gilt (ab der Mitte der Blende das neue). */
+    val gilt: Stimme? get() = if (blende >= 0 && gewechselt) naechste else laufend
+
+    fun starten(s: Stimme?, einblendFrames: Int = 240) {
+        laufend = s; naechste = null; plan = null; blende = -1; gewechselt = false
+        einblenden = 0; einblendenLang = max(1, einblendFrames)
+    }
+
+    fun vormerken(s: Stimme?, p: Plan?) { if (blende < 0) { naechste = s; plan = p } }
+
+    /** Füllt [aus] (wird überschrieben). Rückgabe: erzeugte Frames; [melden] bekommt die Ereignisse. */
+    fun rendern(aus: FloatArray, frames: Int, melden: (Ereignis) -> Unit): Int {
+        java.util.Arrays.fill(aus, 0, frames * 2, 0f)
+        var n = 0
+        while (n < frames) {
+            val a = laufend ?: break
+            val rest = frames - n
+            if (blende < 0) {
+                val p = plan; val b = naechste
+                var stueck = min(rest, 1024)
+                if (p != null && b != null) {
+                    val bis = p.startA - a.pos.toLong()
+                    if (bis <= 0 && p.dauer > 0 && (b.strom.bereit > RATE / 2 || b.strom.fertig || b.strom.gesamt >= 0)) {
+                        blende = 0; gewechselt = false
+                        blendeLang = p.dauer
+                        val ge = a.strom.gesamt                      // nie über das echte Ende hinaus blenden
+                        if (ge > 0) blendeLang = min(blendeLang.toLong(), max(2400L, ge - a.pos.toLong())).toInt()
+                        b.tempo = p.tempoB
+                        melden(Ereignis.UEBERGANG_BEGINNT)
+                        continue
+                    }
+                    if (bis in 1..stueck) stueck = bis.toInt()
+                    if (p.dauer == 0 && bis <= 0 && p.startA > 0) {          // harter Schnitt an fester Stelle (Stille abgeschnitten)
+                        weiter(b); melden(Ereignis.WECHSEL); melden(Ereignis.UEBERGANG_FERTIG); continue
+                    }
+                }
+                val kurve = if (einblenden < einblendenLang) kA.also { for (i in 0 until stueck) it[i] = min(1f, (einblenden + i).toFloat() / einblendenLang) } else null
+                val m = a.mischen(aus, n, stueck, zwischen, kurve, null)
+                einblenden += m
+                n += m
+                if (m < stueck) {
+                    if (a.fertig) {
+                        if (b != null) { weiter(b); melden(Ereignis.WECHSEL); melden(Ereignis.UEBERGANG_FERTIG) }
+                        else { laufend = null; melden(Ereignis.ENDE) }
+                    } else { melden(Ereignis.PUFFERT); break }
+                }
+            } else {
+                val p = plan!!; val b = naechste!!
+                val stueck = min(min(rest, 1024), blendeLang - blende)
+                val halb = PI.toFloat() / 2
+                for (i in 0 until stueck) {
+                    val x = ((blende + i) / blendeLang.toFloat()).coerceIn(0f, 1f)
+                    kA[i] = cos((if (p.aKlingtSelbst) x * x * x else x) * halb); kB[i] = sin(x * halb)
+                    if (p.bassTausch) { val t = weich((x - 0.42f) / 0.16f); bA[i] = 1f - t; bB[i] = t }
+                }
+                b.mischen(aus, n, stueck, zwischen, kB, if (p.bassTausch) bB else null)
+                a.mischen(aus, n, stueck, zwischen, kA, if (p.bassTausch) bA else null)
+                blende += stueck; n += stueck
+                if (!gewechselt && blende * 2 >= blendeLang) { gewechselt = true; melden(Ereignis.WECHSEL) }
+                if (blende >= blendeLang) {
+                    if (!gewechselt) melden(Ereignis.WECHSEL)
+                    b.tempoLoesen(RATE * 12)
+                    weiter(b); melden(Ereignis.UEBERGANG_FERTIG)
+                }
+            }
+        }
+        grenze.lauf(aus, n)
+        return n
+    }
+
+    private fun weiter(b: Stimme) { laufend = b; naechste = null; plan = null; blende = -1; gewechselt = false; einblenden = einblendenLang }
+    private fun weich(x: Float): Float { val y = x.coerceIn(0f, 1f); return y * y * (3 - 2 * y) }
+}
+
+fun dbZuFaktor(db: Float): Float = Math.pow(10.0, db / 20.0).toFloat()
+fun rms(b: FloatArray, ab: Int, frames: Int): Float { var s = 0.0; for (i in ab * 2 until (ab + frames) * 2) s += b[i] * b[i]; return sqrt(s / (frames * 2).coerceAtLeast(1)).toFloat() }

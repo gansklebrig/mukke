@@ -1,0 +1,119 @@
+package de.gansklebrig.mukke
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.net.URL
+
+class Attrappe(val f: (String, String, String?) -> Antwort) : Web {
+    val log = ArrayList<String>()
+    override fun ruf(url: String, methode: String, kopf: Map<String, String>, koerper: String?, wartenMs: Int): Antwort { log += "$methode $url ${koerper ?: ""}"; return f(methode, url, koerper) }
+}
+
+class FalschesBandcamp : BcNetz {
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("\"", "&quot;")
+    override fun post(url: String, json: String): String? = when {
+        url.endsWith("collection_items") -> if (json.contains("::a::")) """{"items": [
+            {"item_id": 11, "band_name": "Gans", "item_title": "Nachtflug", "tralbum_type": "a", "tralbum_id": 11, "sale_item_type": "a", "sale_item_id": 9011, "item_art_id": 123, "purchased": "03 Feb 2021 14:05:09 GMT", "item_url": "https://gans.bandcamp.com/album/nachtflug", "token": "t1"},
+            {"item_id": 12, "band_name": "Ente", "item_title": "Einzel", "tralbum_type": "t", "tralbum_id": 12, "sale_item_type": "t", "sale_item_id": 9012, "item_url": "https://ente.bandcamp.com/track/einzel", "token": "t2"}],
+            "more_available": true, "redownload_urls": {"a9011": "https://bandcamp.com/download?id=11&sig=x"}}""" else """{"items": [], "more_available": false}"""
+        url.endsWith("hidden_items") -> """{"items": []}"""
+        url.endsWith("fan_collection/1/playlists") -> """{"items": [{"itemId": 77, "title": "Feuerinsel", "itemUrl": "https://bandcamp.com/gans/playlist/77"}]}"""
+        else -> null
+    }
+    override fun text(url: String): String? = when {
+        url.endsWith("collection_summary") -> """{"fan_id": 4242, "collection_summary": {"username": "gans"}}"""
+        url.endsWith("playlist/77") -> """<div id="PlaylistPage" data-blob="${esc("""{"appData": {"playlistId": 77, "tracks": [{"id": 501, "title": "Zwei", "artistName": "Gans", "album": {"id": 11, "title": "Nachtflug"}}]}}""")}"></div>"""
+        url.endsWith("album/nachtflug") -> """<script data-tralbum="${esc("""{"artist": "Gans", "album_release_date": "01 Jan 2020 00:00:00 GMT", "trackinfo": [{"track_id": 500, "track_num": 1, "title": "Eins & mehr", "duration": 301.5, "file": {"mp3-128": "//t4.bcbits.com/stream/a"}}, {"track_id": 501, "track_num": 2, "title": "Zwei", "duration": 200.0, "file": null}]}""")}"></script><a class="tag" href="x">dark psy</a>"""
+        url.contains("/download?") -> """<div id="pagedata" data-blob="${esc("""{"digital_items": [{"item_id": 11, "downloads": {"flac": {"url": "https://p4.bcbits.com/download/album/flac/11"}, "mp3-320": {"url": "https://p4.bcbits.com/download/album/mp3-320/11"}}}]}""")}"></div>"""
+        url.contains("/statdownload/") -> """{"download_url":"https:\/\/p4.bcbits.com\/fertig\/${if (url.contains("flac")) "flac" else "mp3"}"}"""
+        else -> null
+    }
+    override fun datei(url: String, ziel: File, fortschritt: (Float) -> Unit) = BcDatei(false, "", "")
+}
+
+class QuellenTest {
+    @Test fun bandcamp() {
+        val bc = Bandcamp(FalschesBandcamp()); assertEquals(4242L, bc.pruefen().fanId)
+        val s = bc.sammlung(4242); assertEquals(2, s.size); assertEquals("https://f4.bcbits.com/img/a0000000123_16.jpg", s[0].cover); assertEquals(1612361109L, s[0].gekauft)
+        val a = bc.albumSeite(s[0].seite); assertEquals("https://t4.bcbits.com/stream/a", a.titel[0].strom); assertEquals("", a.titel[1].strom); assertEquals(501L, a.titel[1].id); assertEquals(listOf("dark psy"), a.schlagworte); assertEquals(2020, a.jahr)
+        assertEquals("Eins & mehr", a.titel[0].titel); assertEquals("Zwei", bc.playlists(4242)[0].titel[0].titel)
+        assertEquals("https://p4.bcbits.com/fertig/flac", bc.dateiAdresse(s[0].laden, 11, "flac")); assertEquals("https://p4.bcbits.com/fertig/mp3", bc.dateiAdresse(s[0].laden, 11, "vorbis"))
+    }
+
+    @Test fun subsonic() {
+        fun r(s: String) = Antwort(200, """{"subsonic-response": {"status": "ok", $s}}""")
+        val w = Attrappe { _, u, _ -> when {
+            u.contains("getAlbumList2") -> r(""""albumList2": {"album": [{"id": "a1", "name": "Nebel", "artist": "Reh", "coverArt": "al-1", "created": "2024-05-01T10:00:00Z", "genre": "Ambient"}]}""")
+            u.contains("search3") -> r(""""searchResult3": {"song": [{"id": "s1", "title": "Tau", "artist": "Reh", "album": "Nebel", "albumId": "a1", "track": 3, "duration": 240, "suffix": "flac"}]}""")
+            u.contains("getPlaylists") -> r(""""playlists": {"playlist": [{"id": "p1", "name": "Abend"}]}""")
+            u.contains("getPlaylist") -> r(""""playlist": {"entry": [{"id": "s1"}]}""")
+            u.contains("ping") && u.contains("u=falsch") -> Antwort(200, """{"subsonic-response": {"status": "failed", "error": {"code": 40, "message": "x"}}}""")
+            else -> r(""""x": 1""") } }
+        val b = Subsonic("192.168.0.42:4533/", "ich", "geheim", w).alles()
+        assertEquals("srv:s1", b.titel[0].id); assertEquals(240000L, b.titel[0].dauerMs); assertEquals("srv:a1", b.alben[0].id); assertEquals(listOf("srv:s1"), b.listen[0].titel); assertEquals(1714557600L, b.alben[0].hinzu)
+        assertTrue(w.log[0].startsWith("GET http://192.168.0.42:4533/rest/")); assertTrue("Passwort nie im Klartext", w.log.none { it.contains("geheim") })
+        try { Subsonic("x", "falsch", "y", w).pruefen(); assertTrue(false) } catch (e: QuellFehler) { assertEquals("Name oder Passwort stimmt nicht", e.message) }
+    }
+
+    @Test fun webdav() {
+        fun e(h: String, o: Boolean) = "<d:response><d:href>$h</d:href><d:propstat><d:prop><d:resourcetype>${if (o) "<d:collection/>" else ""}</d:resourcetype><d:getcontentlength>5</d:getcontentlength><d:getlastmodified>Wed, 01 May 2024 10:00:00 GMT</d:getlastmodified></d:prop></d:propstat></d:response>"
+        fun m(vararg s: String) = Antwort(207, "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\">${s.joinToString("")}</d:multistatus>")
+        val w = Attrappe { v, u, _ -> assertEquals("PROPFIND", v); when (u) {
+            "https://nc.de/dav/Musik/" -> m(e("/dav/Musik/", true), e("/dav/Musik/Fr%C3%B6sche/", true), e("/dav/Musik/Solo%20-%20Lied+1.mp3", false))
+            "https://nc.de/dav/Musik/Fr%C3%B6sche/" -> m(e("/dav/Musik/Fr%C3%B6sche/", true), e("/dav/Musik/Fr%C3%B6sche/Teich/", true))
+            "https://nc.de/dav/Musik/Fr%C3%B6sche/Teich/" -> m(e("/dav/Musik/Fr%C3%B6sche/Teich/", true), e("/dav/Musik/Fr%C3%B6sche/Teich/02%20Quak.flac", false), e("/dav/Musik/Fr%C3%B6sche/Teich/cover.jpg", false))
+            else -> Antwort(404, "") } }
+        val b = WebDav("https://nc.de/dav/Musik", "a", "b", w).alles(); assertEquals(2, b.titel.size)
+        val q = b.titel.first { it.name == "Quak" }; assertEquals("Frösche", q.kuenstler); assertEquals("Teich", q.album); assertEquals(2, q.nr); assertEquals("dav:https://nc.de/dav/Musik/Fr%C3%B6sche/Teich/cover.jpg", q.cover)
+        val s = b.titel.first { it !== q }; assertEquals("Lied+1", s.name); assertEquals("Solo", s.kuenstler)
+    }
+
+    @Test fun onedrive() {
+        val w = Attrappe { _, u, k -> when {
+            u.endsWith("/devicecode") -> Antwort(200, """{"device_code": "g", "user_code": "ABC", "verification_uri": "https://microsoft.com/link", "interval": 5}""")
+            u.endsWith("/token") -> if (k!!.contains("refresh_token=r1")) Antwort(200, """{"access_token": "z2", "expires_in": 3600}""") else Antwort(400, """{"error": "authorization_pending"}""")
+            u.contains("root:/Meine%20Musik:/children") -> Antwort(200, """{"value": [{"id": "O1", "name": "Album", "folder": {}}]}""")
+            u.contains("items/O1/children") -> Antwort(200, """{"value": [{"id": "D1", "name": "01 x.mp3", "size": 9, "file": {}, "audio": {"title": "Echt", "artist": "Wer", "album": "Was", "duration": 1000, "track": 1}}, {"id": "B1", "name": "Folder.JPG", "file": {}}]}""")
+            else -> Antwort(500, "") } }
+        val o = OneDrive("id", w); val c = o.anmeldenBeginnen(); assertEquals("ABC", c.nutzerCode); assertNull(o.anmeldenFragen(c)); val s = o.erneuern("r1"); assertEquals("z2", s.zugang); assertEquals("r1", s.erneuern)
+        val b = o.alles("Meine Musik", { "z" }); assertEquals("Echt", b.titel[0].name); assertEquals("od:D1", b.titel[0].id); assertEquals("od:B1", b.alben[0].cover)
+    }
+
+    @Test fun songtexte() {
+        val t = lrcLesen("[ar:x]\n[00:12.50][00:40.00]Refrain\n[00:01.2]Los\n", "t")!!; assertTrue(t.mitZeiten); assertEquals(listOf(1200L, 12500L, 40000L), t.zeilen.map { it.first }); assertEquals("Refrain", t.zeilen[t.zeileBei(13000)].second); assertEquals(-1, t.zeileBei(0))
+        assertTrue(!lrcLesen("nur\ntext", "t")!!.mitZeiten); assertNull(lrcLesen("\n\n", "t"))
+        val text = "Zeile ä\nzwei"; val inhalt = byteArrayOf(3) + "deu".toByteArray() + byteArrayOf(0) + text.toByteArray(); val g = inhalt.size
+        val uslt = "USLT".toByteArray() + byteArrayOf(0, 0, 0, g.toByte(), 0, 0) + inhalt; val tit = "TIT2".toByteArray() + byteArrayOf(0, 0, 0, 2, 0, 0, 0, 65)
+        val id3 = "ID3".toByteArray() + byteArrayOf(4, 0, 0, 0, 0, 0, (uslt.size + tit.size + 20).toByte()) + tit + uslt + ByteArray(20)
+        assertEquals(text, eingebetteterText(id3.inputStream()))
+        fun le(n: Int) = byteArrayOf(n.toByte(), 0, 0, 0)
+        val v = "LYRICS=la la".toByteArray(); val vc = le(1) + "x".toByteArray() + le(1) + le(v.size) + v
+        assertEquals("la la", eingebetteterText(("fLaC".toByteArray() + byteArrayOf(0, 0, 0, 34) + ByteArray(34) + byteArrayOf(0x84.toByte()) + byteArrayOf(0, 0, vc.size.toByte()) + vc).inputStream()))
+    }
+
+    @Test fun zynthianHinUndZurueck() {
+        val w = Attrappe { m, u, k -> when {
+            u.contains("listen") -> Antwort(200, """{"playlists": [{"name": "Set", "titel": [2]}], "alben": [{"name": "A", "titel": [1, 2]}]}""")
+            u.contains("titel?ids") -> Antwort(200, """{"titel": [{"id": 1, "name": "Quak (Remastered)", "kuenstler": "Frösche", "bpm": 120.5}, {"id": 2, "name": "Tau", "kuenstler": "Reh"}]}""")
+            m == "POST" -> { assertTrue(k!!.contains("\"ids\": [1]")); Antwort(200, """{"ok": true}""") }
+            else -> Antwort(404, "") } }
+        val z = Zynthian("http://z", w); assertEquals(listOf(2), z.listen().first[0].ids)
+        assertEquals(1, z.senden("Neu", listOf(Titel("lokal:1", Quelle.LOKAL, "Quak", "Frösche", "Teich", ""), Titel("lokal:2", Quelle.LOKAL, "Fehlt", "Wer", "", ""))))
+    }
+
+    @Test fun dlnaBeschreibungUndSender() {
+        val x = """<root><device><friendlyName>WiiM &amp; Co</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/upnp/control/rendertransport1</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/upnp/control/rendercontrol1</controlURL></service></serviceList></device></root>"""
+        val b = Dlna.beschreibung("http://192.168.0.9:49152/description.xml", x)!!; assertEquals("WiiM & Co", b.name); assertEquals("http://192.168.0.9:49152/upnp/control/rendertransport1", b.abspielen)
+        val w = Attrappe { _, _, _ -> Antwort(200, "<CurrentVolume>31</CurrentVolume>") }; Dlna.starten(b, "http://h/a?b&c", w); assertTrue(w.log[1].contains("SetAVTransportURI") && w.log[1].contains("http://h/a?b&amp;c")); assertEquals(31, Dlna.lautstaerke(b, w))
+        val s = Sender()
+        try {
+            URL(s.adresse("127.0.0.1").replace(s.wort, "falsch")).openConnection().let { assertEquals(404, (it as java.net.HttpURLConnection).responseCode) }
+            val e = URL(s.adresse("127.0.0.1")).openStream(); val kopf = ByteArray(44); java.io.DataInputStream(e).readFully(kopf); assertEquals("RIFF", String(kopf, 0, 4))
+            while (s.anzahl == 0) Thread.sleep(5)
+            s.geben(floatArrayOf(0.5f, -0.5f, 2f, 0f), 2); val d = ByteArray(8); java.io.DataInputStream(e).readFully(d); assertEquals(16383, (d[0].toInt() and 255) or (d[1].toInt() shl 8)); assertEquals(32767, (d[4].toInt() and 255) or (d[5].toInt() shl 8))
+        } finally { s.schliessen() }
+    }
+}

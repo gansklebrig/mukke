@@ -1,0 +1,21 @@
+# Mukke (Android-Musik-App)
+
+Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java/de/gansklebrig/mukke/`. Android 10+, Zielgerät Sony Xperia 1 VI.
+
+- **Ton-Kern:** `Klang.kt` (Umrechnen, Mischer, Überblenden, Begrenzer) und `Analyse.kt` (Tempo, Tonart, Lautheit, `planen()` = Übergang wählen). Ohne `android.*`, im Ton-Faden nichts anlegen und nie sperren.
+- `Motor.kt` Dekoder + Ton-Faden, `Spieler.kt` Ablauf (nur Haupt-Faden), `Dienst.kt` Hintergrund/Benachrichtigung/Auto, `Strom.kt` Streamen mit Zwischenspeicher.
+- **Quellen:** `Bandcamp.kt` (inoffizielle Wege, wie Taschen-DJ und ZynSimple), `BcWeb.kt` (eingebauter Browser), `Quellen.kt` (Subsonic, WebDAV, OneDrive, lrclib, Zynthian), `Zugaenge.kt` (Verdrahtung), `Dlna.kt` (WiiM: endloser WAV-Strom vom Handy), `Lader.kt` (Downloads nach Musik/Mukke).
+- **Oberfläche:** `Ui.kt` (Farben `F`, Bausteine), `MainActivity.kt`, `Seiten.kt`, `Kiste.kt`, `SpielerSeite.kt`, `Listen.kt` (Menüs, Einstellungen, Einrichten), `Widgets.kt`.
+- Kennungen: `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
+
+## Prüfen und ausliefern
+
+- Lokal ohne SDK: `tools/lokal/test.sh` (Logik-Tests) und `tools/lokal/android-pruefen.sh` (alles übersetzen; braucht Kotlin-Compiler und eine android.jar aus Sable/android-platforms, `android-36`).
+- Jeder Push baut, testet im Emulator (`tools/uitest.py`) und legt Bericht + Bilder in den Zweig `testbericht`. Auf `main` mit Secret `MUKKE_KEY` folgt ein Release; daraus holt sich die App ihre Updates (`releases/latest/download/version.json`).
+- Vor jedem Push auf `main`: `NEU.md` anpassen (steht in der App beim Update), Hauptversion `basisVersion` in `app/build.gradle.kts` nur bei größeren Schritten.
+- **Repo ist öffentlich:** nie Passwörter oder Schlüssel ablegen. `signing/mukke.p12` ist mit dem Secret verschlüsselt und darf nie neu erzeugt werden.
+- Die App installiert sich nicht selbst (`tools/erlaubnis-pruefen.py` wacht darüber).
+
+## Regeln
+
+Deutsch, kein Blau, dezent Schwarz-Gold. Sichtbar ist, was man täglich braucht; Seltenes in Blättern und aufklappbaren Bereichen. Beim Tippen nie die ganze Seite neu aufbauen. Regler: doppelt tippen = Grundwert. `ANLEITUNG.md` bei neuen Funktionen mitpflegen.

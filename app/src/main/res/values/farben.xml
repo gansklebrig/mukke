@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="grund">#FF0B0A08</color>
+    <color name="gold">#FFC9A961</color>
+    <color name="hell">#FFE9D7A5</color>
+    <color name="matt">#FF9C927E</color>
+    <color name="text">#FFEDE6D6</color>
+</resources>

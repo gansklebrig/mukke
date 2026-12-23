@@ -1,0 +1,266 @@
+package de.gansklebrig.mukke
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.net.Uri
+import android.widget.Toast
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Der Spieler: weiß, was läuft und was kommt, und lässt den [Motor] arbeiten. Alles auf dem Haupt-Faden. */
+class Spieler(private val ctx: Context) {
+    val schlange = Warteschlange()
+    val motor = Motor(ctx) { e, s -> App.haupt.post { ereignis(e, s) } }
+    val hoerer = CopyOnWriteArrayList<() -> Unit>()
+    private val am = ctx.getSystemService(AudioManager::class.java)
+    private val e get() = App.einst
+
+    var titel: Titel? = null; private set
+    var spielt = false; private set
+    var laedt = false; private set
+    /** Grund des letzten geplanten Übergangs, für die Anzeige. */
+    var uebergang = ""; private set
+    var hinweis: String? = null
+    var box: Box? = null; private set
+    private var spur: Spur? = null
+    private var naechste: Spur? = null; private var naechsteId = ""
+    private var marke = 0
+    private var pechFolge = 0
+    private var gehoertMs = 0L; private var tickAlt = 0L; private var gezaehlt = false
+    private var wartetPos = 0L                    // Stelle, falls noch nichts geöffnet ist
+    private val stroeme = LinkedHashMap<String, StromDatei>()
+
+    init {
+        motor.schleifeSprung = { a -> starten(a, true) }
+        App.haupt.post(object : Runnable { override fun run() { tick(); App.haupt.postDelayed(this, 500) } })
+    }
+
+    fun melden() { hoerer.forEach { it() } }
+
+    val dauerMs: Long get() { val t = titel ?: return 0; spur?.takeIf { it.titel.id == t.id && it.gesamt > 0 }?.let { return it.gesamt * 1000 / RATE }; return t.dauerMs.takeIf { it > 0 } ?: App.bib.angaben(t.id)?.dauer?.toLong() ?: 0 }
+    val positionMs: Long get() = if (spur == null || laedt) wartetPos else motor.positionMs
+
+    // ---- Bedienen ----
+    fun spiele(liste: List<Titel>, start: Int = 0, zufall: Boolean = false) {
+        if (liste.isEmpty()) return
+        schlange.setzen(liste, if (zufall) (liste.indices).random() else start, zufall); e.zufall = zufall
+        pechFolge = 0; starten(null, true)
+    }
+    fun gehe(i: Int) { schlange.gehe(i); starten(null, true) }
+    fun umschalten() { if (spielt) pause() else weiter() }
+    fun weiter() {
+        val t = titel ?: schlange.jetzt ?: return
+        if (spur == null) { starten(wartetPos.takeIf { it > 0 && t.id == titel?.id }, true); return }
+        if (!fokus()) return
+        spielt = true; motor.spielen(); Dienst.sicherstellen(ctx); melden()
+    }
+    fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false else motor.pause(); merken(); melden() }
+    fun naechster() { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
+    fun zurueck() { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
+    fun springe(ms: Long) {
+        val z = ms.coerceIn(0, (dauerMs - 500).coerceAtLeast(0))
+        if (titel == null) return
+        starten(z, spielt || laedt, nurSprung = true)
+    }
+    fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
+    fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
+    fun alsNaechstes(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
+    fun ansEnde(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis("Ans Ende der Warteschlange gestellt"); melden() }
+    fun entfernen(i: Int) { val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden() }
+    fun verschieben(a: Int, b: Int) { schlange.verschieben(a, b); naechstesNeu(); melden() }
+    /** Was noch kommt, durch [l] ersetzen. */
+    fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; e.zufall = false; naechstesNeu(); hinweis("${l.size} passende Titel kommen danach"); melden() }
+    /** Den Rest der Warteschlange nach Tempo und Tonart ordnen. */
+    fun flussOrdnen() { val j = schlange.jetzt ?: return; val rest = schlange.titel.drop(schlange.stelle + 1); App.im { val o = Mischung.flussOrdnen(listOf(j) + rest, { App.bib.angaben(it) }, j); App.oben { if (schlange.jetzt?.id != j.id) return@oben; schlange.setzen(o, 0, false); e.zufall = false; naechstesNeu(); hinweis("Nach Tempo und Tonart geordnet"); melden() } } }
+    fun halt() { marke++; spielt = false; laedt = false; motor.halt(); spur = null; naechste = null; naechsteId = ""; titel = schlange.jetzt; wartetPos = 0; melden() }
+    /** Nach geänderten Einstellungen: Übergang neu planen. */
+    fun naechstesNeu() { if (motor.inBlende) return; if (naechsteId.isNotEmpty()) { naechsteId = ""; naechste = null; motor.vormerken(null, null) }; uebergang = ""; vorladenId = "" }
+    fun lautstaerkeNeu() { spur?.let { motor.gain(it, gain(it.titel)) }; naechstesNeu() }
+
+    fun hinweis(s: String) { hinweis = s; App.echo("Hinweis $s"); Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show() }
+
+    // ---- Öffnen ----
+    private var startSpielen = true
+
+    private fun eingabe(t: Titel): Eingabe {
+        App.bib.offlineDatei(t)?.let { return Eingabe.Datei(it) }
+        App.bib.zwilling(t)?.let { return Eingabe.Inhalt(Uri.parse(it.ort)) }
+        Puffer.vorhanden(t.id)?.let { return Eingabe.Datei(it) }
+        synchronized(stroeme) {
+            stroeme[t.id]?.takeIf { it.offen }?.let { return Eingabe.Strom(it) }
+            if (!App.quellen.netzDa()) throw QuellFehler("Kein Netz – „${t.name}“ ist nicht auf dem Handy")
+            if (e.streamWlan && !App.quellen.wlan()) throw QuellFehler("Streamen ist auf WLAN begrenzt (Einstellungen)")
+            val s = StromDatei(Puffer.datei(t.id), { neu -> App.quellen.strom(t, neu) }) { Puffer.aufraeumen(); App.analyse.vorziehen(t) }
+            stroeme[t.id] = s
+            while (stroeme.size > 3) { val k = stroeme.keys.first { it != titel?.id && it != t.id }; stroeme.remove(k)?.close() }
+            return Eingabe.Strom(s)
+        }
+    }
+
+    private fun gain(t: Titel): Float {
+        if (!e.gleichLaut) return 1f
+        val a = App.bib.angaben(t.id) ?: return 1f
+        var l = a.lufs
+        // läuft ein Album am Stück, bleibt sein innerer Lautstärke-Verlauf erhalten
+        val i = schlange.titel.indexOfFirst { it.id == t.id }
+        if (listOf(schlange.titel.getOrNull(i - 1), schlange.titel.getOrNull(i + 1)).any { it != null && it.albumId == t.albumId }) {
+            val w = App.bib.alben[t.albumId]?.let { App.bib.titelVon(it) }?.mapNotNull { App.bib.angaben(it.id)?.lufs }?.filter { it < 0 } ?: emptyList(); if (w.size > 1) l = w.average().toFloat()
+        }
+        return if (l >= 0f) 1f else dbZuFaktor((e.zielLaut - l).coerceIn(-14f, 9f))
+    }
+
+    /** Öffnet den aktuellen Titel der Schlange. [ab] null = von vorn (oder gemerkte Stelle). */
+    private fun starten(ab: Long?, spielen: Boolean, nurSprung: Boolean = false) {
+        val t = schlange.jetzt ?: return
+        val m = ++marke
+        if (!nurSprung) { abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
+        var pos = ab
+        if (pos == null && e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L) App.bib.stelle(t.id).let { if (it > 60_000) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
+        titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
+        naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
+        if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx) }
+        melden()
+        App.eilig.execute {
+            try {
+                val e = eingabe(t); val anfang = if (pos == null && this.e.blende.art != BlendArt.AUS) (App.bib.angaben(t.id)?.anfang ?: 0).let { if (it > 800) it - 100L else 0L } else 0L
+                val s = Spur(t, e, maxOf(pos ?: 0, anfang) * RATE / 1000, gain(t), m) { sp, f -> App.haupt.post { gescheitert(sp, f) } }
+                App.haupt.post {
+                    if (m != marke) { s.schliessen(); return@post }
+                    spur = s; laedt = false; motor.starten(s, startSpielen); App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.analyse.vorziehen(t); melden(); merken()
+                }
+            } catch (x: Exception) { App.haupt.post { if (m == marke) { laedt = false; fehler(t, x.message ?: "lässt sich nicht öffnen") } } }
+        }
+    }
+
+    private fun gescheitert(s: Spur, f: String) { if (s === spur) fehler(s.titel, f) else if (s === naechste) { naechste = null; naechsteId = ""; motor.vormerken(null, null) } }
+    private fun fehler(t: Titel, f: String) {
+        hinweis("${t.name}: $f")
+        if (++pechFolge < 4 && spielt && schlange.weiter(true)) starten(null, true) else { spielt = false; motor.halt(); spur = null; melden() }
+    }
+
+    // ---- Übergang vorbereiten ----
+    private var vorladenId = ""
+
+    private fun vorbereiten() {
+        val j = titel ?: return; val s = spur ?: return; val n = schlange.kommt ?: return
+        val rest = dauerMs - positionMs
+        if (vorladenId != n.id) {                                     // früh: Netz-Titel holen und beide ansehen
+            if (positionMs < 3000 && rest > 40_000) return
+            vorladenId = n.id
+            if (n.quelle != Quelle.LOKAL && App.bib.zwilling(n) == null) App.eilig.execute { try { eingabe(n) } catch (_: Exception) { } }
+            App.analyse.vorziehen(n)
+        }
+        if (rest > (e.blendSekunden + 14) * 1000L || naechsteId == n.id || dauerMs <= 0) return
+        if (s.gesamt < 0 && rest > e.blendSekunden * 1000L + 2500) return          // gleich kennt der Dekoder das genaue Ende
+        naechsteId = n.id; val m = marke
+        val a = App.bib.angaben(j.id); val b = App.bib.angaben(n.id)
+        val folge = j.albumId == n.albumId && n.nr == j.nr + 1
+        var p = planen(e.blende, a, b, dauerMs, folge)
+        // der Dekoder zählt vom Sprungpunkt aus: liegt das echte Ende woanders als in der Analyse, mitziehen
+        if (p != null && p.dauer > 0 && a != null && s.gesamt > 0) { val d = s.gesamt - a.dauer * RATE / 1000L; if (kotlin.math.abs(d) > RATE / 20) p = p.copy(startA = p.startA + d) }
+        // zu spät dran (z. B. kurz vor Schluss gesprungen): sofort und kürzer blenden statt am Beat vorbei
+        val hier = positionMs * RATE / 1000 + RATE; val ende = dauerMs * RATE / 1000
+        if (p != null && p.dauer > 0 && p.startA < hier) p = if (ende - hier < RATE / 2) Plan(0, 0, p.startB) else Plan(hier, minOf(p.dauer.toLong(), ende - hier).toInt(), p.startB, grund = "gekürzt")
+        val plan = p ?: Plan(0, 0)
+        App.eilig.execute {
+            try {
+                val sp = Spur(n, eingabe(n), plan.startB, gain(n), m) { x, f -> App.haupt.post { gescheitert(x, f) } }
+                App.haupt.post { if (m != marke || naechsteId != n.id) sp.schliessen() else { naechste = sp; uebergang = plan.grund; motor.vormerken(sp, plan); App.echo("Geplant ${plan.grund} ${plan.dauer * 1000L / RATE} ms bei ${plan.startA * 1000 / RATE}") ; melden() } }
+            } catch (x: Exception) { App.haupt.post { if (naechsteId == n.id) { hinweis(x.message ?: "Nächster Titel geht nicht"); schlange.entfernen(schlange.naechsteStelle()); naechsteId = "" } } }
+        }
+    }
+
+    /** Die Analyse des laufenden oder nächsten Titels ist fertig: Lautstärke angleichen, Übergang ggf. klüger planen. */
+    fun angabenDa(t: Titel) {
+        spur?.takeIf { it.titel.id == t.id }?.let { motor.gain(it, gain(t)) }
+        if (!motor.inBlende && naechsteId.isNotEmpty() && (t.id == naechsteId || t.id == titel?.id) && dauerMs - positionMs > (e.blendSekunden + 4) * 1000L) { naechsteId = ""; naechste = null; motor.vormerken(null, null) }
+        melden()
+    }
+
+    private fun ereignis(e: Ereignis, s: Spur?) {
+        when (e) {
+            Ereignis.WECHSEL -> {
+                if (s == null || s !== naechste) return
+                abschliessen()
+                if (schlange.kommt?.id == s.titel.id) schlange.weiter(false)
+                spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0
+                App.echo("Wechsel ${s.titel.name} ($uebergang)"); uebergang = ""
+                if (schlafNachTitel) { schlafNachTitel = false; pause(); hinweis("Gute Nacht") }
+                merken(); melden()
+            }
+            Ereignis.ENDE -> { abschliessen(); if (naechste == null) { if (schlange.kommt != null && spielt) { schlange.weiter(false); starten(null, true) } else { spielt = false; spur = null; wartetPos = 0; fokusLos(); App.echo("Ende"); melden() } } }
+            else -> melden()
+        }
+    }
+
+    // ---- Statistik, gemerkte Stelle, Einschlafen ----
+    private fun tick() {
+        val t = titel; val jetzt = android.os.SystemClock.elapsedRealtime(); val d = jetzt - tickAlt; tickAlt = jetzt
+        if (!spielt || laedt || t == null) return
+        if (d in 1..2000 && !motor.puffert) gehoertMs += d
+        if (!gezaehlt && gehoertMs > 30_000) { gezaehlt = true; if (t.quelle == Quelle.SERVER) App.im { App.quellen.server()?.gehoert(t.ort) } }
+        if (jetzt / 10_000 != (jetzt - d) / 10_000) merken()
+        if (schlafBis > 0) {
+            val rest = schlafBis - System.currentTimeMillis()
+            motor.daempfung = if (rest < 45_000) (rest / 45_000f).coerceIn(0f, 1f).let { it * it } else 1f
+            if (rest <= 0) { schlafBis = 0; pause(); App.haupt.postDelayed({ motor.daempfung = 1f }, 1500); App.echo("Einschlaf-Pause") ; melden() }
+        }
+        vorbereiten()
+    }
+    private fun abschliessen() {
+        val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); gehoertMs = 0
+        if (s >= 20) App.im { App.db.gehoert(t, s); App.bib.melden() }
+        if (e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L && spur?.titel?.id == t.id) { val p = motor.positionMs; if (p > t.dauerMs * 95 / 100) App.bib.stelleSetzen(t.id, 0) }
+    }
+    private fun merken() {
+        val t = titel ?: return
+        if (e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L) { val p = positionMs; App.bib.stelleSetzen(t.id, if (p in 60_000..(t.dauerMs * 95 / 100)) p else if (p > t.dauerMs * 95 / 100) 0 else App.bib.stelle(t.id)) }
+        e.schlange = schlange.titel.take(3000).joinToString("\n") { it.id }; e.schlangeOrt = schlange.stelle; e.schlangeMs = positionMs.toInt()
+    }
+    /** Nach dem Start der App: wo war ich? */
+    fun wiederherstellen() {
+        if (schlange.jetzt != null || e.schlange.isEmpty()) return
+        val ids = e.schlange.split('\n'); val l = App.bib.finden(ids); val j = ids.getOrNull(e.schlangeOrt)
+        if (l.isEmpty()) return
+        schlange.setzen(l, l.indexOfFirst { it.id == j }.coerceAtLeast(0), false); schlange.wiederholung = Wiederholung.entries.firstOrNull { it.name == e.wiederholung } ?: Wiederholung.AUS
+        titel = schlange.jetzt; wartetPos = if (titel?.id == j) e.schlangeMs.toLong() else 0; melden()
+    }
+
+    var schlafBis = 0L; private set
+    var schlafNachTitel = false; private set
+    /** [minuten] 0 = aus, -1 = nach diesem Titel. */
+    fun schlafen(minuten: Int) { motor.daempfung = 1f; schlafNachTitel = minuten == -1; schlafBis = if (minuten > 0) System.currentTimeMillis() + minuten * 60_000L else 0
+        hinweis(when { minuten > 0 -> "Die Musik blendet in $minuten Minuten aus"; minuten == -1 -> "Pause nach diesem Titel"; else -> "Einschlaf-Timer aus" }); melden() }
+
+    // ---- Anlage im Heimnetz ----
+    fun ausgeben(b: Box?) {
+        val alt = box; box = b
+        if (b == null) { motor.ausgabe(null); alt?.let { App.im { Dlna.anhalten(it) } }; melden(); return }
+        App.im {
+            try {
+                val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN")
+                val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); alt?.takeIf { it != b }?.let { Dlna.anhalten(it) }
+                App.haupt.post { hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
+            } catch (x: Exception) { App.haupt.post { box = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
+        }
+        melden()
+    }
+
+    // ---- Audio-Fokus ----
+    private var fokusWieder = false; private var hatFokus = false
+    private val anfrage = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        .setAcceptsDelayedFocusGain(false).setOnAudioFocusChangeListener({ c ->
+            when (c) {
+                AudioManager.AUDIOFOCUS_LOSS -> { hatFokus = false; if (box == null) pause() }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (spielt && box == null) { pause(false); fokusWieder = true }
+                AudioManager.AUDIOFOCUS_GAIN -> if (fokusWieder) { fokusWieder = false; weiter() }
+            } }, App.haupt).build()
+    private fun fokus(): Boolean { if (hatFokus) return true; hatFokus = am.requestAudioFocus(anfrage) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; if (!hatFokus) hinweis("Gerade nutzt eine andere App den Ton"); return hatFokus }
+    private fun fokusLos() { am.abandonAudioFocusRequest(anfrage); hatFokus = false }
+    fun kopfhoererAb() { if (box == null && spielt) pause() }
+    fun ausgangName(): String = box?.name ?: am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* BLE */) }?.productName?.toString() ?: "Handy"
+}
+
+fun zeitText(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }

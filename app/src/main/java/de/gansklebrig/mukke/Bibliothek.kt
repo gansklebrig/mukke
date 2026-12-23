@@ -1,0 +1,155 @@
+package de.gansklebrig.mukke
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.os.Build
+import android.provider.MediaStore
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Der ganze Musikbestand im Speicher; Änderungen gehen in die Datenbank und melden sich bei der Oberfläche. */
+class Bibliothek(private val ctx: Context, private val db: Datenbank) {
+    @Volatile var titel: Map<String, Titel> = emptyMap(); private set
+    @Volatile var alben: Map<String, Album> = emptyMap(); private set
+    @Volatile var platten: List<Platte> = emptyList(); private set
+    @Volatile private var jeAlbum: Map<String, List<Titel>> = emptyMap()
+    @Volatile private var lokalNach: Map<String, List<Titel>> = emptyMap()
+    @Volatile var listen: List<Playliste> = emptyList(); private set
+    @Volatile var favoriten: List<String> = emptyList(); private set
+    private val angabenMap = ConcurrentHashMap<String, Angaben>()
+    private val offline = ConcurrentHashMap<String, String>()
+    private val stellen = ConcurrentHashMap<String, Long>()
+    @Volatile var geladen = false; private set
+    /** Läuft gerade ein Abgleich? Text für die Anzeige, leer = nein. */
+    val laeuft = ConcurrentHashMap<Quelle, String>()
+    val hoerer = CopyOnWriteArrayList<() -> Unit>()
+    private var gemeldet = false
+
+    fun melden() { App.oben { if (!gemeldet) { gemeldet = true; App.haupt.postDelayed({ gemeldet = false; hoerer.forEach { it() } }, 60) } } }
+
+    /** Einmal beim Start (Hintergrund). */
+    @Synchronized fun laden() {
+        if (geladen) return
+        angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
+        favoriten = db.favoriten(); listen = db.listen()
+        neuAufbauen()
+        geladen = true; melden()
+        App.oben { beobachten() }
+    }
+
+    @Synchronized private fun neuAufbauen() {
+        val t = db.titel(); val a = db.alben()
+        titel = t.associateBy { it.id }; alben = a.associateBy { it.id }
+        jeAlbum = t.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }
+        lokalNach = t.filter { it.quelle == Quelle.LOKAL }.groupBy { it.schluessel }
+        platten = zusammenlegen(a)
+    }
+
+    fun angaben(id: String): Angaben? = angabenMap[id] ?: titel[id]?.let { t -> if (t.quelle == Quelle.LOKAL) null else zwilling(t)?.let { angabenMap[it.id] } }
+    fun angabenWeg(id: String) { angabenMap.remove(id); titel[id]?.let { zwilling(it) }?.let { angabenMap.remove(it.id) } }
+    fun favoritenNeu() { favoriten = db.favoriten() }
+    fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
+
+    /** Dieselbe Aufnahme als Datei auf dem Handy? */
+    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
+    fun offlineDatei(t: Titel): File? = offline[t.id]?.let { p -> File(p).takeIf { it.isFile } ?: run { offline.remove(t.id); App.im { db.offline(t.id, null) }; null } }
+    fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || offline.containsKey(t.id) || zwilling(t) != null
+    fun offlineSetzen(id: String, pfad: String) { offline[id] = pfad; db.offline(id, pfad) }
+
+    fun titelVon(a: Album): List<Titel> = jeAlbum[a.id] ?: emptyList()
+    /** Titel einer Platte: beste Quelle, die schon Titel hat; vollständigere Fassung gewinnt. */
+    fun titelVon(p: Platte): List<Titel> = p.alle.map { titelVon(it) }.filter { it.isNotEmpty() }.let { l -> val max = l.maxOfOrNull { it.size } ?: 0; l.firstOrNull { it.size >= max * 0.9 } ?: emptyList() }
+    fun platteVon(t: Titel): Platte? = platten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
+    fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
+
+    /** Titel für die gemeinsame Liste; [aus] = ausgeblendete Quellen. */
+    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus })
+
+    // ---- Favoriten, Playlists, gemerkte Stellen ----
+    fun istFavorit(t: Titel) = favoriten.contains(t.id)
+    fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.im { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
+    fun listenNeuLesen() { listen = db.listen(); melden() }
+    fun listeNeu(name: String, ids: List<String>, herkunft: String = "eigen") { App.im { db.listeNeu(name, herkunft, ids); listenNeuLesen() } }
+    fun listeSetzen(l: Playliste, ids: List<String>) { listen = listen.map { if (it.id == l.id) it.copy(titel = ids) else it }; melden(); App.im { db.listeSetzen(l.id, ids) } }
+    fun listeName(l: Playliste, n: String) { App.im { db.listeName(l.id, n); listenNeuLesen() } }
+    fun listeWeg(l: Playliste) { App.im { db.listeWeg(l.id); listenNeuLesen() } }
+    fun stelle(id: String): Long = stellen[id] ?: 0
+    fun stelleSetzen(id: String, ms: Long) { if (ms <= 0) { if (stellen.remove(id) == null) return } else stellen[id] = ms; App.im { db.stelle(id, ms) } }
+
+    // ---- Musik auf dem Handy ----
+    fun darf(): Boolean = ctx.checkSelfPermission(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    private var beobachtet = false
+    private val spaeter = Runnable { App.im { lokalLesen() } }
+    private fun beobachten() {
+        if (beobachtet) return; beobachtet = true
+        ctx.contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, object : ContentObserver(App.haupt) {
+            override fun onChange(selbst: Boolean) { App.haupt.removeCallbacks(spaeter); App.haupt.postDelayed(spaeter, 3000) }
+        })
+    }
+
+    @Synchronized fun lokalLesen() {
+        if (!darf()) return
+        val neu30 = Build.VERSION.SDK_INT >= 30
+        val spalten = arrayListOf("_id", "title", "artist", "album", "album_id", "track", "duration", "year", "date_added", "_data", "is_music").apply { if (neu30) { add("album_artist"); add("genre") } }
+        val t = ArrayList<Titel>(); val alb = HashMap<String, ArrayList<Pair<Titel, String>>>()
+        ctx.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, spalten.toTypedArray(), "duration>=20000 AND is_ringtone=0 AND is_notification=0 AND is_alarm=0", null, null)?.use { c ->
+            fun s(i: Int) = (c.getString(i) ?: "").let { if (it == "<unknown>") "" else it }
+            while (c.moveToNext()) {
+                val pfad = s(9)
+                if (c.getInt(10) == 0 && !pfad.contains("/Music", true) && !pfad.contains("/Download", true)) continue      // Sprachnachrichten, Anruf-Mitschnitte
+                if (pfad.contains("/WhatsApp", true) || pfad.contains("/Recordings/", true)) continue
+                val id = "lokal:" + c.getLong(0); val albumId = "lokal:" + c.getLong(4)
+                val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)).toString()
+                val nr = c.getInt(5)
+                var name = s(1); var kuenstler = s(2)
+                if (kuenstler.isEmpty() && name.contains(" - ")) { kuenstler = name.substringBefore(" - ").trim(); name = name.substringAfter(" - ").trim() }
+                val x = Titel(id, Quelle.LOKAL, name, kuenstler, s(3), albumId, if (nr >= 2000) nr - 1000 else nr % 1000, c.getLong(6), if (neu30) s(12) else "", c.getInt(7), c.getLong(8), uri, "bild:" + c.getLong(4), pfad)
+                t += x; alb.getOrPut(albumId) { ArrayList() } += Pair(x, if (neu30) s(11) else "")
+            }
+        } ?: return
+        val a = alb.map { (id, l) -> val e = l[0].first
+            val k = l.firstOrNull { it.second.isNotEmpty() }?.second ?: l.groupingBy { it.first.kuenstler }.eachCount().maxByOrNull { it.value }!!.let { if (it.value * 2 > l.size) it.key else "Verschiedene" }
+            Album(id, Quelle.LOKAL, e.album.ifEmpty { "Einzelne Titel" }, k, e.cover, l.maxOf { it.first.jahr }, l.maxOf { it.first.hinzu }, l.firstOrNull { it.first.genre.isNotEmpty() }?.first?.genre ?: "") }
+        val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
+        if (alt.size == t.size && alt.toSet() == t.toSet()) return
+        db.ersetzen(Quelle.LOKAL, a, t); neuAufbauen(); melden()
+        App.echo("Bibliothek ${t.size} Titel, ${a.size} Alben auf dem Handy")
+        App.analyse.anstossen()
+    }
+
+    // ---- Online-Quellen ----
+    fun ersetzen(q: Quelle, b: Bestand, vorsatz: String) {
+        db.ersetzen(q, b.alben, b.titel); db.listenAbgleich(vorsatz, b.listen); neuAufbauen(); listenNeuLesen()
+        App.echo("Bestand ${q.name} ${b.titel.size} Titel, ${b.alben.size} Alben, ${b.listen.size} Listen")
+    }
+    fun leeren(q: Quelle, vorsatz: String) { db.ersetzen(q, emptyList(), emptyList()); db.listenAbgleich(vorsatz, emptyList()); neuAufbauen(); listenNeuLesen() }
+
+    /** Bandcamp-Sammlung übernehmen; schon bekannte Titel je Album bleiben erhalten. */
+    @Synchronized fun bandcamp(kaeufe: List<BcKauf>) {
+        val a = kaeufe.map { k -> val id = "bc:${k.id}"; val alt = alben[id]
+            Album(id, Quelle.BANDCAMP, k.titel, k.kuenstler, k.cover, alt?.jahr ?: 0, k.gekauft, alt?.genre ?: "", k.seite, k.laden, alt?.titelDa ?: false) }
+        db.ersetzen(Quelle.BANDCAMP, a, null); neuAufbauen(); melden()
+    }
+    @Synchronized fun albumTitel(a: Album, neu: List<Titel>) {
+        db.albumTitel(a, neu)
+        titel = titel.filterValues { it.albumId != a.id } + neu.associateBy { it.id }
+        alben = alben + (a.id to a); jeAlbum = jeAlbum + (a.id to neu)
+        platten = platten.map { p -> if (p.alle.any { it.id == a.id }) { val l = p.alle.map { if (it.id == a.id) a else it }; Platte(l[0], l) } else p }
+        melden()
+    }
+    /** Playlists von Bandcamp: fehlende Titel als Platzhalter anlegen (die Album-Seite ergänzt später den Rest). */
+    @Synchronized fun bandcampListen(l: List<BcPlaylist>) {
+        val nachId = alben
+        val platz = l.flatMap { it.titel }.distinctBy { it.id }.filter { "bct:${it.id}" !in titel }.map { t ->
+            val a = nachId["bc:${t.albumId}"] ?: nachId["bc:${t.id}"]
+            Titel("bct:${t.id}", Quelle.BANDCAMP, t.titel, t.kuenstler.ifEmpty { a?.kuenstler ?: "" }, t.album.ifEmpty { a?.name ?: "" }, a?.id ?: "bc:${t.albumId ?: t.id}", 0, 0, a?.genre ?: "", 0, a?.hinzu ?: 0, a?.seite ?: "", a?.cover ?: "") }
+        db.titelDazu(platz)
+        db.listenAbgleich("bandcamp:", l.map { p -> Playliste(0, p.name, "bandcamp:${p.id}", p.titel.map { "bct:${it.id}" }) })
+        neuAufbauen(); listenNeuLesen()
+    }
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Mukke" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/grund</item>
+        <item name="android:colorBackground">@color/grund</item>
+        <item name="android:colorPrimary">@color/grund</item>
+        <item name="android:colorPrimaryDark">@color/grund</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorControlActivated">@color/gold</item>
+        <item name="android:colorControlHighlight">#33C9A961</item>
+        <item name="android:textColorHighlight">#55C9A961</item>
+        <item name="android:navigationBarColor">@color/grund</item>
+        <item name="android:statusBarColor">@color/grund</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:overScrollMode">ifContentScrolls</item>
+        <item name="android:fastScrollThumbDrawable">@drawable/rollgriff</item>
+        <item name="android:fastScrollTrackDrawable">@android:color/transparent</item>
+    </style>
+    <style name="BlattAnim">
+        <item name="android:windowEnterAnimation">@anim/hoch</item>
+        <item name="android:windowExitAnimation">@anim/runter</item>
+    </style>
+    <style name="WTaste">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">44dp</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:tint">@color/hell</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+    </style>
+    <style name="WListe">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:background">@drawable/w_chip</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+</resources>

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""
+Emulator-Test für Mukke (GitHub Actions). Legt Testmusik an, startet einen nachgebauten Musikserver auf dem Rechner,
+bedient die App über die echte Oberfläche und liest im Protokoll (Zeilen „ECHO …“) mit.
+Bericht: <out>/BERICHT.md + Bildschirmfotos. Aufruf: python3 tools/uitest.py <out-ordner> <apk>
+"""
+import http.server, json, os, re, subprocess, sys, threading, time, urllib.parse, wave
+import numpy as np
+
+PKG = "de.gansklebrig.mukke"
+OUT = sys.argv[1]; APK = sys.argv[2]
+os.makedirs(OUT + "/_musik", exist_ok=True)
+erg = []; fotos = []; R = 44100
+
+
+def run(c, t=120):
+    try: return subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t).stdout
+    except subprocess.TimeoutExpired: return ""
+def adb(c, t=60): return run(f"adb shell {c}", t)
+def pruefe(name, ok, info=""):
+    erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
+def foto(name):
+    p = f"{len(fotos) + 1:02d}_{name}.png"; run(f"adb exec-out screencap -p > '{OUT}/{p}'", 40); fotos.append(p)
+def echos(): return [z.split("ECHO ", 1)[1].strip() for z in run("adb logcat -d -s Mukke:I", 60).splitlines() if "ECHO " in z]
+def warte(muster, sek, ab=0):
+    bis = time.time() + sek
+    while time.time() < bis:
+        for z in echos()[ab:]:
+            if re.search(muster, z): return z
+        time.sleep(1)
+    return ""
+def baum():
+    for _ in range(4):
+        run("adb shell uiautomator dump /sdcard/ui.xml", 40); x = run("adb exec-out cat /sdcard/ui.xml", 30)
+        if "isn't responding" in x and (m := re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)): tippe(m); continue
+        if x.strip().endswith("</hierarchy>"): return x
+        time.sleep(1)
+    return ""
+def tippe(m, lang=False, doppelt=False):
+    a, b, c, d = map(int, m.groups()[-4:]); x, y = (a + c) // 2, (b + d) // 2
+    if lang: adb(f"input swipe {x} {y} {x} {y} 900")
+    elif doppelt: adb(f"'input tap {x} {y}; input tap {x} {y}'")
+    else: adb(f"input tap {x} {y}")
+    return x, y
+def finde(s, x=None):
+    s = re.escape(s).replace('"', "&quot;"); x = x or baum()
+    for feld in ("text", "content-desc"):
+        for z in re.findall(r"<node [^>]*>", x):
+            if re.search(rf'{feld}="{s}"', z) and (m := re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', z)): return m
+    return None
+def klick(s, pause=1.2, versuche=4, **k):
+    for i in range(versuche):
+        m = finde(s)
+        if m: tippe(m, **k); time.sleep(pause); return True
+        if i: adb("input swipe 540 1700 540 900 250")
+        time.sleep(0.8)
+    pruefe(f"Knopf „{s}“ gefunden", False); foto("fehlt"); return False
+def zurueck(n=1):
+    for _ in range(n): adb("input keyevent 4"); time.sleep(0.8)
+def lebt(): return adb(f"pidof {PKG}").strip()
+
+
+def wav(name, x):
+    x = np.clip(x, -1, 1); s = np.repeat((x * 32000).astype("<i2")[:, None], 2, 1)
+    with wave.open(name, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes(s.tobytes())
+def beat(bpm, sek, akkord):
+    t = np.arange(int(sek * R)) / R; p = (t % (60 / bpm)); x = 0.6 * np.sin(2 * np.pi * 55 * p) * np.exp(-p * 22)
+    return x + sum(0.06 * np.sin(2 * np.pi * f * t) for f in akkord)
+def musik():
+    am = (220, 261.63, 329.63); em = (164.81, 196, 246.94); t = np.arange(50 * R) / R
+    stuecke = {
+        "01": ("Morgenrot", "Klickgans", "Testalbum", 1, "Techno", beat(124, 45, am)),
+        "02": ("Mittagslicht", "Klickgans", "Testalbum 2", 1, "Techno", beat(126, 45, em)),
+        "03": ("Abendnebel", "Flächenreh", "Nebelplatte", 1, "Ambient", sum(0.12 * np.sin(2 * np.pi * f * t) for f in am) * np.minimum(1, np.minimum(t / 6, (50 - t) / 9))),
+        "04": ("Teil eins", "Flächenreh", "Am Stück", 1, "Ambient", 0.3 * np.sin(2 * np.pi * 220 * np.arange(30 * R) / R)),
+        "05": ("Teil zwei", "Flächenreh", "Am Stück", 2, "Ambient", 0.3 * np.sin(2 * np.pi * 220 * np.arange(30 * R, 60 * R) / R)),
+    }
+    for i, (farbe) in enumerate(("0xB88A3A", "0x7A2E1E", "0x3E5A3C", "0x6B4A7A")): run(f"ffmpeg -loglevel error -y -f lavfi -i 'gradients=s=600x600:c0={farbe}:c1=0x15100A:x0=0:y0=0:x1=600:y1=600:d=1' -frames:v 1 {OUT}/_musik/c{i}.jpg")
+    for k, (n, kue, alb, nr, g, x) in stuecke.items():
+        wav(f"{OUT}/_musik/{k}.wav", x); c = {"Testalbum": 0, "Testalbum 2": 1, "Nebelplatte": 2, "Am Stück": 3}[alb]
+        text = "-metadata lyrics-deu='Erste Zeile\nZweite Zeile'" if k == "03" else ""
+        run(f"ffmpeg -loglevel error -y -i {OUT}/_musik/{k}.wav -i {OUT}/_musik/c{c}.jpg -map 0 -map 1 -b:a 192k -id3v2_version 3 -disposition:v attached_pic -metadata title='{n}' -metadata artist='{kue}' -metadata album='{alb}' -metadata track={nr} -metadata genre='{g}' {text} '{OUT}/_musik/{k}.mp3'")
+    open(OUT + "/_musik/kaputt.mp3", "wb").write(os.urandom(60000))
+    adb("mkdir -p /sdcard/Music/Test")
+    for k in stuecke: run(f"adb push {OUT}/_musik/{k}.mp3 /sdcard/Music/Test/{k}.mp3")
+    adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(6)
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+    """Kleiner nachgebauter Subsonic-Server mit einem Album und einer Playlist."""
+    log = []
+    def log_message(self, *a): pass
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; w = u.path.rsplit("/", 1)[-1]; Server.log.append(w)
+        def song(i): return {"id": f"s{i}", "title": ["Serverlied", "Zweitlied"][i - 1], "artist": "Netzdachs", "album": "Aus dem Netz", "albumId": "a1", "track": i, "duration": 45, "suffix": "mp3", "coverArt": "a1", "genre": "Downtempo", "created": "2026-12-01T10:00:00Z"}
+        r = {"ping": {}, "getAlbumList2": {"albumList2": {"album": [{"id": "a1", "name": "Aus dem Netz", "artist": "Netzdachs", "coverArt": "a1", "created": "2026-12-01T10:00:00Z", "genre": "Downtempo"}]}}, "search3": {"searchResult3": {"song": [song(1), song(2)]}},
+             "getPlaylists": {"playlists": {"playlist": [{"id": "p1", "name": "Serverliste"}]}}, "getPlaylist": {"playlist": {"entry": [song(2), song(1)]}}}.get(w)
+        if r is not None: b = json.dumps({"subsonic-response": {"status": "ok", "version": "1.16.1", **r}}).encode(); return self.aus(b, "application/json")
+        if w == "getCoverArt": return self.aus(open(OUT + "/_musik/c3.jpg", "rb").read(), "image/jpeg")
+        if w in ("stream", "download"): return self.aus(open(OUT + ("/_musik/01.mp3" if q.get("id") == "s1" else "/_musik/02.mp3"), "rb").read(), "audio/mpeg")
+        self.aus(b'{"subsonic-response": {"status": "failed", "error": {"code": 70, "message": "gibt es nicht"}}}', "application/json")
+    def aus(self, b, art):
+        m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "")); ab = int(m.group(1)) if m else 0
+        self.send_response(206 if m else 200); self.send_header("Content-Type", art); self.send_header("Content-Length", str(len(b) - ab))
+        if m: self.send_header("Content-Range", f"bytes {ab}-{len(b) - 1}/{len(b)}")
+        self.end_headers()
+        try: self.wfile.write(b[ab:])
+        except OSError: pass
+
+
+def main():
+    run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global window_animation_scale 1")
+    musik(); srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4533), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    pruefe("App installiert", "Success" in run(f"adb install -r '{APK}'", 300))
+    run("adb logcat -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("erster_start")
+    klick("Handy"); time.sleep(1); foto("zugriff"); (finde("Allow") and klick("Allow")); (finde("Allow") and klick("Allow"))
+    pruefe("Musik auf dem Handy gefunden", bool(warte(r"Bibliothek [5-9] Titel", 25)), " | ".join(echos()[-3:])); time.sleep(2); foto("start")
+    a = [warte(rf"Analyse {n}", 90) for n in ("Morgenrot", "Mittagslicht", "Abendnebel")]
+    pruefe("Tempo erkannt", "bpm=124.0" in a[0] and "bpm=126.0" in a[1] and "bpm=0.0" in a[2], " | ".join(a)); pruefe("Tonart erkannt", "ton=Am" in a[2], a[2])
+
+    klick("Musik"); time.sleep(1.5); foto("musik_alben"); klick("Titel"); time.sleep(1); foto("musik_titel"); klick("Künstler"); time.sleep(1); foto("musik_kuenstler"); klick("Kiste"); time.sleep(2); foto("kiste")
+    adb("input swipe 800 1000 300 1000 160"); time.sleep(1.5); foto("kiste_gewischt")
+
+    # kluger Übergang: Morgenrot → Mittagslicht über eine selbst gesicherte Warteschlange
+    klick("Musik"); klick("Titel"); n0 = len(echos()); klick("Sortieren"); foto("sortieren"); klick("Tempo (BPM)"); time.sleep(1); klick("Morgenrot von Klickgans"); pruefe("Titel spielt", bool(warte("Spielt Morgenrot", 10, n0)))
+    klick("Laufender Titel"); time.sleep(1.5); foto("spieler"); w = warte("Geplant", 45, n0); foto("vor_uebergang"); pruefe("Übergang auf dem Beat geplant", "auf dem Beat" in w, w); w = warte("Wechsel Mittagslicht", 30, n0); pruefe("Übergang ist gelaufen", bool(w), w); foto("nach_uebergang")
+    x = finde("Pause"); pruefe("Spielt danach weiter", bool(x))
+    if (m := finde("Stelle im Titel")): a1, b1, c1, d1 = map(int, m.groups()); n1 = len(echos()); adb(f"input tap {a1 + (c1 - a1) * 6 // 10} {(b1 + d1) // 2}"); w = warte("Spielt Mittagslicht ab", 8, n1); pruefe("Springen", bool(w) and 24000 < int(w.split()[-1]) < 30000, w)
+    klick("Übergang"); time.sleep(1); foto("uebergang"); zurueck(); klick("Schlafen"); time.sleep(1); foto("schlafen"); zurueck(); klick("Schlange"); time.sleep(1.5); foto("schlange"); zurueck()
+    klick("Laufender Titel"); klick("Mehr"); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text"); time.sleep(4); foto("text"); zurueck(2)
+
+    # Album am Stück: ohne Blende
+    klick("Musik"); klick("Alben"); klick("Am Stück von Flächenreh"); time.sleep(1.5); foto("album"); n2 = len(echos()); klick("Abspielen"); w = warte("Geplant", 40, n2); pruefe("Album läuft lückenlos am Stück", "Album am Stück" in w, w); pruefe("… und wechselt", bool(warte("Wechsel Teil zwei", 30, n2))); pruefe("… und hört am Ende auf", bool(warte("Ende$", 45, n2))); zurueck()
+
+    # Hintergrund, Benachrichtigung, Medientasten
+    n3 = len(echos()); klick("Musik"); klick("Titel"); klick("Abendnebel von Flächenreh"); warte("Spielt Abendnebel", 10, n3); adb("input keyevent 3"); time.sleep(1)
+    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("benachrichtigung"); adb("cmd statusbar collapse"); adb("input keyevent 85"); time.sleep(2)
+    s = adb("dumpsys media_session"); pruefe("Medientaste pausiert", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)), "")
+    adb("input keyevent 126"); time.sleep(2); s = adb("dumpsys media_session"); pruefe("Medientaste spielt weiter", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PLAYING|3)", s, re.S)))
+
+    # Heimserver
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); klick("Heimserver"); time.sleep(1)
+    for f, t in (("Adresse, z. B. 192.168.0.42:4533", "10.0.2.2:4533"), ("Benutzername", "gans"), ("Passwort", "geheim")):
+        klick(f, 0.6); adb(f"input text {t}"); time.sleep(0.5); adb("input keyevent 111"); time.sleep(0.6)
+    foto("server"); klick("Verbinden"); w = warte("Bestand SERVER", 25); pruefe("Heimserver abgeglichen", "2 Titel, 1 Alben, 1 Listen" in w, w)
+    klick("Musik"); klick("Alben"); time.sleep(1); n4 = len(echos()); klick("Aus dem Netz von Netzdachs"); time.sleep(1.5); foto("server_album"); klick("Abspielen"); pruefe("Streamen vom Heimserver", bool(warte("Spielt Serverlied", 15, n4)) and bool(warte("Analyse Serverlied", 30, n4)), " | ".join(echos()[-4:]))
+    klick("Offline"); pruefe("Album heruntergeladen", bool(warte("Geladen Netzdachs", 30, n4))); time.sleep(4); pruefe("Dateien liegen im Musik-Ordner", adb("'ls /sdcard/Music/Mukke/Netzdachs/*/ | wc -l'").strip() == "2", adb("'ls -R /sdcard/Music/Mukke'").replace("\n", " ")); foto("offline"); zurueck()
+    klick("Listen"); time.sleep(1.5); foto("listen"); klick("Serverliste"); time.sleep(1); foto("playlist"); zurueck()
+    klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); klick("Start"); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
+    klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
+
+    # Widget auf den Startbildschirm
+    klick("Start"); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
+    x = baum(); m = finde("Pause", x) or finde("Abspielen", x)
+    if pruefe("Widget liegt auf dem Startbildschirm", bool(m)):
+        vor = "Pause" if finde("Pause", x) else "Abspielen"; tippe(m); time.sleep(3); pruefe("Widget-Taste wirkt", bool(finde("Abspielen" if vor == "Pause" else "Pause"))); foto("widget_nach_tipp")
+        # App ganz weg: das Widget muss sie wieder wecken
+        adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
+
+    # wild herumtippen
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); p = lebt(); adb(f"monkey -p {PKG} -s 7 --throttle 60 --pct-syskeys 0 --pct-anyevent 0 -v 2500", 400); time.sleep(2)
+    abst = run("adb logcat -d -b crash", 60); pruefe("2500 zufällige Eingaben ohne Absturz", PKG not in abst, abst[-1500:] if PKG in abst else ""); foto("nach_zufall")
+    run(f"adb logcat -d > {OUT}/protokoll.txt", 60); t = open(OUT + "/protokoll.txt", errors="replace").read().splitlines(); open(OUT + "/protokoll.txt", "w").write("\n".join([z for z in t if "Mukke" in z or "AndroidRuntime" in z or PKG in z][-1500:]))
+    fehler = [e for e in erg if not e[1]]
+    with open(OUT + "/BERICHT.md", "w") as f:
+        f.write(f"# Testbericht\n\n{len(erg) - len(fehler)} von {len(erg)} bestanden\n\n" + "\n".join(f"- {'✅' if o else '❌'} {n}" + (f" – `{i}`" if i else "") for n, o, i in erg) + "\n\n" + "\n".join(f"![{p}]({p})" for p in fotos) + "\n")
+    sys.exit(1 if fehler else 0)
+
+
+try: main()
+except Exception:
+    import traceback
+    traceback.print_exc(); foto("abbruch"); open(OUT + "/BERICHT.md", "w").write("Abbruch\n\n" + traceback.format_exc() + "\n" + "\n".join(map(str, erg))); run(f"adb logcat -d > {OUT}/protokoll.txt", 60); sys.exit(1)

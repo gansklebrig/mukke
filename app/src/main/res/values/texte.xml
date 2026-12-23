@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mukke</string>
+    <string name="w_leiste">Leiste mit Cover und Tasten</string>
+    <string name="w_gross">Groß: Cover, Tasten und Playlists</string>
+    <string name="w_mini">Mini: nur Play und Weiter</string>
+</resources>

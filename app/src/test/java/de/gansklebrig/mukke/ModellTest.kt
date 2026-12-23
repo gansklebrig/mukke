@@ -1,0 +1,44 @@
+package de.gansklebrig.mukke
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModellTest {
+    private fun t(n: Int, q: Quelle = Quelle.LOKAL, name: String = "T$n", d: Long = 100000) = Titel("${q.name}:$n", q, name, "K", "A", "a", n, d)
+
+    @Test fun doppelteUndPlatten() {
+        val l = listOf(t(1, Quelle.BANDCAMP, "Nacht (feat. X)"), t(2, Quelle.LOKAL, "Nacht", 101000), t(3, Quelle.BANDCAMP, "Nacht", 300000), t(4, Quelle.LOKAL, "Nacht", 101000))
+        assertEquals(listOf("LOKAL:2", "BANDCAMP:3", "LOKAL:4"), ohneDoppelte(l).map { it.id })
+        val p = zusammenlegen(listOf(Album("b", Quelle.BANDCAMP, "Nebel [Bonus Edition]", "Reh", "cb"), Album("l", Quelle.LOKAL, "nebel", "REH"), Album("x", Quelle.LOKAL, "Anders", "Reh")))
+        assertEquals(2, p.size); assertEquals("l", p[0].haupt.id); assertEquals("cb", p[0].cover); assertEquals(listOf(Quelle.LOKAL, Quelle.BANDCAMP), p[0].quellen)
+    }
+
+    @Test fun suche() { val s = Suche("frosch  SUSS"); assertTrue(s.passt("Süße Frösche".replace("ö", "o"), "")); assertFalse(s.passt("Süß")); assertTrue(Suche("").leer); assertTrue(Suche("fro").passt("Frösche")) }
+
+    @Test fun warteschlange() {
+        val w = Warteschlange(); val l = (1..6).map { t(it) }
+        w.setzen(l, 2); assertEquals("LOKAL:3", w.jetzt!!.id); assertEquals("LOKAL:4", w.kommt!!.id)
+        w.mischen(true, java.util.Random(3)); assertEquals("LOKAL:3", w.jetzt!!.id); assertEquals(6, w.titel.toSet().size); w.weiter(false); val j = w.jetzt
+        w.mischen(false); assertEquals(j, w.jetzt); assertEquals(l, w.titel)
+        w.gehe(5); assertFalse(w.weiter(false)); w.wiederholung = Wiederholung.ALLE; assertTrue(w.weiter(false)); assertEquals(0, w.stelle)
+        w.wiederholung = Wiederholung.EINS; assertEquals("LOKAL:1", w.kommt!!.id); assertTrue(w.weiter(true)); assertEquals(1, w.stelle)
+        w.wiederholung = Wiederholung.AUS; w.alsNaechstes(listOf(t(9))); assertEquals("LOKAL:9", w.kommt!!.id)
+        w.verschieben(0, 3); assertEquals("LOKAL:2", w.jetzt!!.id); w.verschieben(w.stelle, 5); assertEquals("LOKAL:2", w.jetzt!!.id); assertEquals(5, w.stelle)
+        w.entfernen(0); assertEquals("LOKAL:2", w.jetzt!!.id); w.setzen(emptyList(), 0); assertEquals(null, w.jetzt); assertEquals(-1, w.naechsteStelle())
+        w.ansEnde(listOf(t(1))); assertEquals("LOKAL:1", w.jetzt!!.id)
+    }
+
+    @Test fun m3uHinUndZurueck() {
+        val e = listOf(M3u.Eintrag("/a/b.mp3", "Reh", "Tau - Teil 2", 200)); val (n, l) = M3u.lesen(M3u.schreiben("Abend", e)); assertEquals("Abend", n); assertEquals(e, l)
+        val o = M3u.lesen("C:\\Musik\\03 Reh - Tau.mp3").second[0]; assertEquals("Reh", o.kuenstler); assertEquals("Tau", o.name)
+        val x = t(1, name = "Tau"); assertEquals(x, M3u.finden(M3u.Eintrag("", "", "tau", 0), emptyMap(), mapOf("tau" to listOf(x))))
+    }
+
+    @Test fun flussUndPassend() {
+        val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
+        assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })
+        assertEquals(listOf(3), Mischung.passendZu(t(1), (1..4).map { t(it) }) { an[it] }.map { it.nr })
+    }
+}

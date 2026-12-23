@@ -1,0 +1,158 @@
+package de.gansklebrig.mukke
+
+import android.annotation.SuppressLint
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ScrollView
+import android.widget.TextView
+import kotlin.math.abs
+
+/** Der große Spieler: Cover, Wellenbild, Tasten und darunter alles für jetzt gerade. */
+class SpielerSeite(a: MainActivity) : Seite(a) {
+    private val sp get() = a.sp
+    private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; rund(16); setBackgroundColor(F.FLAECHE2) }
+    private val name = a.text("", 22f, F.TEXT, MITTEL, 2); private val wer = a.text("", 15f, F.MATT, zeilen = 1)
+    private val herz = a.bild(R.drawable.i_herz, "Favorit", F.GOLD, 52, 13) { sp.titel?.let { t -> a.bib.favorit(t); huepfen() } }
+    private val welle = Welle(a) { x -> sp.springe((x * sp.dauerMs).toLong()) }
+    private val links = a.text("0:00", 12.5f, F.MATT); private val rechts = a.text("0:00", 12.5f, F.MATT); private val mitte = a.text("", 12.5f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER }
+    private val play = ImageView(a).apply { setImageResource(R.drawable.i_play); farbe(F.GRUND); val p = a.dp(20); setPadding(p, p, p, p); background = tippbar(flaeche(F.GOLD, a.dp(38).toFloat()), a.dp(38).toFloat()); contentDescription = "Abspielen"; setOnClickListener { sp.umschalten() } }
+    private val zufall = a.bild(R.drawable.i_zufall, "Zufall", F.MATT, 52, 14) { sp.mischen(!sp.schlange.zufall) }; private val wieder = a.bild(R.drawable.i_schleife, "Wiederholen", F.MATT, 52, 14) { sp.wiederholen() }
+    private val angaben = a.text("", 13f, F.GOLD).apply { setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7)); background = tippbar(flaeche(F.FLAECHE2, a.dp(14).toFloat()), a.dp(14).toFloat()); setOnClickListener { passendBlatt() } }
+    private val ausgang = a.text("", 12.5f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER }
+    private val timer = a.werkzeug(R.drawable.i_mond, "Schlafen") { schlafBlatt(a) }; private val blende = a.werkzeug(R.drawable.i_blende, "Übergang") { uebergangBlatt(a) }; private val anlage = a.werkzeug(R.drawable.i_box, "Anlage") { boxBlatt(a) }
+    private val textFeld = FrameLayout(a).apply { visibility = View.GONE }; private var textVon = ""; private var songtext: Songtext? = null; private val zeilen = ArrayList<TextView>(); private var zeileJetzt = -2
+    private val textKnopf = a.werkzeug(R.drawable.i_text, "Text") { textUmschalten() }
+    private var zieht = -1f
+
+    private fun huepfen() { herz.animate().scaleX(1.3f).scaleY(1.3f).setDuration(90).withEndAction { herz.animate().scaleX(1f).scaleY(1f).setDuration(140).start() }.start() }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun bauen(): View {
+        welle.ziehen = { x -> zieht = x; zeit() }
+        val quer = a.resources.configuration.screenWidthDp > a.resources.configuration.screenHeightDp
+        val g = GestureDetector(a, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onDoubleTap(e: MotionEvent): Boolean { geste(a.e.tippDoppelt); return true }
+            override fun onLongPress(e: MotionEvent) { cover.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); geste(a.e.tippLang) }
+            override fun onScroll(x: MotionEvent?, y: MotionEvent, dx: Float, dy: Float): Boolean { cover.translationX = (cover.translationX - dx).coerceIn(-cover.width * 0.6f, cover.width * 0.6f); return true }
+            override fun onFling(x: MotionEvent?, y: MotionEvent, vx: Float, vy: Float): Boolean { if (abs(vy) > abs(vx) && vy > 0) a.spielerZu(); return true }
+        })
+        cover.setOnTouchListener { _, e -> g.onTouchEvent(e); if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { val x = cover.translationX; cover.animate().translationX(0f).setDuration(180).start(); if (abs(x) > cover.width * 0.24f && e.actionMasked == MotionEvent.ACTION_UP) { if (x < 0) sp.naechster() else sp.zurueck() } }; true }
+        val buehne = object : FrameLayout(a) { override fun onLayout(ch: Boolean, l: Int, o: Int, r: Int, u: Int) { val s = minOf(r - l, u - o); val x = (r - l - s) / 2; val y = (u - o - s) / 2; cover.layout(x, y, x + s, y + s); textFeld.layout(0, 0, r - l, u - o) }
+            override fun onMeasure(b: Int, h: Int) { super.onMeasure(b, h); val s = minOf(measuredWidth, measuredHeight); cover.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)); textFeld.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) } }.apply { addView(cover); addView(textFeld) }
+        val kopf = a.waagrecht(a.bild(R.drawable.i_ab, "Spieler schließen") { a.spielerZu() }, ausgang.apply { layoutParams = lp(0, SOVIEL, 1f) }, a.bild(R.drawable.i_mehr, "Mehr") { mehrBlatt() }).apply { setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(2)) }
+        val unten = a.senkrecht().apply { setPadding(a.dp(24), 0, a.dp(24), a.dp(8))
+            addView(a.waagrecht().apply { addView(a.senkrecht(name, wer.apply { setPadding(0, a.dp(7), 0, 0); setOnClickListener { sp.titel?.let { a.auf(KuenstlerSeite(a, it.kuenstler)) } } }), lp(0, SOVIEL, 1f)); addView(herz) })
+            addView(welle, lp(VOLL, SOVIEL, o = a.dp(10))); addView(a.waagrecht().apply { addView(links); addView(mitte, lp(0, SOVIEL, 1f, a.dp(8), 0, a.dp(8))); addView(rechts) }, lp(VOLL, SOVIEL, o = a.dp(2)))
+            addView(a.waagrecht().apply { gravity = Gravity.CENTER; addView(zufall); addView(View(a), lp(0, 1, 1f)); addView(a.bild(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, 62, 15) { sp.zurueck() }); addView(play, lp(a.dp(76), a.dp(76), l = a.dp(10), r = a.dp(10))); addView(a.bild(R.drawable.i_weiter, "Nächster Titel", F.TEXT, 62, 15) { sp.naechster() }); addView(View(a), lp(0, 1, 1f)); addView(wieder) }, lp(VOLL, SOVIEL, o = a.dp(12), u = a.dp(8)))
+            addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() }, blende, timer, anlage, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() })) addView(w, lp(0, a.dp(62), 1f)) }) }
+        val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
+        val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(ScrollView(a).apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
+        else a.senkrecht(kopf).apply { addView(buehne, lp(VOLL, 0, 1f, a.dp(24), a.dp(6), a.dp(24), a.dp(14))); addView(z, lp(VOLL, SOVIEL, u = a.dp(12))); addView(unten) }
+        ganz.setBackgroundColor(F.GRUND); ganz.isClickable = true
+        return ganz
+    }
+
+    private val uhr = object : Runnable { override fun run() { if (zu) return; zeit(); v.postDelayed(this, if (sp.spielt) 250 else 700) } }
+    private var laeuftUhr = false; private var zu = false
+    fun ende() { zu = true }
+    private fun zeit() {
+        val d = sp.dauerMs; val p = if (zieht >= 0) (zieht * d).toLong() else sp.positionMs; val t = sp.titel
+        links.text = zeitText(p); rechts.text = if (d > 0) "-" + zeitText((d - p).coerceAtLeast(0)) else ""
+        welle.setzen(t?.let { a.bib.angaben(it.id)?.welle }, if (d > 0) (sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f)
+        welle.schleife = if (sp.motor.schleifeB != -1L && d > 0) Pair(sp.motor.schleifeA / d.toFloat(), abs(sp.motor.schleifeB) / d.toFloat()) else null
+        val s = sp.schlafBis; val txt = when { s > 0 -> "Pause in ${zeitText(s - System.currentTimeMillis())}"; sp.schlafNachTitel -> "Pause nach diesem Titel"; sp.uebergang.isNotEmpty() && d - p < 40_000 -> "gleich: ${sp.schlange.kommt?.name ?: ""}"; else -> "" }; if (mitte.text.toString() != txt) mitte.text = txt
+        songtext?.takeIf { it.mitZeiten && textFeld.visibility == View.VISIBLE }?.let { x -> val z = x.zeileBei(p + 250); if (z != zeileJetzt) { zeilen.getOrNull(zeileJetzt)?.let { it.setTextColor(F.MATT) }; zeileJetzt = z; zeilen.getOrNull(z)?.let { w -> w.setTextColor(F.HELL); (textFeld.getChildAt(0) as? ScrollView)?.smoothScrollTo(0, w.top - textFeld.height / 3) } } }
+    }
+
+    override fun auffrischen() {
+        val t = sp.titel ?: run { a.spielerZu(); return }
+        if (name.text.toString() != t.name) name.text = t.name; wer.text = listOf(t.kuenstler, t.album).filter { it.isNotEmpty() }.joinToString(" · ")
+        App.bilder.zeigen(cover, t.cover, t.album, 1000)
+        val fav = a.bib.istFavorit(t); herz.setImageResource(if (fav) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (fav) "Kein Favorit mehr" else "Favorit"
+        play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play); play.contentDescription = if (sp.spielt) "Pause" else "Abspielen"; play.alpha = if (sp.laedt) 0.6f else 1f
+        zufall.farbe(if (sp.schlange.zufall) F.GOLD else F.MATT); wieder.farbe(if (sp.schlange.wiederholung != Wiederholung.AUS) F.GOLD else F.MATT); wieder.setImageResource(if (sp.schlange.wiederholung == Wiederholung.EINS) R.drawable.i_schleife1 else R.drawable.i_schleife)
+        val x = a.bib.angaben(t.id); val s = listOfNotNull(x?.bpm?.takeIf { it > 0 }?.let { "${Math.round(it)} BPM" }, x?.tonart?.ifEmpty { null }?.let { "${tonartText(it)} · ${camelot(it)}" }).joinToString("   "); angaben.text = if (s.isEmpty()) (if (x == null) "wird angehört …" else "ohne festen Beat") else s
+        ausgang.text = if (sp.laedt) "lädt …" else if (sp.motor.puffert) "wartet aufs Netz …" else "über ${sp.ausgangName()}"; ausgang.setTextColor(if (sp.box != null) F.GOLD else F.MATT)
+        werkzeugAn(timer, sp.schlafBis > 0 || sp.schlafNachTitel); werkzeugAn(anlage, sp.box != null); werkzeugAn(blende, a.e.blende.art != BlendArt.AUS); werkzeugAn(textKnopf, textFeld.visibility == View.VISIBLE)
+        if (textFeld.visibility == View.VISIBLE && textVon != t.id) textHolen(t)
+        if (!laeuftUhr) { laeuftUhr = true; v.post(uhr) } else zeit()
+    }
+
+    // ---- Songtext ----
+    override fun zurueck(): Boolean { if (textFeld.visibility == View.VISIBLE) { textUmschalten(); return true }; return false }
+    private fun textUmschalten() { val an = textFeld.visibility != View.VISIBLE; textFeld.visibility = if (an) View.VISIBLE else View.GONE; cover.animate().alpha(if (an) 0.12f else 1f).setDuration(180).start(); if (an) sp.titel?.let { textHolen(it) }; auffrischen() }
+    private fun textHolen(t: Titel) {
+        if (textVon == t.id && textFeld.childCount > 0) return
+        textVon = t.id; songtext = null; zeilen.clear(); zeileJetzt = -2; textFeld.removeAllViews(); textFeld.addView(a.text("Sucht den Text …", 15f, F.MATT).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(VOLL, VOLL))
+        App.im { val x = App.quellen.songtext(t); App.oben { if (textVon != t.id) return@oben; textFeld.removeAllViews()
+            if (x == null) { textFeld.addView(leer(a, R.drawable.i_text, "Kein Text gefunden", if (a.e.textNetz) "Oder das Stück kommt ohne Worte aus." else "Die Suche im Netz ist ausgeschaltet.")); return@oben }
+            songtext = x; val s = a.senkrecht().apply { setPadding(a.dp(4), a.dp(20), a.dp(4), a.dp(120)) }
+            for ((ms, z) in x.zeilen) { val w = a.text(z.ifEmpty { " " }, 20f, if (x.mitZeiten) F.MATT else F.TEXT, MITTEL).apply { setPadding(0, a.dp(8), 0, a.dp(8)); setLineSpacing(0f, 1.1f); if (ms >= 0) setOnClickListener { sp.springe(ms) } }; zeilen += w; s.addView(w) }
+            s.addView(a.text("Quelle: ${x.woher}", 12f, 0xFF6E6656.toInt()).apply { setPadding(0, a.dp(20), 0, 0) }); textFeld.addView(ScrollView(a).apply { addView(s); isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(a.dp(40)) }, FrameLayout.LayoutParams(VOLL, VOLL)) } }
+    }
+
+    // ---- Kleine Blätter ----
+    private fun geste(was: String) { when (was) { "favorit" -> sp.titel?.let { a.bib.favorit(it); huepfen() }; "pause" -> sp.umschalten(); "menue" -> sp.titel?.let { titelMenue(a, it) }; "text" -> textUmschalten(); "album" -> sp.titel?.let { t -> a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } }; "liste" -> sp.titel?.let { inListe(a, listOf(it)) }; "schlange" -> schlangeAuf() } }
+    private fun schlangeAuf() { a.auf(SchlangeSeite(a)) }
+    private fun mehrBlatt() { val t = sp.titel ?: return; Blatt(a, t.name, t.kuenstler).zeile(R.drawable.i_uhr, "Üben: Tempo und Schleife", "langsamer spielen, eine Stelle wiederholen") { uebenBlatt(a) }.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
+        .zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { inListe(a, listOf(t)) }.zeile(R.drawable.i_laden, if (a.bib.istOffline(t)) "Liegt auf dem Handy" else "Offline verfügbar machen") { if (!a.bib.istOffline(t)) { App.lader.titel(listOf(t)); sp.hinweis("Wird geladen") } }.zeile(R.drawable.i_schlange, "Warteschlange als Playlist sichern") { a.eingabeFeld("Neue Playlist", "", "Name") { n -> a.bib.listeNeu(n, sp.schlange.titel.map { it.id }); sp.hinweis("„$n“ gesichert") } }.zeile(R.drawable.i_neu, "Neu anhören lassen", "Tempo, Tonart und Übergänge nochmal bestimmen") { a.bib.angabenWeg(t.id); App.analyse.vorziehen(t); auffrischen() }.zeigen() }
+    private fun passendBlatt() { val t = sp.titel ?: return; val x = a.bib.angaben(t.id); if (x == null) { sp.hinweis("Mukke hört sich den Titel gerade noch an"); return }
+        Blatt(a, "Passt zu diesem Titel", "Ähnliches Tempo und harmonisch passende Tonart (${camelot(x.tonart).ifEmpty { "?" }})").zeile(R.drawable.i_play, "Danach passend weiterspielen", "ersetzt, was in der Warteschlange noch kommt") { App.im { val l = Dienst.liste("passend"); App.oben { if (l.isEmpty()) sp.hinweis("Noch zu wenige Titel angehört") else sp.danach(l) } } }
+            .zeile(R.drawable.i_listen, "Passende Titel zeigen") { a.auf(TitelSeite(a, "Passt zu ${t.name}") { Mischung.passendZu(t, a.bib.sichtbar(emptySet())) { a.bib.angaben(it) } }) }
+            .zeile(R.drawable.i_handpan, "Diese Tonart merken als meine Handpan", if (a.e.handpan.isEmpty()) "dann findet Mukke Titel zum Mitspielen" else "jetzt: ${tonartText(a.e.handpan)}") { if (x.tonart.isNotEmpty()) { a.e.handpan = x.tonart; sp.hinweis("Handpan: ${tonartText(x.tonart)}") } }.zeigen() }
+}
+
+fun MainActivity.werkzeug(b: Int, s: String, tipp: () -> Unit) = senkrecht().apply { gravity = Gravity.CENTER; background = tippbar(null, dp(24).toFloat()); contentDescription = s; isFocusable = true; setOnClickListener { tipp() }; addView(ImageView(context).apply { setImageResource(b); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(text(s, 10.5f, F.MATT, zeilen = 1), lp(SOVIEL, SOVIEL, o = dp(6))) }
+fun werkzeugAn(w: LinearLayout, an: Boolean) { val f = if (an) F.GOLD else F.MATT; (w.getChildAt(0) as ImageView).farbe(f); (w.getChildAt(1) as TextView).setTextColor(f); w.isSelected = an }
+
+fun uebergangBlatt(a: MainActivity) {
+    val e = a.e; val b = Blatt(a, "Übergang zum nächsten Titel"); val zeilen = a.senkrecht()
+    val info = a.text("", 13f, F.MATT).apply { setLineSpacing(0f, 1.2f) }; val sek = a.text("", 15f, F.HELL, MITTEL); val knoepfe = HashMap<BlendArt, TextView>()
+    fun zeigen() { for ((k, c) in knoepfe) c.chipAn(k == e.blende.art); info.text = when (e.blende.art) { BlendArt.KLUG -> "Mukke hört, wie der Titel endet und der nächste beginnt: Ausklänge laufen darunter aus, ruhige Intros kommen früher, ähnliche Tempi treffen sich auf dem Beat und die Bässe tauschen sauber."; BlendArt.FEST -> "Immer gleich lang überblenden."; BlendArt.AUS -> "Titel folgen ohne Pause direkt aufeinander." }; zeilen.alpha = if (e.blende.art == BlendArt.AUS) 0.35f else 1f }
+    b.dazu(a.waagrecht().apply { for (k in listOf(BlendArt.KLUG, BlendArt.FEST, BlendArt.AUS)) addView(a.chip(k.text, false) { e.blendArt = k.name; a.sp.naechstesNeu(); zeigen(); a.sp.melden() }.also { knoepfe[k] = it }, lp(0, SOVIEL, 1f, r = a.dp(8))) }).dazu(info)
+    zeilen.addView(a.waagrecht().apply { addView(a.text("Länge", 15f), lp(0, SOVIEL, 1f)); addView(sek) }, lp(VOLL, SOVIEL, o = a.dp(12)))
+    zeilen.addView(Regler(a, 2, 12, e.blendSekunden, 6, { sek.text = if (e.blende.art == BlendArt.KLUG) "bis zu $it Sekunden" else "$it Sekunden" }) { e.blendSekunden = it; a.sp.naechstesNeu() })
+    b.dazu(zeilen); b.inhalt.addView(schalter(a, "Alben am Stück lassen", "Übergänge, die der Künstler so gewollt hat, bleiben", e.albumLassen) { e.albumLassen = it; a.sp.naechstesNeu() })
+    b.inhalt.addView(schalter(a, "Tempo leicht anpassen", "Der neue Titel startet im Tempo des alten und kehrt unhörbar langsam zurück", e.tempoZiehen) { e.tempoZiehen = it; a.sp.naechstesNeu() })
+    b.inhalt.addView(schalter(a, "Gleiche Lautstärke", "alle Titel klingen gleich laut", e.gleichLaut) { e.gleichLaut = it; a.sp.lautstaerkeNeu() }); zeigen(); b.zeigen()
+}
+fun schalter(a: MainActivity, s: String, info: String, an: Boolean, dann: (Boolean) -> Unit): View { var ist = an; val punkt = View(a); val bahn = FrameLayout(a).apply { addView(punkt, FrameLayout.LayoutParams(a.dp(20), a.dp(20)).apply { gravity = Gravity.CENTER_VERTICAL; leftMargin = a.dp(3) }) }
+    fun zeigen(x: Boolean) { bahn.background = flaeche(if (ist) F.GOLD else F.LINIE, a.dp(13).toFloat()); punkt.background = flaeche(if (ist) F.GRUND else F.MATT, a.dp(10).toFloat()); val z = if (ist) a.dp(20).toFloat() else 0f; if (x) punkt.animate().translationX(z).setDuration(130).start() else punkt.translationX = z }
+    zeigen(false)
+    return a.waagrecht().apply { minimumHeight = a.dp(56); setPadding(a.dp(20), a.dp(9), a.dp(20), a.dp(9)); background = tippbar(null, 0f); contentDescription = "$s, ${if (ist) "an" else "aus"}"
+        addView(a.senkrecht(a.text(s, 16f)).apply { if (info.isNotEmpty()) addView(a.text(info, 13f, F.MATT).apply { setLineSpacing(0f, 1.1f) }, lp(VOLL, SOVIEL, o = a.dp(3))) }, lp(0, SOVIEL, 1f, r = a.dp(14))); addView(bahn, lp(a.dp(46), a.dp(26)))
+        setOnClickListener { ist = !ist; zeigen(true); contentDescription = "$s, ${if (ist) "an" else "aus"}"; dann(ist) } } }
+
+fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wird in der letzten Dreiviertelminute langsam leiser."); var m = 30; val t = a.text("", 24f, F.HELL, LICHT).apply { gravity = Gravity.CENTER }
+    b.dazu(t); b.dazu(Regler(a, 1, 24, 6, 6, { m = it * 5; t.text = if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Minuten" }) { }); b.dazu(a.knopf("Los", true, R.drawable.i_mond) { b.zu(); a.sp.schlafen(m) }); b.zeile(R.drawable.i_note, "Nach diesem Titel anhalten", an = a.sp.schlafNachTitel) { a.sp.schlafen(-1) }; if (a.sp.schlafBis > 0 || a.sp.schlafNachTitel) b.zeile(R.drawable.i_zu, "Timer ausschalten") { a.sp.schlafen(0) }; b.zeigen() }
+
+fun boxBlatt(a: MainActivity) {
+    val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso; Tasten wirken mit ein bis drei Sekunden Verzögerung. Gekoppelte Anlagen spielen mit.")
+    b.zeile(R.drawable.i_handy, "Dieses Handy", "Lautsprecher, Kopfhörer oder Bluetooth", a.sp.box == null) { if (a.sp.box != null) a.sp.ausgeben(null) }
+    val feld = a.senkrecht(); val sucht = a.text("Sucht im WLAN …", 14f, F.MATT).apply { setPadding(a.dp(20), a.dp(14), a.dp(20), a.dp(14)) }; b.inhalt.addView(feld); b.inhalt.addView(sucht)
+    a.sp.box?.let { x -> feld.addView(a.menueZeile(R.drawable.i_box, x.name, "spielt gerade", true) { }); val w = a.text("", 14f, F.MATT); val halter = a.senkrecht().apply { setPadding(a.dp(20), a.dp(4), a.dp(20), 0) }; b.inhalt.addView(halter); if (x.lautstaerke.isNotEmpty()) App.im { try { val v = Dlna.lautstaerke(x); App.oben { halter.addView(w); halter.addView(Regler(a, 0, 100, v, v, { w.text = "Lautstärke $it" }) { n -> App.im { Dlna.lautstaerkeSetzen(x, n) } }) } } catch (_: Exception) { } } }
+    b.zeigen()
+    App.im { var n = 0; try { Dlna.suchen { x -> n++; App.oben { if (x != a.sp.box) feld.addView(a.menueZeile(R.drawable.i_box, x.name) { b.zu(); a.sp.ausgeben(x) }) } } } catch (_: Exception) { }; App.oben { sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
+}
+
+fun uebenBlatt(a: MainActivity) { val m = a.sp.motor; val b = Blatt(a, "Üben", "Zum Mitspielen: langsamer machen, ohne dass sich die Tonhöhe ändert, und eine Stelle im Kreis laufen lassen."); val t = a.text("", 15f, F.HELL, MITTEL); val s = a.text("", 14f, F.MATT)
+    fun zeigen() { s.text = if (m.schleifeB > 0) "Schleife ${zeitText(m.schleifeA)} bis ${zeitText(m.schleifeB)}" else if (m.schleifeA >= 0) "Anfang ${zeitText(m.schleifeA)} – jetzt „Ende“ tippen" else "Keine Schleife" }
+    b.dazu(a.waagrecht().apply { addView(a.text("Tempo", 15f), lp(0, SOVIEL, 1f)); addView(t) }).dazu(Regler(a, 50, 150, (m.tempo * 100).toInt(), 100, { t.text = "$it %" }) { m.tempoSetzen(it / 100f) }).dazu(s)
+        .dazu(a.waagrecht().apply { addView(a.knopf("Anfang") { m.schleifeA = a.sp.positionMs; m.schleifeB = -1; zeigen() }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("Ende") { val p = a.sp.positionMs; if (m.schleifeA in 0 until p - 500) m.schleifeB = p; zeigen() }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("Aus") { m.schleifeA = -1; m.schleifeB = -1; zeigen() }, lp(0, SOVIEL, 1f)) }); zeigen(); b.zeigen() }
+
+// ------------------------------------------------------------------ Warteschlange
+class SchlangeSeite(a: MainActivity) : Seite(a), TitelSicht {
+    private val liste = TitelListe(a) { t, i -> titelMenue(a, t) { a.sp.entfernen(i) } }; private lateinit var sicht: ListView; private val info = a.text("", 13f, F.MATT); private var erst = true
+    override fun bauen(): View { sicht = listenSicht(a).apply { adapter = liste; setOnItemClickListener { _, _, i, _ -> a.sp.gehe(i) }; setOnItemLongClickListener { _, _, i, _ -> titelMenue(a, liste.l[i]) { a.sp.entfernen(i) }; true } }; ziehbar(a, sicht, liste) { von, nach -> a.sp.verschieben(von, nach); zeigen() }
+        return a.senkrecht(kopfzeile(a, "Warteschlange", true, a.bild(R.drawable.i_blende, "Nach Tempo und Tonart ordnen") { a.sp.flussOrdnen() }, a.bild(R.drawable.i_plus, "Als Playlist sichern") { a.eingabeFeld("Neue Playlist", "", "Name") { n -> a.bib.listeNeu(n, a.sp.schlange.titel.map { it.id }); a.sp.hinweis("„$n“ gesichert") } }), info.apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }
+    private fun zeigen() { val l = a.sp.schlange.titel; liste.setzen(ArrayList(l)); val r = l.drop(a.sp.schlange.stelle + 1); info.text = if (r.isEmpty()) "Danach ist Schluss" else "noch ${r.size} Titel · ${dauerText(r.sumOf { it.dauerMs })}" }
+    override fun spielerNeu() = zeigen()
+    override fun auffrischen() { zeigen(); if (erst) { erst = false; sicht.setSelection((a.sp.schlange.stelle - 1).coerceAtLeast(0)) } }
+}

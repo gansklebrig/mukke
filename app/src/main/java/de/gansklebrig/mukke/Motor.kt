@@ -1,0 +1,214 @@
+package de.gansklebrig.mukke
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.PlaybackParams
+import android.media.audiofx.AudioEffect
+import android.net.Uri
+import android.util.Log
+import java.io.File
+import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentLinkedQueue
+
+/** Womit der Dekoder gefüttert wird. */
+sealed class Eingabe {
+    class Inhalt(val uri: Uri) : Eingabe()
+    class Datei(val datei: File) : Eingabe()
+    class Strom(val quelle: StromDatei) : Eingabe() { val blick = quelle.Blick() }
+    fun an(ex: MediaExtractor) { when (this) { is Inhalt -> ex.setDataSource(App.ctx, uri, null); is Datei -> ex.setDataSource(datei.path); is Strom -> ex.setDataSource(blick) } }
+    fun zu() { if (this is Strom) blick.close() }
+}
+
+/** Dekodiert eine Eingabe häppchenweise nach 48-kHz-Stereo. [stueck] liefert false = aufhören. Rückgabe: Frame, bei dem es losging. */
+fun dekodieren(e: Eingabe, abFrame: Long, laeuft: () -> Boolean, beginn: (Long) -> Unit = {}, stueck: (FloatArray, Int) -> Boolean) {
+    val ex = MediaExtractor(); var c: MediaCodec? = null
+    try {
+        e.an(ex)
+        val spur = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: throw IllegalStateException("keine Musik in der Datei")
+        val f = ex.getTrackFormat(spur); ex.selectTrack(spur)
+        var rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); var kan = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); var art = AudioFormat.ENCODING_PCM_16BIT
+        val vonNull = abFrame <= 40L * RATE                              // nah am Anfang: von vorn zählen, dann stimmt es auf den Frame genau
+        if (!vonNull) ex.seekTo(abFrame * 1_000_000 / RATE, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        c = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!)
+        c.configure(f, null, null, 0); c.start()
+        val info = MediaCodec.BufferInfo(); var einEnde = false; var leer = 0
+        var um: Umrechner? = null; var ein = FloatArray(16384)
+        var weg = if (vonNull) abFrame else -1L                          // noch zu verwerfende Frames (nach dem Umrechnen)
+        var begonnen = false
+        fun raus(n: Int): Boolean {
+            var ab = 0; val u = um!!
+            if (weg > 0) { val k = minOf(weg, n.toLong()).toInt(); weg -= k; ab = k }
+            if (n - ab <= 0) return true
+            if (!begonnen) { begonnen = true; beginn(abFrame) }
+            return if (ab == 0) stueck(u.aus, n) else stueck(u.aus.copyOfRange(ab * 2, n * 2), n - ab)
+        }
+        while (laeuft()) {
+            if (!einEnde) {
+                val i = c.dequeueInputBuffer(5000)
+                if (i >= 0) { val n = ex.readSampleData(c.getInputBuffer(i)!!, 0)
+                    if (n < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); einEnde = true } else { c.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() } }
+            }
+            val o = c.dequeueOutputBuffer(info, 10_000)
+            if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                val g = c.outputFormat; val r = g.getInteger(MediaFormat.KEY_SAMPLE_RATE); if (r != rate) { rate = r; um = null }
+                kan = g.getInteger(MediaFormat.KEY_CHANNEL_COUNT); art = if (g.containsKey(MediaFormat.KEY_PCM_ENCODING)) g.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+            } else if (o >= 0) {
+                leer = 0
+                val ende = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                val b = c.getOutputBuffer(o)!!; b.position(info.offset); b.limit(info.offset + info.size); b.order(ByteOrder.LITTLE_ENDIAN)
+                val breite = when (art) { AudioFormat.ENCODING_PCM_FLOAT, 22 /* 32 bit */ -> 4; 21 /* 24 bit */ -> 3; AudioFormat.ENCODING_PCM_8BIT -> 1; else -> 2 }
+                val n = info.size / breite / kan
+                if (ein.size < n * 2) ein = FloatArray(n * 2)
+                for (i in 0 until n) {
+                    var l = 0f; var r = 0f
+                    for (k in 0 until kan) {
+                        val x = when (art) { AudioFormat.ENCODING_PCM_FLOAT -> b.float; 22 -> b.int / 2147483648f; 21 -> { val a = b.get().toInt() and 255; val m = b.get().toInt() and 255; val h = b.get().toInt(); ((h shl 16) or (m shl 8) or a) / 8388608f }; AudioFormat.ENCODING_PCM_8BIT -> ((b.get().toInt() and 255) - 128) / 128f; else -> b.short / 32768f }
+                        if (kan == 1) { l = x; r = x } else if (k == 0) l += x else if (k == 1) r += x else if (kan > 2 && k != 3) { l += x * 0.5f; r += x * 0.5f }      // Mitte und Surround dazumischen
+                    }
+                    ein[2 * i] = l; ein[2 * i + 1] = r
+                }
+                if (weg < 0 && n > 0) weg = maxOf(0, abFrame - info.presentationTimeUs * RATE / 1_000_000)
+                c.releaseOutputBuffer(o, false)
+                val u = um ?: Umrechner(rate).also { um = it }
+                val m = u.rechne(ein, n, ende)
+                if (m > 0 && !raus(m)) return
+                if (ende) return
+            } else if (einEnde && ++leer > 200) return
+        }
+    } finally { try { c?.stop() } catch (_: Exception) { }; try { c?.release() } catch (_: Exception) { }; ex.release() }
+}
+
+/** Ein geöffnetes Stück: Dekoder-Faden + Puffer + Stimme. */
+class Spur(val titel: Titel, private val e: Eingabe, abFrame: Long, gain: Float, val nummer: Int, fehler: (Spur, String) -> Unit) {
+    private val ring = RingStrom(RATE * 14)
+    @Volatile private var zu = false
+    val stimme = Stimme(ring, abFrame, gain, this)
+    val gesamt: Long get() = ring.gesamt
+    init {
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+            var n = abFrame
+            try { dekodieren(e, abFrame, { !zu }) { b, k -> n += k; ring.schreiben(b, k) }; if (!zu && n == abFrame && abFrame == 0L) throw IllegalStateException("leer") }
+            catch (x: Throwable) { if (!zu) { Log.w("Mukke", "Dekoder ${titel.name}", x); if (n == abFrame) fehler(this, (e as? Eingabe.Strom)?.quelle?.grund ?: "lässt sich nicht abspielen") } }
+            ring.beenden(n)
+        }, "mukke-dekoder").apply { isDaemon = true; start() }
+    }
+    fun schliessen() { if (zu) return; zu = true; ring.schliessen(); e.zu() }
+}
+
+/** Ton-Faden: holt vom Mischer und gibt ans Handy oder an die Anlage. */
+class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) -> Unit) {
+    private val mischer = Mischer()
+    private val auftraege = ConcurrentLinkedQueue<() -> Unit>()
+    private val riegel = Object()
+    @Volatile var spielt = false; private set
+    @Volatile var puffert = false; private set
+    @Volatile private var hoerMs = 0L
+    @Volatile var sender: Sender? = null; private set
+    /** Gesamt-Lautstärke fürs Einschlafen (0–1). */
+    @Volatile var daempfung = 1f
+    /** Übungs-Tempo (0,5–1,5) und Schleife A–B in ms (-1 = aus). */
+    @Volatile var tempo = 1f; private set
+    @Volatile var schleifeA = -1L
+    @Volatile var schleifeB = -1L
+    @Volatile var schleifeSprung: ((Long) -> Unit)? = null
+    val inBlende: Boolean get() = blendet
+    @Volatile private var blendet = false
+    private var spur: AudioTrack? = null
+    private var geschrieben = 0L
+    private var daempfIst = 1f
+    val sitzung: Int = ctx.getSystemService(AudioManager::class.java).generateAudioSessionId()
+    private var netzStart = 0L; private var netzFrames = 0L
+
+    init { Thread({ lauf() }, "mukke-ton").apply { isDaemon = true; start() } }
+
+    private fun auftrag(f: () -> Unit) { auftraege += f; synchronized(riegel) { riegel.notifyAll() } }
+
+    val positionMs: Long get() = hoerMs
+
+    private fun neueSpur(): AudioTrack {
+        val f = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
+        val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+        return AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(f).setBufferSizeInBytes(maxOf(min * 2, RATE * 8 * 4 / 10)).setTransferMode(AudioTrack.MODE_STREAM).setSessionId(sitzung).build().also {
+                geschrieben = 0; if (tempo != 1f) it.playbackParams = PlaybackParams().setSpeed(tempo).setPitch(1f)
+                ctx.sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sitzung).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, ctx.packageName).putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)) }
+    }
+
+    /** Neues Stück sofort; [spielen] = gleich hörbar. */
+    fun starten(s: Spur, spielen: Boolean) = auftrag {
+        leise(80); val war = listOf(mischer.laufend, mischer.naechste)
+        blendet = false; mischer.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? Spur)?.takeIf { x -> x !== s }?.schliessen() }
+        spur?.let { it.pause(); it.flush(); geschrieben = 0; kopfAlt = 0; kopfPlus = 0 }
+        netzStart = 0; hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); spielt = spielen
+        if (spielen) spur?.let { it.setVolume(1f); it.play() }
+    }
+    fun vormerken(s: Spur?, p: Plan?) = auftrag {
+        val alt = mischer.naechste?.kennung as? Spur
+        if (mischer.inBlende) s?.takeIf { it !== alt }?.schliessen() else { mischer.vormerken(s?.stimme, p); if (alt !== s) alt?.schliessen() }
+    }
+    fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; netzStart = 0; spur?.let { it.setVolume(1f); it.play() } } }
+    fun pause() = auftrag { if (spielt) { leise(140); spielt = false; spur?.pause() } }
+    fun halt() = auftrag { spielt = false; leise(60); (mischer.laufend?.kennung as? Spur)?.schliessen(); (mischer.naechste?.kennung as? Spur)?.schliessen(); mischer.starten(null); spur?.let { it.pause(); it.flush() }; hoerMs = 0 }
+    fun gain(s: Spur, g: Float) = auftrag { s.stimme.gain = g }
+    fun tempoSetzen(t: Float) = auftrag { tempo = t; try { spur?.let { val lief = it.playState == AudioTrack.PLAYSTATE_PLAYING; it.playbackParams = PlaybackParams().setSpeed(t).setPitch(1f); if (!lief) it.pause() } } catch (e: Exception) { Log.w("Mukke", "Tempo", e) } }
+    /** null = wieder am Handy. */
+    fun ausgabe(s: Sender?) = auftrag { sender?.takeIf { it !== s }?.schliessen(); sender = s; netzStart = 0; spur?.let { it.pause(); it.flush(); it.release() }; spur = null; kopfAlt = 0; kopfPlus = 0; if (s == null && spielt) spur = neueSpur().also { it.play() } }
+
+    private fun leise(ms: Int) { val t = spur ?: return; if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return; for (i in 7 downTo 0) { t.setVolume(i / 8f); Thread.sleep((ms / 8).toLong()) } }
+
+    private var kopfAlt = 0L; private var kopfPlus = 0L
+    private fun kopf(t: AudioTrack): Long { val k = t.playbackHeadPosition.toLong() and 0xffffffffL; if (k < kopfAlt) kopfPlus += 1L shl 32; kopfAlt = k; return k + kopfPlus }
+
+    private fun lauf() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+        val b = FloatArray(1920 * 2); var leerSeit = 0L
+        while (true) {
+            try {
+                while (true) (auftraege.poll() ?: break)()
+                val netz = sender
+                if (!spielt || mischer.laufend == null) {
+                    if (netz != null && netz.anzahl > 0) { java.util.Arrays.fill(b, 0f); netz.geben(b, 960); Thread.sleep(20); netzStart = 0 }       // Verbindung zur Anlage offen halten
+                    else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(1000) }
+                    continue
+                }
+                val s0 = mischer.gilt
+                if (schleifeB > 0 && s0 != null && s0.pos * 1000 / RATE >= schleifeB) { val a = schleifeA; schleifeB = -schleifeB; App.oben { schleifeSprung?.invoke(a) }; spielt = false; continue }
+                val n = mischer.rendern(b, 1920) { e ->
+                    if (e != Ereignis.PUFFERT) ereignis(e, (when (e) { Ereignis.UEBERGANG_BEGINNT -> mischer.naechste; Ereignis.WECHSEL -> mischer.gilt; else -> mischer.laufend })?.kennung as? Spur)
+                    if (e == Ereignis.WECHSEL && !mischer.inBlende) (s0?.kennung as? Spur)?.schliessen()
+                    if (e == Ereignis.UEBERGANG_FERTIG) alteSchliessen()
+                }
+                blendeMerken(); blendet = mischer.inBlende
+                if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (mischer.laufend != null) Thread.sleep(15); continue }
+                leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
+                for (i in 0 until n) { daempfIst += (daempfung - daempfIst) * 0.0004f; if (daempfIst != 1f) { b[2 * i] *= daempfIst; b[2 * i + 1] *= daempfIst } }
+                var nach = 0L
+                if (netz != null) {
+                    netz.geben(b, n)
+                    if (netzStart == 0L) { netzStart = System.nanoTime(); netzFrames = 0 }
+                    netzFrames += n
+                    val voraus = netzFrames * 1000 / RATE - (System.nanoTime() - netzStart) / 1_000_000 - 900
+                    if (voraus > 0) Thread.sleep(voraus) else if (voraus < -3000) netzStart = 0
+                    nach = 2000L * RATE / 1000
+                } else {
+                    val t = spur ?: neueSpur().also { spur = it; it.play() }
+                    var ab = 0; while (ab < n * 2) { val k = t.write(b, ab, n * 2 - ab, AudioTrack.WRITE_BLOCKING); if (k < 0) { Log.w("Mukke", "Ausgabe $k"); t.release(); spur = null; kopfAlt = 0; kopfPlus = 0; break }; ab += k; if (k == 0) break }
+                    geschrieben += n; spur?.let { nach = (geschrieben - kopf(it)).coerceIn(0, RATE.toLong()) }
+                }
+                mischer.gilt?.let { hoerMs = ((it.pos - nach) * 1000 / RATE).toLong().coerceAtLeast(0) }
+            } catch (e: Throwable) { Log.e("Mukke", "Ton-Faden", e); Thread.sleep(50) }
+        }
+    }
+
+    private var blendAlt: Spur? = null
+    private fun blendeMerken() { if (mischer.inBlende) blendAlt = mischer.laufend?.kennung as? Spur }
+    private fun alteSchliessen() { blendAlt?.takeIf { it !== mischer.laufend?.kennung }?.schliessen(); blendAlt = null }
+}
