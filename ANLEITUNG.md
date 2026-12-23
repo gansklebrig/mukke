@@ -13,6 +13,24 @@
 - **Kiste:** große Cover zum Durchblättern. Tippen = öffnen, doppelt tippen = sofort spielen, „Ziehen“ = Zufall.
 - **Listen:** Favoriten, Zuletzt, Playlists, Downloads, Hörzeit.
 
+## Schnell zur Musik
+
+- Auf jedem Cover sitzt unten rechts ein kleiner Play-Knopf: Ein Tipp spielt das Album sofort. Tipp aufs Cover öffnet es, gedrückt halten zeigt das Menü.
+- Auf „Start“ stehen deine Playlists als Knöpfe: Tipp spielt, gedrückt halten öffnet. Darunter kannst du durch die ganze Sammlung blättern (Neuestes zuerst).
+- „Weiterhören“ erscheint nur bei langen Sets, die du mittendrin verlassen hast (höchstens vier, nach 30 Tagen weg; gedrückt halten vergisst die Stelle sofort).
+- Playlists: Oft gespielte stehen oben (ab drei Starts in 90 Tagen), danach die neuesten zuerst.
+- Herz auf der Albumseite = Lieblingsalbum. Alle zusammen findest du unter Listen › Lieblingsalben und auf „Start“; dort lassen sie sich auch gemeinsam abspielen.
+- Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
+- Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
+
+## Klangbild
+
+Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Tippen wechselt die Art (Tunnel, Mandala, Wellen, Funken, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.
+
+## Anhören lassen (Tempo, Tonart, Übergänge)
+
+Musik auf dem Handy hört Mukke nebenbei von allein an. Gezielt geht es so: Album oder Playlist gedrückt halten › „Anhören lassen“. Oder Einstellungen › Übergänge und Ton › „Jetzt anhören lassen …“ für alles auf dem Handy oder für Favoriten und Playlists. Was nicht auf dem Handy liegt, wird dafür im WLAN geholt.
+
 ## Übergänge
 Im Spieler auf **Übergang**: „Klug“, „Feste Zeit“ oder „Lückenlos“, dazu die Länge (2 bis 12 Sekunden, doppelt tippen = Grundwert).
 „Klug“ braucht einmal einen Blick auf beide Titel. Titel auf dem Handy hört Mukke nach und nach im Hintergrund an, gestreamte, sobald sie geladen sind. Vorher wird mit fester Zeit geblendet.
@@ -48,6 +66,12 @@ Auf dem Server läuft am einfachsten [Navidrome](https://www.navidrome.org/docs/
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.
+
+Mehrere Anlagen: Läuft schon eine WiiM-Anlage, tippst du im Blatt „Anlage“ eine weitere an – sie spielt dann im Gleichtakt mit. Nochmal tippen trennt sie, gedrückt halten wechselt ganz dorthin. Das nutzt die Koppel-Funktion der WiiM-Geräte.
+
+Die Anlage hat immer ein paar Sekunden Vorrat; darum kommt ein Titelwechsel dort verzögert an. Pause greift sofort, und Anzeige und Klangbild richten sich nach dem, was die Anlage gerade wirklich spielt.
+
+Download-Qualität: Einstellungen › Offline und Daten › „Download-Qualität“ (Standard MP3 320).
 
 ## Android Auto
 Android Auto zeigt Apps von außerhalb des Play Stores erst nach einem Schalter: Android-Auto-Einstellungen öffnen, ganz unten mehrmals auf **Version** tippen, dann im Menü oben rechts **Entwicklereinstellungen › Unbekannte Quellen** einschalten.

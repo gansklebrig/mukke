@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Alles, was sich die App über Musik merkt. */
-class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 1) {
+class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 2) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(d: SQLiteDatabase) {
@@ -21,12 +21,14 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 1) {
         d.execSQL("CREATE TABLE liste(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, herkunft TEXT)")
         d.execSQL("CREATE TABLE listentitel(liste INTEGER, platz INTEGER, id TEXT)")
         d.execSQL("CREATE INDEX listentitel_l ON listentitel(liste, platz)")
-        d.execSQL("CREATE TABLE stelle(id TEXT PRIMARY KEY, ms INTEGER)")
+        d.execSQL("CREATE TABLE stelle(id TEXT PRIMARY KEY, ms INTEGER, zeit INTEGER DEFAULT 0)")
         d.execSQL("CREATE TABLE offline(id TEXT PRIMARY KEY, pfad TEXT)")
         d.execSQL("CREATE TABLE auftrag(nr INTEGER PRIMARY KEY AUTOINCREMENT, album TEXT, titel TEXT, name TEXT, fehler TEXT)")
         d.execSQL("CREATE TABLE songtext(id TEXT PRIMARY KEY, text TEXT, woher TEXT)")
+        d.execSQL("CREATE TABLE listenlauf(liste INTEGER, zeit INTEGER)")
+        d.execSQL("CREATE TABLE albumherz(id TEXT PRIMARY KEY, zeit INTEGER)")
     }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) {}
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) { d.execSQL("CREATE TABLE IF NOT EXISTS listenlauf(liste INTEGER, zeit INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS albumherz(id TEXT PRIMARY KEY, zeit INTEGER)"); d.execSQL("ALTER TABLE stelle ADD COLUMN zeit INTEGER DEFAULT 0"); d.execSQL("UPDATE stelle SET zeit=${System.currentTimeMillis() / 1000}") } }
 
     private fun <T> alle(sql: String, vararg a: String, f: (Cursor) -> T): List<T> = readableDatabase.rawQuery(sql, a).use { c -> val l = ArrayList<T>(c.count); while (c.moveToNext()) l += f(c); l }
     private fun inEinem(f: (SQLiteDatabase) -> Unit) { val d = writableDatabase; d.beginTransaction(); try { f(d); d.setTransactionSuccessful() } finally { d.endTransaction() } }
@@ -68,6 +70,9 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 1) {
     fun favoriten() = alle("SELECT id FROM favorit ORDER BY zeit DESC") { it.getString(0) }
     fun favorit(id: String, an: Boolean) { if (an) writableDatabase.insertWithOnConflict("favorit", null, ContentValues().apply { put("id", id); put("zeit", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_REPLACE) else writableDatabase.delete("favorit", "id=?", arrayOf(id)) }
 
+    fun listeGespielt(nr: Long) { writableDatabase.insert("listenlauf", null, ContentValues().apply { put("liste", nr); put("zeit", System.currentTimeMillis() / 1000) }) }
+    /** Wie oft jede Playlist in den letzten 90 Tagen gestartet wurde. */
+    fun listenLaeufe(): Map<Long, Int> = alle("SELECT liste, COUNT(*) FROM listenlauf WHERE zeit>${System.currentTimeMillis() / 1000 - 90 * 86400L} GROUP BY liste") { Pair(it.getLong(0), it.getInt(1)) }.toMap()
     fun listen(): List<Playliste> {
         val t = alle("SELECT liste, id FROM listentitel ORDER BY liste, platz") { Pair(it.getLong(0), it.getString(1)) }.groupBy({ it.first }, { it.second })
         return alle("SELECT id, name, herkunft FROM liste ORDER BY name COLLATE NOCASE") { Playliste(it.getLong(0), it.getString(1), it.getString(2), t[it.getLong(0)] ?: emptyList()) }
@@ -77,7 +82,7 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 1) {
     fun listeSetzen(nr: Long, ids: List<String>) = inEinem { d -> d.delete("listentitel", "liste=$nr", null); fuellen(d, nr, ids) }
     private fun fuellen(d: SQLiteDatabase, nr: Long, ids: List<String>) = ids.forEachIndexed { i, id -> d.insert("listentitel", null, ContentValues().apply { put("liste", nr); put("platz", i); put("id", id) }) }
     fun listeName(nr: Long, name: String) { writableDatabase.update("liste", ContentValues().apply { put("name", name) }, "id=$nr", null) }
-    fun listeWeg(nr: Long) = inEinem { d -> d.delete("listentitel", "liste=$nr", null); d.delete("liste", "id=$nr", null) }
+    fun listeWeg(nr: Long) = inEinem { d -> d.delete("listentitel", "liste=$nr", null); d.delete("liste", "id=$nr", null); d.delete("listenlauf", "liste=$nr", null) }
     /** Übernommene Playlists einer Quelle angleichen: gleiche Herkunft wird ersetzt, eigene bleiben unberührt. */
     fun listenAbgleich(vorsatz: String, neu: List<Playliste>) = inEinem { d ->
         val da = HashMap<String, Long>(); d.rawQuery("SELECT herkunft, id FROM liste WHERE herkunft LIKE ?", arrayOf("$vorsatz%")).use { while (it.moveToNext()) da[it.getString(0)] = it.getLong(1) }
@@ -85,8 +90,11 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 1) {
         for (nr in da.values) { d.delete("listentitel", "liste=$nr", null); d.delete("liste", "id=$nr", null) }
     }
 
-    fun stellen(): Map<String, Long> = alle("SELECT id, ms FROM stelle") { Pair(it.getString(0), it.getLong(1)) }.toMap()
-    fun stelle(id: String, ms: Long) { if (ms <= 0) writableDatabase.delete("stelle", "id=?", arrayOf(id)) else writableDatabase.insertWithOnConflict("stelle", null, ContentValues().apply { put("id", id); put("ms", ms) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun herzAlben() = alle("SELECT id FROM albumherz ORDER BY zeit DESC") { it.getString(0) }
+    fun herzAlbum(id: String, an: Boolean) { if (an) writableDatabase.insertWithOnConflict("albumherz", null, ContentValues().apply { put("id", id); put("zeit", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_REPLACE) else writableDatabase.delete("albumherz", "id=?", arrayOf(id)) }
+    /** Gemerkte Stellen in langen Sets; nach 30 Tagen verfallen sie, damit sich nichts ansammelt. */
+    fun stellen(): Map<String, Long> = alle("SELECT id, ms FROM stelle WHERE zeit>${System.currentTimeMillis() / 1000 - 30 * 86400L} ORDER BY zeit") { Pair(it.getString(0), it.getLong(1)) }.toMap()
+    fun stelle(id: String, ms: Long) { if (ms <= 0) writableDatabase.delete("stelle", "id=?", arrayOf(id)) else writableDatabase.insertWithOnConflict("stelle", null, ContentValues().apply { put("id", id); put("ms", ms); put("zeit", System.currentTimeMillis() / 1000) }, SQLiteDatabase.CONFLICT_REPLACE) }
     fun offline(): Map<String, String> = alle("SELECT id, pfad FROM offline") { Pair(it.getString(0), it.getString(1)) }.toMap()
     fun offline(id: String, pfad: String?) { if (pfad == null) writableDatabase.delete("offline", "id=?", arrayOf(id)) else writableDatabase.insertWithOnConflict("offline", null, ContentValues().apply { put("id", id); put("pfad", pfad) }, SQLiteDatabase.CONFLICT_REPLACE) }
 

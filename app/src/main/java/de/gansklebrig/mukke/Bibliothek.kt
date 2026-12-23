@@ -35,7 +35,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     @Synchronized fun laden() {
         if (geladen) return
         angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
-        favoriten = db.favoriten(); listen = db.listen()
+        favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
         neuAufbauen()
         geladen = true; melden()
         App.oben { beobachten() }
@@ -51,7 +51,14 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
 
     fun angaben(id: String): Angaben? = angabenMap[id] ?: titel[id]?.let { t -> if (t.quelle == Quelle.LOKAL) null else zwilling(t)?.let { angabenMap[it.id] } }
     fun angabenWeg(id: String) { angabenMap.remove(id); titel[id]?.let { zwilling(it) }?.let { angabenMap.remove(it.id) } }
-    fun favoritenNeu() { favoriten = db.favoriten() }
+    fun favoritenNeu() { favoriten = db.favoriten(); herzAlben = db.herzAlben() }
+    /** Alben mit Herz (Schlüssel aus Künstler und Name, gilt für alle Quellen zugleich), neuestes zuerst. */
+    @Volatile var herzAlben: List<String> = emptyList(); private set
+    fun istHerz(p: Platte) = herzAlben.contains(p.haupt.schluessel)
+    fun herz(p: Platte, an: Boolean = !istHerz(p)) { val s = p.haupt.schluessel; herzAlben = if (an) listOf(s) + herzAlben.filter { it != s } else herzAlben.filter { it != s }; App.im { db.herzAlbum(s, an) }; melden() }
+    fun herzPlatten(): List<Platte> { val n = platten.associateBy { it.haupt.schluessel }; return herzAlben.mapNotNull { n[it] } }
+    /** Lange Sets, die mittendrin verlassen wurden – das Neueste zuerst. */
+    fun offeneStellen(): List<Pair<Titel, Long>> = stellen.entries.mapNotNull { (i, ms) -> titel[i]?.let { Pair(it, ms) } }.reversed()
     fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
@@ -72,7 +79,11 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
     fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.im { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
-    fun listenNeuLesen() { listen = db.listen(); melden() }
+    /** Playlists, die oft gespielt werden und darum oben stehen. */
+    @Volatile var oftListen: Set<Long> = emptySet(); private set
+    private fun listenSetzen(l: List<Playliste>) { val (o, f) = listenOrdnen(l, db.listenLaeufe()); listen = o; oftListen = f }
+    fun listenNeuLesen() { listenSetzen(db.listen()); melden() }
+    fun listeGespielt(id: Long) { App.im { db.listeGespielt(id); listenNeuLesen(); Widgets.zeichnen(ctx) } }
     fun listeNeu(name: String, ids: List<String>, herkunft: String = "eigen") { App.im { db.listeNeu(name, herkunft, ids); listenNeuLesen() } }
     fun listeSetzen(l: Playliste, ids: List<String>) { listen = listen.map { if (it.id == l.id) it.copy(titel = ids) else it }; melden(); App.im { db.listeSetzen(l.id, ids) } }
     fun listeName(l: Playliste, n: String) { App.im { db.listeName(l.id, n); listenNeuLesen() } }

@@ -55,8 +55,12 @@ class Spieler(private val ctx: Context) {
         if (spur == null) { starten(wartetPos.takeIf { it > 0 && t.id == titel?.id }, true); return }
         if (!fokus()) return
         spielt = true; motor.spielen(); Dienst.sicherstellen(ctx); melden()
+        // nach kurzer Pause macht die Anlage einfach weiter; nach langer hat sie die Verbindung meist abgebaut, dann neu starten
+        box?.let { b -> if (motor.netzStill) { motor.netzStill = false; if (android.os.SystemClock.elapsedRealtime() - boxPause > 25_000) ausgeben(b) else App.im { try { Dlna.weiter(b) } catch (_: Exception) { App.haupt.post { if (box == b) ausgeben(b) } } } } }
     }
-    fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false else motor.pause(); merken(); melden() }
+    fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false else motor.pause(); merken(); melden()
+        // die Anlage selbst anhalten: sonst spielt sie erst ihren Vorrat von einigen Sekunden zu Ende
+        box?.let { b -> motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b) } catch (_: Exception) { motor.netzStill = false } } } }
     fun naechster() { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
     fun zurueck() { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
     fun springe(ms: Long) {
@@ -64,6 +68,8 @@ class Spieler(private val ctx: Context) {
         if (titel == null) return
         starten(z, spielt || laedt, nurSprung = true)
     }
+    /** Ein Stück vor oder zurück im laufenden Titel. */
+    fun spule(ms: Long) { if (titel != null) springe(positionMs + ms) }
     fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
     fun alsNaechstes(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
@@ -207,7 +213,7 @@ class Spieler(private val ctx: Context) {
             motor.daempfung = if (rest < 45_000) (rest / 45_000f).coerceIn(0f, 1f).let { it * it } else 1f
             if (rest <= 0) { schlafBis = 0; pause(); App.haupt.postDelayed({ motor.daempfung = 1f }, 1500); App.echo("Einschlaf-Pause") ; melden() }
         }
-        vorbereiten()
+        boxMessen(); vorbereiten()
     }
     private fun abschliessen() {
         val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); gehoertMs = 0
@@ -235,8 +241,26 @@ class Spieler(private val ctx: Context) {
         hinweis(when { minuten > 0 -> "Die Musik blendet in $minuten Minuten aus"; minuten == -1 -> "Pause nach diesem Titel"; else -> "Einschlaf-Timer aus" }); melden() }
 
     // ---- Anlage im Heimnetz ----
+    /** Anlagen, die über Mukke zur laufenden dazugekoppelt wurden. */
+    var mitspieler: List<Box> = emptyList(); private set
+    fun koppeln(b: Box, an: Boolean, fertig: (Boolean) -> Unit = {}) {
+        val h = box ?: return
+        App.im {
+            val f = try { if (an) Wiim.koppeln(b, h) else Wiim.loesen(b, h); null } catch (x: Exception) { "${b.name} lässt sich nicht koppeln. Das geht nur zwischen WiiM-Anlagen." }
+            App.haupt.post { if (f == null) { mitspieler = if (an) mitspieler.filter { it.ort != b.ort } + b else mitspieler.filter { it.ort != b.ort }; hinweis(if (an) "${b.name} spielt mit" else "${b.name} ist wieder für sich") } else hinweis(f); fertig(f == null); melden() }
+        }
+    }
+    private var boxFrage = 0L; private var boxPause = 0L
+    /** Misst, wie weit die Anlage hinter dem Handy ist, damit Anzeige und Klangbild zum Gehörten passen. */
+    private fun boxMessen() {
+        val b = box ?: return; val jetzt = android.os.SystemClock.elapsedRealtime(); if (jetzt - boxFrage < 4000) return; boxFrage = jetzt
+        App.im { try { val s = Dlna.stelle(b); val g = motor.sender?.gesendet ?: return@im; if (s > 3) { val v = g * 1000 / RATE - s * 1000L - 500; if (v in 300..12000) motor.netzVerzugMs = ((motor.netzVerzugMs * 3 + v) / 4).toInt() } } catch (_: Exception) { } }
+    }
+
     fun ausgeben(b: Box?) {
-        val alt = box; box = b
+        val alt = box; val mit = mitspieler; val gleich = alt != null && alt.ort == b?.ort; box = b; motor.netzStill = false
+        if (!gleich) { mitspieler = emptyList(); motor.netzVerzugMs = 4500 }
+        if (alt != null && mit.isNotEmpty() && !gleich) App.im { try { Wiim.befehl(Wiim.ip(alt), "multiroom:Ungroup") } catch (_: Exception) { } }
         if (b == null) { motor.ausgabe(null); alt?.let { App.im { Dlna.anhalten(it) } }; melden(); return }
         App.im {
             try {

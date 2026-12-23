@@ -126,6 +126,21 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     private var daempfIst = 1f
     val sitzung: Int = ctx.getSystemService(AudioManager::class.java).generateAudioSessionId()
     private var netzStart = 0L; private var netzFrames = 0L
+    /** So weit hängt die Anlage hinter dem Handy (ms); der Spieler misst nach. */
+    @Volatile var netzVerzugMs = 4500
+    /** Die Anlage ist selbst angehalten: dann keine Stille nachschieben. */
+    @Volatile var netzStill = false
+    // die letzten elf Sekunden Ton fürs Klangbild; nur der Ton-Faden schreibt
+    private val bild = FloatArray(1 shl 19)
+    @Volatile private var bildPos = 0L
+    @Volatile private var nachFrames = 0L
+    /** Füllt [ziel] mit dem, was gerade aus dem Lautsprecher kommt (Mono). */
+    fun bildLesen(ziel: FloatArray): Boolean {
+        val ab = bildPos - nachFrames - ziel.size
+        if (ab < 0 || !spielt || puffert) { java.util.Arrays.fill(ziel, 0f); return false }
+        for (i in ziel.indices) ziel[i] = bild[((ab + i) and (bild.size - 1L)).toInt()]
+        return true
+    }
 
     init { Thread({ lauf() }, "mukke-ton").apply { isDaemon = true; start() } }
 
@@ -175,7 +190,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                 while (true) (auftraege.poll() ?: break)()
                 val netz = sender
                 if (!spielt || mischer.laufend == null) {
-                    if (netz != null && netz.anzahl > 0) { java.util.Arrays.fill(b, 0f); netz.geben(b, 960); Thread.sleep(20); netzStart = 0 }       // Verbindung zur Anlage offen halten
+                    if (netz != null && netz.anzahl > 0 && !netzStill) { java.util.Arrays.fill(b, 0f); netz.geben(b, 960); Thread.sleep(20); netzStart = 0 }       // Verbindung zur Anlage offen halten
                     else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(1000) }
                     continue
                 }
@@ -190,6 +205,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                 if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (mischer.laufend != null) Thread.sleep(15); continue }
                 leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
                 for (i in 0 until n) { daempfIst += (daempfung - daempfIst) * 0.0004f; if (daempfIst != 1f) { b[2 * i] *= daempfIst; b[2 * i + 1] *= daempfIst } }
+                val bp = bildPos; for (i in 0 until n) bild[((bp + i) and (bild.size - 1L)).toInt()] = (b[2 * i] + b[2 * i + 1]) * 0.5f; bildPos = bp + n
                 var nach = 0L
                 if (netz != null) {
                     netz.geben(b, n)
@@ -197,12 +213,13 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                     netzFrames += n
                     val voraus = netzFrames * 1000 / RATE - (System.nanoTime() - netzStart) / 1_000_000 - 900
                     if (voraus > 0) Thread.sleep(voraus) else if (voraus < -3000) netzStart = 0
-                    nach = 2000L * RATE / 1000
+                    nach = netzVerzugMs * RATE / 1000L
                 } else {
                     val t = spur ?: neueSpur().also { spur = it; it.play() }
                     var ab = 0; while (ab < n * 2) { val k = t.write(b, ab, n * 2 - ab, AudioTrack.WRITE_BLOCKING); if (k < 0) { Log.w("Mukke", "Ausgabe $k"); t.release(); spur = null; kopfAlt = 0; kopfPlus = 0; break }; ab += k; if (k == 0) break }
                     geschrieben += n; spur?.let { nach = (geschrieben - kopf(it)).coerceIn(0, RATE.toLong()) }
                 }
+                nachFrames = nach
                 mischer.gilt?.let { hoerMs = ((it.pos - nach) * 1000 / RATE).toLong().coerceAtLeast(0) }
             } catch (e: Throwable) { Log.e("Mukke", "Ton-Faden", e); Thread.sleep(50) }
         }

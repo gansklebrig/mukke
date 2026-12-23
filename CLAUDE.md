@@ -6,6 +6,8 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - `Motor.kt` Dekoder + Ton-Faden, `Spieler.kt` Ablauf (nur Haupt-Faden), `Dienst.kt` Hintergrund/Benachrichtigung/Auto, `Strom.kt` Streamen mit Zwischenspeicher.
 - **Quellen:** `Bandcamp.kt` (inoffizielle Wege, wie Taschen-DJ und ZynSimple), `BcWeb.kt` (eingebauter Browser), `Quellen.kt` (Subsonic, WebDAV, OneDrive, lrclib, Zynthian), `Zugaenge.kt` (Verdrahtung), `Dlna.kt` (WiiM: endloser WAV-Strom vom Handy), `Lader.kt` (Downloads nach Musik/Mukke).
 - **Oberfläche:** `Ui.kt` (Farben `F`, Bausteine), `MainActivity.kt`, `Seiten.kt`, `Kiste.kt`, `SpielerSeite.kt`, `Listen.kt` (Menüs, Einstellungen, Einrichten), `Widgets.kt`.
+- `Klangbild.kt` (Visualisierung im Spieler; liest über `Motor.bildLesen` mit), `Wiim` in `Dlna.kt` (Anlagen koppeln; ohne Zertifikatsprüfung, darum nur Heimnetz-Adressen und nie Geheimes), `listenOrdnen()` in `Modell.kt` (Playlist-Reihenfolge).
+- Im Emulator-Test sind die zwei SoundCloud-Player-Prüfungen nur `merke()` (fremde Seite, dort nicht verlässlich); alles andere bleibt `pruefe()`.
 - **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`, `ScPlayer.kt`): stöbern, abspielen nur mit SoundClouds offiziellem Einbett-Player im eigenen Bereich, nie gleichzeitig mit Mukke. Nie selbst streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
 - Kennungen: `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 

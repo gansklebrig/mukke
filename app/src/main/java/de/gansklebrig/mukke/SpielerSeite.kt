@@ -5,6 +5,7 @@ import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -29,7 +30,22 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private val textFeld = FrameLayout(a).apply { visibility = View.GONE }; private var textVon = ""; private var songtext: Songtext? = null; private val zeilen = ArrayList<TextView>(); private var zeileJetzt = -2
     private val textKnopf = a.werkzeug(R.drawable.i_text, "Text") { textUmschalten() }
     private var zieht = -1f
+    // Klangbild: erst gebaut, wenn man es einschaltet
+    private var klang: Klangbild? = null; private lateinit var buehne: FrameLayout; private var randWeg = emptyList<View>(); private var voll = false
+    private val klangKnopf: ImageView = a.bild(R.drawable.i_welle, "Klangbild") { klangSetzen(klang?.visibility != View.VISIBLE) }
+    private fun klangSetzen(an: Boolean) {
+        a.e.klangbild = an
+        if (an && klang == null) klang = Klangbild(a, sp.motor, { a.e.klangArt = it }) { vollbild(!voll) }.also { it.art = a.e.klangArt; buehne.addView(it, 1) }
+        klang?.visibility = if (an) View.VISIBLE else View.GONE; if (!an && voll) vollbild(false)
+        klangKnopf.farbe(if (an) F.GOLD else F.TEXT); klangKnopf.contentDescription = if (an) "Klangbild ausschalten" else "Klangbild"; deckkraft()
+    }
+    private fun deckkraft() { cover.animate().alpha(if (klang?.visibility == View.VISIBLE) 0f else if (textFeld.visibility == View.VISIBLE) 0.12f else 1f).setDuration(180).start() }
+    /** Nur noch das Klangbild, ohne Knöpfe. Doppelt tippen oder „zurück“ holt sie wieder. */
+    private fun vollbild(an: Boolean) { voll = an; for (w in randWeg) w.visibility = if (an) View.GONE else View.VISIBLE
+        (buehne.layoutParams as ViewGroup.MarginLayoutParams).let { p -> if (an) { buehne.tag = intArrayOf(p.leftMargin, p.topMargin, p.rightMargin, p.bottomMargin); p.setMargins(0, 0, 0, 0) } else (buehne.tag as? IntArray)?.let { m -> p.setMargins(m[0], m[1], m[2], m[3]) }; buehne.layoutParams = p }
+        if (an) a.sp.hinweis("Doppelt tippen bringt die Knöpfe zurück") }
 
+    private fun sprung(s: String, was: String, ms: Long) = a.text(s, 13f, F.TEXT, MITTEL).apply { gravity = Gravity.CENTER; minWidth = a.dp(52); minHeight = a.dp(44); background = tippbar(null, a.dp(22).toFloat()); contentDescription = was; isFocusable = true; setOnClickListener { sp.spule(ms) } }
     private fun huepfen() { herz.animate().scaleX(1.3f).scaleY(1.3f).setDuration(90).withEndAction { herz.animate().scaleX(1f).scaleY(1f).setDuration(140).start() }.start() }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -45,18 +61,20 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
             override fun onFling(x: MotionEvent?, y: MotionEvent, vx: Float, vy: Float): Boolean { if (abs(vy) > abs(vx) && vy > 0) a.spielerZu(); return true }
         })
         cover.setOnTouchListener { _, e -> g.onTouchEvent(e); if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { val x = cover.translationX; cover.animate().translationX(0f).setDuration(180).start(); if (abs(x) > cover.width * 0.24f && e.actionMasked == MotionEvent.ACTION_UP) { if (x < 0) sp.naechster() else sp.zurueck() } }; true }
-        val buehne = object : FrameLayout(a) { override fun onLayout(ch: Boolean, l: Int, o: Int, r: Int, u: Int) { val s = minOf(r - l, u - o); val x = (r - l - s) / 2; val y = (u - o - s) / 2; cover.layout(x, y, x + s, y + s); textFeld.layout(0, 0, r - l, u - o) }
-            override fun onMeasure(b: Int, h: Int) { super.onMeasure(b, h); val s = minOf(measuredWidth, measuredHeight); cover.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)); textFeld.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) } }.apply { addView(cover); addView(textFeld) }
-        val kopf = a.waagrecht(a.bild(R.drawable.i_ab, "Spieler schließen") { a.spielerZu() }, ausgang.apply { layoutParams = lp(0, SOVIEL, 1f) }, a.bild(R.drawable.i_mehr, "Mehr") { mehrBlatt() }).apply { setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(2)) }
+        buehne = object : FrameLayout(a) { override fun onLayout(ch: Boolean, l: Int, o: Int, r: Int, u: Int) { val s = minOf(r - l, u - o); val x = (r - l - s) / 2; val y = (u - o - s) / 2; cover.layout(x, y, x + s, y + s); textFeld.layout(0, 0, r - l, u - o); klang?.layout(0, 0, r - l, u - o) }
+            override fun onMeasure(b: Int, h: Int) { super.onMeasure(b, h); val s = minOf(measuredWidth, measuredHeight); cover.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)); textFeld.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)); klang?.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) } }.apply { addView(cover); addView(textFeld) }
+        val kopf = a.waagrecht(a.bild(R.drawable.i_ab, "Spieler schließen") { a.spielerZu() }, ausgang.apply { layoutParams = lp(0, SOVIEL, 1f) }, klangKnopf, a.bild(R.drawable.i_mehr, "Mehr") { mehrBlatt() }).apply { setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(2)) }
         val unten = a.senkrecht().apply { setPadding(a.dp(24), 0, a.dp(24), a.dp(8))
             addView(a.waagrecht().apply { addView(a.senkrecht(name, wer.apply { setPadding(0, a.dp(7), 0, 0); setOnClickListener { sp.titel?.let { a.auf(KuenstlerSeite(a, it.kuenstler)) } } }), lp(0, SOVIEL, 1f)); addView(herz) })
-            addView(welle, lp(VOLL, SOVIEL, o = a.dp(10))); addView(a.waagrecht().apply { addView(links); addView(mitte, lp(0, SOVIEL, 1f, a.dp(8), 0, a.dp(8))); addView(rechts) }, lp(VOLL, SOVIEL, o = a.dp(2)))
-            addView(a.waagrecht().apply { gravity = Gravity.CENTER; addView(zufall); addView(View(a), lp(0, 1, 1f)); addView(a.bild(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, 62, 15) { sp.zurueck() }); addView(play, lp(a.dp(76), a.dp(76), l = a.dp(10), r = a.dp(10))); addView(a.bild(R.drawable.i_weiter, "Nächster Titel", F.TEXT, 62, 15) { sp.naechster() }); addView(View(a), lp(0, 1, 1f)); addView(wieder) }, lp(VOLL, SOVIEL, o = a.dp(12), u = a.dp(8)))
+            addView(welle, lp(VOLL, SOVIEL, o = a.dp(10))); addView(a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; addView(links); addView(sprung("−15", "15 Sekunden zurück", -15_000)); addView(mitte, lp(0, SOVIEL, 1f, a.dp(4), 0, a.dp(4))); addView(sprung("+15", "15 Sekunden vor", 15_000)); addView(rechts) }, lp(VOLL, SOVIEL))
+            addView(a.waagrecht().apply { gravity = Gravity.CENTER; addView(zufall); addView(View(a), lp(0, 1, 1f)); addView(a.bild(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, 62, 15) { sp.zurueck() }); addView(play, lp(a.dp(76), a.dp(76), l = a.dp(10), r = a.dp(10))); addView(a.bild(R.drawable.i_weiter, "Nächster Titel", F.TEXT, 62, 15) { sp.naechster() }); addView(View(a), lp(0, 1, 1f)); addView(wieder) }, lp(VOLL, SOVIEL, o = a.dp(4), u = a.dp(8)))
             addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() }, blende, timer, anlage, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() })) addView(w, lp(0, a.dp(62), 1f)) }) }
         val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
-        val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(ScrollView(a).apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
+        val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle) else listOf(kopf, z, unten)
+        val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(rolle.apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
         else a.senkrecht(kopf).apply { addView(buehne, lp(VOLL, 0, 1f, a.dp(24), a.dp(6), a.dp(24), a.dp(14))); addView(z, lp(VOLL, SOVIEL, u = a.dp(12))); addView(unten) }
         ganz.setBackgroundColor(F.GRUND); ganz.isClickable = true
+        if (a.e.klangbild) klangSetzen(true)
         return ganz
     }
 
@@ -87,8 +105,8 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     }
 
     // ---- Songtext ----
-    override fun zurueck(): Boolean { if (textFeld.visibility == View.VISIBLE) { textUmschalten(); return true }; return false }
-    private fun textUmschalten() { val an = textFeld.visibility != View.VISIBLE; textFeld.visibility = if (an) View.VISIBLE else View.GONE; cover.animate().alpha(if (an) 0.12f else 1f).setDuration(180).start(); if (an) sp.titel?.let { textHolen(it) }; auffrischen() }
+    override fun zurueck(): Boolean { if (voll) { vollbild(false); return true }; if (textFeld.visibility == View.VISIBLE) { textUmschalten(); return true }; return false }
+    private fun textUmschalten() { val an = textFeld.visibility != View.VISIBLE; textFeld.visibility = if (an) View.VISIBLE else View.GONE; deckkraft(); if (an) sp.titel?.let { textHolen(it) }; auffrischen() }
     private fun textHolen(t: Titel) {
         if (textVon == t.id && textFeld.childCount > 0) return
         textVon = t.id; songtext = null; zeilen.clear(); zeileJetzt = -2; textFeld.removeAllViews(); textFeld.addView(a.text("Sucht den Text …", 15f, F.MATT).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(VOLL, VOLL))
@@ -135,12 +153,19 @@ fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wi
     b.dazu(t); b.dazu(Regler(a, 1, 24, 6, 6, { m = it * 5; t.text = if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Minuten" }) { }); b.dazu(a.knopf("Los", true, R.drawable.i_mond) { b.zu(); a.sp.schlafen(m) }); b.zeile(R.drawable.i_note, "Nach diesem Titel anhalten", an = a.sp.schlafNachTitel) { a.sp.schlafen(-1) }; if (a.sp.schlafBis > 0 || a.sp.schlafNachTitel) b.zeile(R.drawable.i_zu, "Timer ausschalten") { a.sp.schlafen(0) }; b.zeigen() }
 
 fun boxBlatt(a: MainActivity) {
-    val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso; Tasten wirken mit ein bis drei Sekunden Verzögerung. Gekoppelte Anlagen spielen mit.")
+    val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso. Die Anlage hat einige Sekunden Vorrat, darum wirken Tasten dort verzögert; Pause greift sofort. Läuft eine WiiM-Anlage, kannst du weitere dazukoppeln.")
     b.zeile(R.drawable.i_handy, "Dieses Handy", "Lautsprecher, Kopfhörer oder Bluetooth", a.sp.box == null) { if (a.sp.box != null) a.sp.ausgeben(null) }
     val feld = a.senkrecht(); val sucht = a.text("Sucht im WLAN …", 14f, F.MATT).apply { setPadding(a.dp(20), a.dp(14), a.dp(20), a.dp(14)) }; b.inhalt.addView(feld); b.inhalt.addView(sucht)
     a.sp.box?.let { x -> feld.addView(a.menueZeile(R.drawable.i_box, x.name, "spielt gerade", true) { }); val w = a.text("", 14f, F.MATT); val halter = a.senkrecht().apply { setPadding(a.dp(20), a.dp(4), a.dp(20), 0) }; b.inhalt.addView(halter); if (x.lautstaerke.isNotEmpty()) App.im { try { val v = Dlna.lautstaerke(x); App.oben { halter.addView(w); halter.addView(Regler(a, 0, 100, v, v, { w.text = "Lautstärke $it" }) { n -> App.im { Dlna.lautstaerkeSetzen(x, n) } }) } } catch (_: Exception) { } } }
     b.zeigen()
-    App.im { var n = 0; try { Dlna.suchen { x -> n++; App.oben { if (x != a.sp.box) feld.addView(a.menueZeile(R.drawable.i_box, x.name) { b.zu(); a.sp.ausgeben(x) }) } } } catch (_: Exception) { }; App.oben { sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
+    // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort
+    val haupt = a.sp.box; val schon = HashSet<String>(); a.sp.mitspieler.mapTo(schon) { Wiim.ip(it) }
+    fun zeile(x: Box): View { if (haupt == null) return a.menueZeile(R.drawable.i_box, x.name) { b.zu(); a.sp.ausgeben(x) }
+        val an = Wiim.ip(x) in schon; lateinit var z: View
+        z = a.menueZeile(R.drawable.i_box, x.name, if (an) "spielt mit · tippen trennt" else "tippen: spielt mit · halten: nur hier", an) {
+            a.sp.koppeln(x, !an) { ok -> if (ok) { if (an) schon.remove(Wiim.ip(x)) else schon.add(Wiim.ip(x)); val i = feld.indexOfChild(z); if (i >= 0) { feld.removeViewAt(i); feld.addView(zeile(x), i) } } } }
+        z.setOnLongClickListener { b.zu(); a.sp.ausgeben(x); true }; return z }
+    App.im { if (haupt != null) schon.addAll(Wiim.mitspieler(haupt)); var n = 0; try { Dlna.suchen { x -> n++; App.oben { if (x != a.sp.box) feld.addView(zeile(x)) } } } catch (_: Exception) { }; App.oben { sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
 }
 
 fun uebenBlatt(a: MainActivity) { val m = a.sp.motor; val b = Blatt(a, "Üben", "Zum Mitspielen: langsamer machen, ohne dass sich die Tonhöhe ändert, und eine Stelle im Kreis laufen lassen."); val t = a.text("", 15f, F.HELL, MITTEL); val s = a.text("", 14f, F.MATT)

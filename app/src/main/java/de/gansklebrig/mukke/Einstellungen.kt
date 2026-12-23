@@ -56,6 +56,8 @@ class Einstellungen(ctx: Context) {
     var pufferMb by zahl(1500)
     var bcIndex by an(true)                    // Titel aller Bandcamp-Alben nach und nach holen (für die Suche)
     var allesAnalysieren by an(true)
+    var analyseWunsch by text("")              // ausdrücklich gewünschte Titel (Kennungen, je Zeile)
+    var klangbild by an(false); var klangArt by zahl(0)
     var textNetz by an(true)
 
     // Zugänge

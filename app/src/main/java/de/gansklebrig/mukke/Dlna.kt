@@ -61,6 +61,10 @@ object Dlna {
         befehl(b.abspielen, "AVTransport", "SetAVTransportURI", "<CurrentURI>${x(url)}</CurrentURI><CurrentURIMetaData>${x(info)}</CurrentURIMetaData>", web)
         befehl(b.abspielen, "AVTransport", "Play", "<Speed>1</Speed>", web)
     }
+    fun pause(b: Box, web: Web = Netz) { befehl(b.abspielen, "AVTransport", "Pause", "", web) }
+    fun weiter(b: Box, web: Web = Netz) { befehl(b.abspielen, "AVTransport", "Play", "<Speed>1</Speed>", web) }
+    /** Wie viele Sekunden des Stroms die Anlage schon gespielt hat; -1 = sagt sie nicht. */
+    fun stelle(b: Box, web: Web = Netz): Int = Regex("<RelTime>(\\d+):(\\d\\d):(\\d\\d)").find(befehl(b.abspielen, "AVTransport", "GetPositionInfo", "", web))?.let { it.groupValues[1].toInt() * 3600 + it.groupValues[2].toInt() * 60 + it.groupValues[3].toInt() } ?: -1
     fun anhalten(b: Box, web: Web = Netz) { try { befehl(b.abspielen, "AVTransport", "Stop", "", web) } catch (_: IOException) { } }
     fun lautstaerke(b: Box, web: Web = Netz): Int = Regex("<CurrentVolume>(\\d+)").find(befehl(b.lautstaerke, "RenderingControl", "GetVolume", "<Channel>Master</Channel>", web))?.groupValues?.get(1)?.toInt() ?: 0
     fun lautstaerkeSetzen(b: Box, v: Int, web: Web = Netz) { befehl(b.lautstaerke, "RenderingControl", "SetVolume", "<Channel>Master</Channel><DesiredVolume>${v.coerceIn(0, 100)}</DesiredVolume>", web) }
@@ -78,6 +82,8 @@ class Sender {
     val port: Int get() = server.localPort
     fun adresse(ip: String) = "http://$ip:$port/$wort/mukke.wav"
     val anzahl: Int get() = hoerer.size
+    /** Frames, die an die Anlage gingen (seit sie zuhört). */
+    @Volatile var gesendet = 0L; private set
 
     init { Thread({ while (!zu) try { val s = server.accept(); if (hoerer.size >= 4 || !s.inetAddress.let { it.isSiteLocalAddress || it.isLoopbackAddress }) { s.close(); continue }; Thread({ bedienen(s) }, "mukke-hoerer").apply { isDaemon = true; start() } } catch (_: IOException) { if (zu) break } }, "mukke-sender").apply { isDaemon = true; start() } }
 
@@ -106,10 +112,41 @@ class Sender {
 
     fun geben(f: FloatArray, frames: Int) {
         if (hoerer.isEmpty()) return
+        gesendet += frames
         val b = ByteArray(frames * 4)
         for (i in 0 until frames * 2) { val v = (f[i] * 32767f).coerceIn(-32768f, 32767f).toInt(); b[2 * i] = v.toByte(); b[2 * i + 1] = (v shr 8).toByte() }
         for (h in hoerer) if (!h.offer(b)) { h.poll(); h.offer(b) }
     }
 
     fun schliessen() { zu = true; try { server.close() } catch (_: IOException) { } }
+}
+
+/**
+ * WiiM-Anlagen (und andere mit LinkPlay) zu einer Gruppe koppeln, die im Gleichtakt spielt – über die Schnittstelle der
+ * Geräte selbst (httpapi.asp). Die Geräte haben selbst ausgestellte Zertifikate; darum wird hier keins geprüft, dafür
+ * gehen die Befehle nur an Adressen im eigenen Netz und enthalten nie etwas Geheimes.
+ */
+object Wiim {
+    private val offen: javax.net.ssl.SSLSocketFactory by lazy {
+        val alles = object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(k: Array<java.security.cert.X509Certificate>?, a: String?) {}
+            override fun checkServerTrusted(k: Array<java.security.cert.X509Certificate>?, a: String?) {}
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+        }
+        javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf<javax.net.ssl.TrustManager>(alles), null) }.socketFactory
+    }
+    fun ip(b: Box): String = java.net.URI(b.ort).host ?: ""
+    fun adresse(ip: String, was: String, sicher: Boolean): String {
+        if (!Regex("\\d{1,3}(\\.\\d{1,3}){3}").matches(ip) || !imHeimnetz("http://$ip/")) throw IOException("Das geht nur mit Anlagen im eigenen Netz")
+        return (if (sicher) "https" else "http") + "://$ip/httpapi.asp?command=$was"
+    }
+    private fun lesen(c: java.net.HttpURLConnection): String { c.connectTimeout = 3000; c.readTimeout = 6000; try { if (c.responseCode != 200) throw IOException("Anlage meldet ${c.responseCode}"); return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } } finally { c.disconnect() } }
+    fun befehl(ip: String, was: String): String = try {
+        val c = URL(adresse(ip, was, true)).openConnection() as javax.net.ssl.HttpsURLConnection; c.sslSocketFactory = offen; c.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }; lesen(c)
+    } catch (e: javax.net.ssl.SSLException) { lesen(URL(adresse(ip, was, false)).openConnection() as java.net.HttpURLConnection) } catch (e: java.net.ConnectException) { lesen(URL(adresse(ip, was, false)).openConnection() as java.net.HttpURLConnection) }
+    /** [mit] spielt ab jetzt, was [haupt] spielt. */
+    fun koppeln(mit: Box, haupt: Box) { val a = befehl(ip(mit), "ConnectMasterAp:JoinGroupMaster:eth${ip(haupt)}:wifi0.0.0.0"); if (a.contains("unknown", true) || a.contains("fail", true)) throw IOException("Die Anlage hat abgelehnt") }
+    fun loesen(mit: Box, haupt: Box) { befehl(ip(haupt), "multiroom:SlaveKickout:${ip(mit)}") }
+    /** Adressen der Anlagen, die bei [haupt] mitspielen. */
+    fun mitspieler(haupt: Box): List<String> = try { ((Json.lesen(befehl(ip(haupt), "multiroom:getSlaveList")) as? Map<*, *>)?.get("slave_list") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("ip") as? String } } catch (_: Exception) { emptyList() }
 }

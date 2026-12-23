@@ -44,6 +44,18 @@ fun sauberName(s: String, laenge: Int = 90): String =
 
 val AUDIO_ENDUNGEN = setOf("mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "oga", "mka")
 
+/**
+ * Reihenfolge der Playlists: zuerst die oft gespielten (ab drei Starts in 90 Tagen, höchstens vier), danach die neuesten
+ * zuerst – eigene vor übernommenen. Rückgabe: die Reihenfolge und welche davon „oft gespielt“ sind.
+ */
+fun listenOrdnen(l: List<Playliste>, laeufe: Map<Long, Int>): Pair<List<Playliste>, Set<Long>> {
+    val oft = l.filter { (laeufe[it.id] ?: 0) >= 3 }.sortedByDescending { laeufe[it.id] }.take(4)
+    fun gruppe(p: Playliste) = if (p.herkunft == "eigen") 0 else if (p.herkunft.startsWith("bandcamp:")) 1 else 2
+    fun alter(p: Playliste) = if (gruppe(p) == 1) p.herkunft.substringAfter(':').toLongOrNull() ?: p.id else p.id
+    val ids = oft.mapTo(HashSet()) { it.id }
+    return Pair(oft + l.filter { it.id !in ids }.sortedWith(compareBy<Playliste> { gruppe(it) }.thenByDescending { alter(it) }), ids)
+}
+
 /** Dateiendung, die ein fremdes Gerät nennt, nur übernehmen, wenn es eine bekannte Musik-Endung ist – nie Pfadteile. */
 fun sichereEndung(e: String): String = e.trim().lowercase().takeIf { it in AUDIO_ENDUNGEN || it == "aif" || it == "aiff" } ?: "mp3"
 

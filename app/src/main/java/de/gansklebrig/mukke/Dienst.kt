@@ -65,7 +65,7 @@ class Dienst : MediaBrowserService() {
 
     private fun zeigen() {
         val t = sp.titel; val a = t?.let { App.bib.angaben(it.id) }
-        sitzung.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH or PlaybackState.ACTION_STOP)
+        sitzung.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH or PlaybackState.ACTION_STOP)
             .setState(if (sp.laedt) PlaybackState.STATE_BUFFERING else if (sp.spielt) PlaybackState.STATE_PLAYING else if (t == null) PlaybackState.STATE_NONE else PlaybackState.STATE_PAUSED, sp.positionMs, if (sp.spielt && !sp.laedt) sp.motor.tempo else 0f)
             .addCustomAction(PlaybackState.CustomAction.Builder("fav", "Favorit", if (t != null && App.bib.istFavorit(t)) R.drawable.i_herz_voll else R.drawable.i_herz).build())
             .addCustomAction(PlaybackState.CustomAction.Builder("mix", "Zufall", R.drawable.i_zufall).build()).build())
@@ -99,6 +99,8 @@ class Dienst : MediaBrowserService() {
         override fun onSkipToNext() = bibDa { sp.naechster() }
         override fun onSkipToPrevious() = bibDa { sp.zurueck() }
         override fun onSeekTo(pos: Long) = sp.springe(pos)
+        override fun onFastForward() = sp.spule(15_000)
+        override fun onRewind() = sp.spule(-15_000)
         override fun onCustomAction(action: String, extras: Bundle?) { if (action == "fav") sp.titel?.let { App.bib.favorit(it); zeigen() } else sp.mischen(!sp.schlange.zufall) }
         override fun onPlayFromMediaId(id: String, extras: Bundle?) = ausfuehren { spieleKennung(id) }
         override fun onPlayFromSearch(frage: String?, extras: Bundle?) = ausfuehren {
@@ -163,12 +165,14 @@ class Dienst : MediaBrowserService() {
                 was == "playpause" -> s.umschalten()
                 was == "play" -> s.weiter()
                 was == "next" -> s.naechster()
+                was == "vor15" -> s.spule(15_000)
+                was == "rueck15" -> s.spule(-15_000)
                 was == "prev" -> s.zurueck()
                 was == "stop" -> { s.pause(); c.stopService(Intent(c, Dienst::class.java)) }
                 was == "favorit" -> s.titel?.let { App.bib.favorit(it) }
                 was == "mischen" -> s.mischen(!s.schlange.zufall)
                 was == "schlafen" -> s.schlafen(if (s.schlafBis > 0) 0 else 30)
-                was.startsWith("starte:") -> App.im { val l = liste(was.substring(7)); App.oben { if (l.isEmpty()) s.hinweis("Da ist noch keine Musik drin") else s.spiele(l, 0, was.substring(7).let { it == "fav" || it.startsWith("liste:") && s.schlange.zufall || it == "alles" }) } }
+                was.startsWith("starte:") -> { if (was.startsWith("starte:liste:")) was.substring(13).toLongOrNull()?.let { App.bib.listeGespielt(it) }; App.im { val l = liste(was.substring(7)); App.oben { if (l.isEmpty()) s.hinweis("Da ist noch keine Musik drin") else s.spiele(l, 0, was.substring(7).let { it == "fav" || it.startsWith("liste:") && s.schlange.zufall || it == "alles" }) } } }
             }
             s.melden(); Widgets.zeichnen(c)
         }
@@ -181,6 +185,7 @@ class Dienst : MediaBrowserService() {
         fun liste(w: String): List<Titel> { val b = App.bib; return when {
             w == "fav" -> b.finden(b.favoriten)
             w == "zuletzt" -> b.finden(App.db.zuletzt(100))
+            w == "herzalben" -> b.herzPlatten().shuffled().take(40).flatMap { titelHolen(it) }
             w == "oft" -> b.finden(App.db.oft(100, 0).map { it.first })
             w == "alles" -> b.sichtbar(emptySet())
             w == "zufallsalbum" -> zufallsalbum()?.let { titelHolen(it) } ?: emptyList()

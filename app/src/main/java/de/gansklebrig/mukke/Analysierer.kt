@@ -3,31 +3,68 @@ package de.gansklebrig.mukke
 import android.content.Context
 import android.net.Uri
 import android.os.BatteryManager
+import java.io.File
 import java.util.ArrayDeque
 
-/** Sieht sich Titel im Hintergrund an (Tempo, Tonart, Lautheit, Anfang und Ende). Dringendes – das Laufende und das Nächste – zuerst. */
+/**
+ * Hört sich Titel im Hintergrund an (Tempo, Tonart, Lautheit, Anfang und Ende). Reihenfolge: erst Dringendes (das
+ * Laufende und das Nächste), dann ausdrücklich Gewünschtes (Alben, Playlists – Netz-Titel werden dafür im WLAN geholt),
+ * dann nebenbei alles, was auf dem Handy liegt.
+ */
 class Analysierer {
+    private class Auftrag(val t: Titel, val eilt: Boolean, val wunsch: Boolean)
     private val dringend = ArrayDeque<Titel>()
+    private val wunsch = ArrayDeque<Titel>()
+    private val wartet = ArrayList<Titel>()               // gewünscht, braucht aber WLAN
     private val pech = HashSet<String>()
     private val riegel = Object()
     private var faden: Thread? = null
+    private var gelesen = false; private var seitMerken = 0
     @Volatile var jetzt: String = ""; private set
+    val gewuenscht: Int get() = synchronized(riegel) { wunsch.size + wartet.size }
 
     fun vorziehen(t: Titel) { if (App.bib.angaben(t.id) != null) return; synchronized(riegel) { dringend.removeAll { it.id == t.id }; dringend.addFirst(t); pech.remove(t.id); while (dringend.size > 8) dringend.removeLast(); los() } }
-    fun anstossen() = synchronized(riegel) { los() }
+    fun anstossen() = synchronized(riegel) { lesen(); wunsch.addAll(wartet); wartet.clear(); los() }
     private fun los() { if (faden?.isAlive != true) faden = Thread({ lauf() }, "mukke-analyse").apply { isDaemon = true; start() } else riegel.notifyAll() }
+
+    /** Diese Titel sollen angehört werden, auch wenn sie dafür erst geholt werden müssen. Rückgabe: wie viele neu dazukamen. */
+    fun wuenschen(l: List<Titel>): Int = synchronized(riegel) {
+        lesen(); val da = HashSet<String>(); wunsch.mapTo(da) { it.id }; wartet.mapTo(da) { it.id }
+        val neu = l.filter { App.bib.angaben(it.id) == null && da.add(it.id) }
+        for (t in neu) pech.remove(t.id)
+        wunsch.addAll(neu); wunsch.addAll(wartet); wartet.clear(); merken(); los(); neu.size
+    }
+    fun wuenscheLeeren() = synchronized(riegel) { wunsch.clear(); wartet.clear(); merken() }
+    private fun lesen() { if (gelesen || !App.bib.geladen) return; gelesen = true; wunsch.addAll(App.bib.finden(App.einst.analyseWunsch.split('\n').filter { it.isNotEmpty() })) }
+    private fun merken() { App.einst.analyseWunsch = (wunsch + wartet).take(4000).joinToString("\n") { it.id } }
 
     fun offen(): Int = App.bib.titel.values.count { it.quelle == Quelle.LOKAL && App.bib.angaben(it.id) == null && it.id !in pech }
 
     private fun darfNebenbei(): Boolean { if (!App.einst.allesAnalysieren) return false; val b = App.ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager; return b.isCharging || b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) > 40 }
 
-    private fun naechster(): Pair<Titel, Boolean>? {
-        synchronized(riegel) { dringend.pollFirst()?.let { return Pair(it, true) } }
+    private fun naechster(): Auftrag? {
+        synchronized(riegel) {
+            dringend.pollFirst()?.let { return Auftrag(it, true, false) }
+            while (true) {
+                val t = wunsch.pollFirst() ?: break
+                if (++seitMerken >= 15 || wunsch.isEmpty()) { seitMerken = 0; merken() }
+                if (App.bib.angaben(t.id) == null && t.id !in pech) return Auftrag(t, false, true)
+            }
+        }
         if (!darfNebenbei()) return null
-        return App.bib.titel.values.firstOrNull { it.quelle == Quelle.LOKAL && it.id !in pech && it.dauerMs in 20_000..5_400_000 && App.bib.angaben(it.id) == null }?.let { Pair(it, false) }
+        return App.bib.titel.values.firstOrNull { it.quelle == Quelle.LOKAL && it.id !in pech && it.dauerMs in 20_000..5_400_000 && App.bib.angaben(it.id) == null }?.let { Auftrag(it, false, false) }
     }
 
     private fun quelle(t: Titel): Eingabe? = App.bib.offlineDatei(t)?.let { Eingabe.Datei(it) } ?: App.bib.zwilling(t)?.let { Eingabe.Inhalt(Uri.parse(it.ort)) } ?: Puffer.vorhanden(t.id)?.let { Eingabe.Datei(it) }
+
+    /** Netz-Titel für die Analyse in den Zwischenspeicher holen. Nur im WLAN, und gemächlich. */
+    private fun holen(t: Titel): Eingabe? {
+        if (!App.quellen.wlan()) { synchronized(riegel) { wartet += t; merken() }; return null }
+        val z = Puffer.datei(t.id); val teil = File(z.path + ".analyse"); z.parentFile?.mkdirs()
+        if (!Netz.laden(App.quellen.strom(t), teil)) { teil.delete(); throw java.io.IOException("Download brach ab") }
+        teil.renameTo(z); Puffer.aufraeumen(); Thread.sleep(1200)
+        return Eingabe.Datei(z)
+    }
 
     private fun lauf() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
@@ -35,22 +72,23 @@ class Analysierer {
             val n = naechster()
             if (n == null) {
                 jetzt = ""
-                synchronized(riegel) { if (dringend.isEmpty()) riegel.wait(60_000); if (dringend.isEmpty() && (!darfNebenbei() || offen() == 0)) { faden = null; return } }
+                synchronized(riegel) { if (dringend.isEmpty() && wunsch.isEmpty()) riegel.wait(60_000); if (dringend.isEmpty() && wunsch.isEmpty() && (!darfNebenbei() || offen() == 0)) { faden = null; return } }
                 continue
             }
-            val (t, eilt) = n
+            val t = n.t
             if (App.bib.angaben(t.id) != null) continue
-            val q = quelle(t) ?: continue                       // Netz-Titel kommt wieder, sobald er vollständig da ist
             jetzt = t.name
+            val q = try { quelle(t) ?: (if (n.wunsch) holen(t) else null) } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse holen ${t.name}", e); null }
+            if (q == null) continue                             // Netz-Titel kommt wieder, sobald er vollständig da ist
             try {
                 val a = Analyse(t.dauerMs); var abbruch = false
-                dekodieren(q, 0, { !abbruch }) { b, n -> a.dazu(b, n); if (!eilt) { if (synchronized(riegel) { dringend.isNotEmpty() }) abbruch = true else if (App.spieler.spielt) Thread.sleep(4) }; true }
-                if (abbruch) continue
+                dekodieren(q, 0, { !abbruch }) { b, k -> a.dazu(b, k); if (!n.eilt) { if (synchronized(riegel) { dringend.isNotEmpty() }) abbruch = true else if (App.spieler.spielt) Thread.sleep(4) }; true }
+                if (abbruch) { if (n.wunsch) synchronized(riegel) { wunsch.addFirst(t) }; continue }
                 val r = a.fertig()
                 App.bib.angabenSetzen(t.id, r); App.echo("Analyse ${t.name} bpm=${"%.1f".format(java.util.Locale.US, r.bpm)} ton=${r.tonart} lufs=${"%.1f".format(java.util.Locale.US, r.lufs)} ende=${r.ende} ausklang=${r.ausklang}")
-                if (eilt) App.haupt.post { App.spieler.angabenDa(t) }
+                if (n.eilt) App.haupt.post { App.spieler.angabenDa(t) }
             } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse ${t.name}", e) }
-            if (!eilt) try { Thread.sleep(150) } catch (_: InterruptedException) { return }
+            if (!n.eilt) try { Thread.sleep(150) } catch (_: InterruptedException) { return }
         }
     }
 }

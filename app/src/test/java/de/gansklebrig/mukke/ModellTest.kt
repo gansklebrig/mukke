@@ -46,6 +46,15 @@ class ModellTest {
         assertEquals("https://nc.de/dav/a.mp3", WebDav("https://nc.de/dav", "a", "b", w).alles().titel[0].ort)
     }
 
+    @Test fun playlistsNeuesteUndOftGespielteOben() {
+        val l = listOf(Playliste(1, "Alt", "eigen", emptyList()), Playliste(2, "Mittel", "eigen", emptyList()), Playliste(3, "Neu", "eigen", emptyList()),
+            Playliste(4, "BC alt", "bandcamp:100", emptyList()), Playliste(5, "BC neu", "bandcamp:900", emptyList()), Playliste(6, "Server", "server:x", emptyList()))
+        val (o, oft) = listenOrdnen(l, emptyMap()); assertEquals(listOf(3L, 2L, 1L, 5L, 4L, 6L), o.map { it.id }); assertTrue(oft.isEmpty())
+        // zwei Starts reichen noch nicht; ab drei rückt die Liste nach oben, die meistgespielte zuerst
+        val (p, oft2) = listenOrdnen(l, mapOf(1L to 5, 4L to 9, 2L to 2)); assertEquals(listOf(4L, 1L, 3L, 2L, 5L, 6L), p.map { it.id }); assertEquals(setOf(1L, 4L), oft2)
+        assertEquals(4, listenOrdnen(l, l.associate { it.id to 3 + it.id.toInt() }).second.size)
+    }
+
     @Test fun flussUndPassend() {
         val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
         assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })
