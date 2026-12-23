@@ -79,6 +79,10 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
+            android:name=".ScDienst"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name=".Kachel"
             android:exported="true"
             android:icon="@drawable/i_note"

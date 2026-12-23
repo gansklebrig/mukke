@@ -6,7 +6,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - `Motor.kt` Dekoder + Ton-Faden, `Spieler.kt` Ablauf (nur Haupt-Faden), `Dienst.kt` Hintergrund/Benachrichtigung/Auto, `Strom.kt` Streamen mit Zwischenspeicher.
 - **Quellen:** `Bandcamp.kt` (inoffizielle Wege, wie Taschen-DJ und ZynSimple), `BcWeb.kt` (eingebauter Browser), `Quellen.kt` (Subsonic, WebDAV, OneDrive, lrclib, Zynthian), `Zugaenge.kt` (Verdrahtung), `Dlna.kt` (WiiM: endloser WAV-Strom vom Handy), `Lader.kt` (Downloads nach Musik/Mukke).
 - **Oberfläche:** `Ui.kt` (Farben `F`, Bausteine), `MainActivity.kt`, `Seiten.kt`, `Kiste.kt`, `SpielerSeite.kt`, `Listen.kt` (Menüs, Einstellungen, Einrichten), `Widgets.kt`.
-- **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`): nur stöbern, abspielen in der SoundCloud-App. Nie streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
+- **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`, `ScPlayer.kt`): stöbern, abspielen nur mit SoundClouds offiziellem Einbett-Player im eigenen Bereich, nie gleichzeitig mit Mukke. Nie selbst streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
 - Kennungen: `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern

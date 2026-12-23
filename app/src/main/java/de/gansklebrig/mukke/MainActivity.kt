@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         if (i?.action == "android.media.action.MEDIA_PLAY_FROM_SEARCH") { val q = i.getStringExtra(android.app.SearchManager.QUERY) ?: ""; App.im { bib.laden(); val s = Suche(q); val l = bib.sichtbar(emptySet()).filter { s.passt(it.name, it.kuenstler, it.album) }; if (l.isNotEmpty()) App.oben { sp.spiele(l, 0, s.leer) } } }
     }
 
+    fun liegtNoch(s: Seite) = s in stapel
     fun oben(): Seite? = stapel.lastOrNull() ?: haupt[tab]
 
     fun zuTab(k: String) {

@@ -93,6 +93,7 @@ class QuellenTest {
         assertEquals("r2", s.tauschen("gut", "p").erneuern); assertEquals("z", s.erneuern("r1").zugang)
         try { s.erneuern("alt"); assertTrue(false) } catch (e: ScAbgemeldet) { }
         val a = s.seite(SoundCloud.LIKES, "z"); assertEquals(listOf("Lied"), a.eintraege.map { it.name }); assertEquals("X", a.eintraege[0].von); assertEquals(65000L, a.eintraege[0].dauerMs); assertNull(s.seite(a.weiter!!, "z").weiter)
+        assertTrue(SoundCloud.html("https://soundcloud.com/x/\"><script>").let { !it.contains("x/\"><script>") && it.contains("url=https%3A%2F%2Fsoundcloud.com%2Fx%2F%22%3E%3Cscript%3E") })
         try { s.seite("https://boese.de/x", "z"); assertTrue(false) } catch (e: QuellFehler) { }; assertTrue(w.log.none { it.contains("boese") })
     }
 

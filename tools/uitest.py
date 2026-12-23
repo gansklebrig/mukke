@@ -155,7 +155,15 @@ def main():
     klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
 
     # SoundCloud: Bereich, Einrichten, und eine untergeschobene Anmeldung wird abgewiesen
-    klick("Start"); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck(); n6 = len(echos())
+    klick("Start"); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck()
+    # echter SoundCloud-Player mit dem Beispieltitel aus SoundClouds eigener Doku; Mukke läuft vorher und muss Pause machen
+    adb("input keyevent 126"); time.sleep(2); n7 = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(0.6); klick("Fertig")
+    ok = pruefe("SoundCloud-Player spielt", bool(warte("SoundCloud spielt", 40, n7)), " | ".join(echos()[n7:])); time.sleep(3); foto("soundcloud_player")
+    if ok:
+        s = adb("dumpsys media_session"); pruefe("Mukke macht dabei Pause", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)))
+        n8 = len(echos()); adb("input keyevent 3"); adb("input keyevent 223"); time.sleep(35); l = sum("SoundCloud läuft" in z for z in echos()[n8:]); pruefe("SoundCloud läuft bei ausgeschaltetem Bildschirm weiter", l >= 2, f"{l} Lebenszeichen in 35 s")
+        adb("input keyevent 224"); adb("wm dismiss-keyguard"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3); n9 = len(echos()); adb("input keyevent 126"); pruefe("Startet Mukke, hält SoundCloud an", bool(warte("SoundCloud pause", 10, n9))); adb("input keyevent 127")
+    n6 = len(echos())
     adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x' {PKG}"); pruefe("Fremde SoundCloud-Anmeldung abgewiesen", bool(warte("kam nicht von Mukke", 10, n6))); zurueck()
 
     # Bandcamp: kommt die echte Anmeldeseite im eingebauten Browser?

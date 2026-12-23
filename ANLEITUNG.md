@@ -26,7 +26,7 @@ Bandcamp hat keine offizielle Schnittstelle für solche Apps. Ändert Bandcamp e
 **Offline:** Knopf im Album oder im Menü einer Playlist. Die Dateien liegen in `Musik/Mukke` und bleiben auch ohne die App. Bandcamp gibt nur ganze Alben heraus; bei einzelnen Titeln lädt Mukke das Album und behält nur den Titel.
 
 ## SoundCloud
-Zum Stöbern in Likes und Playlists. Ein Tipp öffnet den Titel in der SoundCloud-App. Direkt in Mukke spielen, überblenden oder offline speichern erlaubt SoundCloud nicht.
+Likes und Playlists durchsuchen und hören. Ein Tipp startet unten den offiziellen SoundCloud-Player, deine andere Musik macht so lange Pause. Verlässt du den Bereich, hält er an. Gemeinsame Warteschlange, Überblenden und Offline erlaubt SoundCloud nicht. Gibt SoundCloud einen Titel nicht frei, öffnet ihn der Pfeil im Player in der SoundCloud-App. „Link abspielen“ geht auch ohne Verbindung.
 1. Mit Artist Pro https://soundcloud.com/you/apps öffnen und eine App anlegen.
 2. Als Redirect URI genau `mukke://soundcloud` eintragen.
 3. In Mukke: **Start › SoundCloud › Verbinden**, Client ID und Client Secret eintragen, im Browser zustimmen.
