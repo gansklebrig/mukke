@@ -1,0 +1,51 @@
+# Mukke – Anleitung
+
+## Installieren
+1. Auf dem Handy öffnen: https://github.com/gansklebrig/mukke/releases/latest/download/Mukke.apk
+2. Die geladene Datei antippen. Fragt Android nach „unbekannten Apps“, für den Browser erlauben und zurückgehen.
+3. „Installieren“ tippen, Mukke öffnen, auf **Handy** tippen und den Zugriff auf Musik erlauben.
+
+**Updates:** Mukke sieht beim Öffnen selbst nach. Ist etwas Neues da, steht es oben auf „Start“: antippen, „Laden“, dann in „Downloads“ auf `Mukke.apk` tippen. Abgebrochene Downloads gehen dort weiter, alte Dateien räumt die App weg. Ganz ohne Tippen geht es mit Obtainium (Adresse: `https://github.com/gansklebrig/mukke`).
+
+## Die vier Ansichten
+- **Start:** nach Quellen. Tippen = nur diese Quelle zeigen, gedrückt halten = neu abgleichen. Darunter Zufallsalbum, Stimmungen, Neues und lange nicht Gehörtes.
+- **Musik:** alles in einer Liste, wahlweise nach Quelle gefiltert. Gibt es ein Album mehrfach, erscheint es einmal; gespielt wird die Fassung auf dem Handy.
+- **Kiste:** große Cover zum Durchblättern. Tippen = öffnen, doppelt tippen = sofort spielen, „Ziehen“ = Zufall.
+- **Listen:** Favoriten, Zuletzt, Playlists, Downloads, Hörzeit.
+
+## Übergänge
+Im Spieler auf **Übergang**: „Klug“, „Feste Zeit“ oder „Lückenlos“, dazu die Länge (2 bis 12 Sekunden, doppelt tippen = Grundwert).
+„Klug“ braucht einmal einen Blick auf beide Titel. Titel auf dem Handy hört Mukke nach und nach im Hintergrund an, gestreamte, sobald sie geladen sind. Vorher wird mit fester Zeit geblendet.
+
+## Bandcamp
+**Start › Bandcamp › anmelden.** Die Anmeldung läuft auf der echten Bandcamp-Seite. Danach kommen Käufe und Playlists. Die einzelnen Titel aller Alben holt Mukke im WLAN nach und nach, ein geöffnetes Album sofort.
+Bandcamp hat keine offizielle Schnittstelle für solche Apps. Ändert Bandcamp etwas, kann der Teil ausfallen, bis Mukke angepasst ist. Heruntergeladenes läuft weiter.
+
+**Offline:** Knopf im Album oder im Menü einer Playlist. Die Dateien liegen in `Musik/Mukke` und bleiben auch ohne die App. Bandcamp gibt nur ganze Alben heraus; bei einzelnen Titeln lädt Mukke das Album und behält nur den Titel.
+
+## Heimserver
+Auf dem Server läuft am einfachsten [Navidrome](https://www.navidrome.org/docs/installation/). In Mukke: **Start › Heimserver**, Adresse (z. B. `192.168.0.42:4533`), Name, Passwort. Unterwegs geht es über Tailscale mit der Tailscale-Adresse des Servers.
+
+## Online-Drive
+**WebDAV** (Nextcloud, Koofr, HiDrive, MagentaCLOUD, NAS …): Adresse des Musik-Ordners, Name, Passwort eintragen. Fertig.
+
+<a name="onedrive"></a>
+**OneDrive** ist umständlicher, weil Microsoft für jede eigene App eine Kennung verlangt. Mit einem privaten Konto geht das nur noch über ein (kostenloses) Azure-Konto; Microsoft fragt dabei nach Kreditkarte und Telefonnummer.
+1. Am PC auf https://azure.microsoft.com/free ein kostenloses Konto mit deinem Microsoft-Konto anlegen.
+2. https://entra.microsoft.com öffnen › **App-Registrierungen** › **Neue Registrierung**.
+3. Name: `Mukke`. Bei „Unterstützte Kontotypen“ eine Möglichkeit wählen, die **persönliche Microsoft-Konten** einschließt. „Registrieren“.
+4. Links **Authentifizierung**: „Öffentliche Clientflows zulassen“ auf **Ja**, speichern.
+5. In der Übersicht die **Anwendungs-ID (Client)** kopieren und in Mukke unter **Online-Drive › OneDrive** eintragen, dazu den Namen des Musik-Ordners.
+6. „Verbinden“: Mukke zeigt einen Code, den du auf der Microsoft-Seite eingibst.
+
+## Anlage (WiiM)
+Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.
+
+## Android Auto
+Android Auto zeigt Apps von außerhalb des Play Stores erst nach einem Schalter: Android-Auto-Einstellungen öffnen, ganz unten mehrmals auf **Version** tippen, dann im Menü oben rechts **Entwicklereinstellungen › Unbekannte Quellen** einschalten.
+
+## Zynthian und Taschen-DJ
+**Listen › +**: „Vom Zynthian holen“ übernimmt Playlists und lädt fehlende Titel. Im Menü einer Playlist: „Zum Zynthian schicken“. Der Taschen-DJ holt sie dann von dort. Hat der Zynthian eine PIN, geht nur der Weg über „Als Datei sichern (M3U)“.
+
+## Widgets
+**Einstellungen › Bedienung › Widget auf den Startbildschirm legen**, oder lange auf den Startbildschirm drücken. Die linke Taste ist frei belegbar. Playlists legst du über ihr Menü auf das große Widget.
