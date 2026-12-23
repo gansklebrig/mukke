@@ -35,7 +35,7 @@ abstract class Seite(val a: MainActivity) {
 }
 
 class MainActivity : Activity() {
-    private lateinit var inhalt: FrameLayout; private lateinit var leiste: LinearLayout; private lateinit var rahmen: FrameLayout
+    private lateinit var inhalt: FrameLayout; private lateinit var leiste: LinearLayout; private lateinit var rahmen: FrameLayout; private lateinit var saeule: LinearLayout
     private lateinit var mini: Mini
     private val haupt = LinkedHashMap<String, Seite>(); private var tab = ""
     private val stapel = ArrayList<Seite>()
@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         for ((k, n, b) in listOf(Triple("start", "Start", R.drawable.i_start), Triple("musik", "Musik", R.drawable.i_note), Triple("kiste", "Kiste", R.drawable.i_kiste), Triple("listen", "Listen", R.drawable.i_listen))) leiste.addView(senkrecht().apply {
             gravity = Gravity.CENTER; tag = k; background = tippbar(null, dp(28).toFloat()); contentDescription = n; isFocusable = true
             addView(ImageView(context).apply { setImageResource(b) }, lp(dp(24), dp(24))); addView(text(n, 11f), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { zuTab(k) } }, lp(0, dp(60), 1f))
-        val saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(mini.v); addView(leiste) }
+        saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(mini.v); addView(leiste) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
         setContentView(rahmen)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
@@ -104,10 +104,10 @@ class MainActivity : Activity() {
 
     fun spielerAuf() {
         if (spielerSeite != null || sp.titel == null) return
-        val s = SpielerSeite(this); spielerSeite = s; s.v.setPadding(raender[0], raender[1], raender[2], raender[3])
+        val s = SpielerSeite(this); spielerSeite = s; saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; s.v.setPadding(raender[0], raender[1], raender[2], raender[3])
         rahmen.addView(s.v, FrameLayout.LayoutParams(VOLL, VOLL)); s.auffrischen(); s.v.translationY = rahmen.height.toFloat(); s.v.animate().translationY(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
     }
-    fun spielerZu() { val s = spielerSeite ?: return; spielerSeite = null; s.ende(); s.v.animate().translationY(rahmen.height.toFloat()).setDuration(190).withEndAction { rahmen.removeView(s.v) }.start() }
+    fun spielerZu() { val s = spielerSeite ?: return; spielerSeite = null; s.ende(); saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; s.v.animate().translationY(rahmen.height.toFloat()).setDuration(190).withEndAction { rahmen.removeView(s.v) }.start() }
 
     fun tastaturWeg() { currentFocus?.let { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() } }
 

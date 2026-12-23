@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_grund" android:gravity="center_vertical" android:padding="8dp">
-    <ImageView android:id="@+id/w_cover" android:layout_width="58dp" android:layout_height="58dp" android:scaleType="fitCenter" android:contentDescription="App öffnen" />
+    <ImageView android:id="@+id/w_cover" android:layout_width="58dp" android:layout_height="58dp" android:scaleType="fitCenter" android:src="@drawable/ic_vorn" android:contentDescription="App öffnen" />
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical" android:gravity="center_vertical">
         <LinearLayout android:id="@+id/w_texte" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <TextView android:id="@+id/w_titel" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="Mukke" android:textColor="@color/text" android:textSize="14sp" android:fontFamily="sans-serif-medium" />

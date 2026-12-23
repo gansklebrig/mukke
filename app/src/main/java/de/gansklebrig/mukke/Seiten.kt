@@ -104,7 +104,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
 
     override fun auffrischen() {
         for ((q, x) in staende) { val n = a.bib.alben.values.count { it.quelle == q }; val l = a.bib.laeuft[q]; val da = App.quellen.eingerichtet(q) && (q != Quelle.LOKAL || a.bib.darf())
-            x.first.text = l ?: if (!da) (if (q == Quelle.LOKAL) "Zugriff erlauben" else "einrichten") else "$n Alben"; x.first.setTextColor(if (!da && q == Quelle.LOKAL) F.GOLD else F.MATT); x.second.farbe(if (da) F.GOLD else 0xFF6E6656.toInt()) }
+            x.first.text = l ?: if (!da) (if (q == Quelle.LOKAL) "Zugriff erlauben" else "einrichten") else albenText(n); x.first.setTextColor(if (!da && q == Quelle.LOKAL) F.GOLD else F.MATT); x.second.farbe(if (da) F.GOLD else 0xFF6E6656.toInt()) }
         val h = listOf(a.updateDa?.versionName, Absturz.lesen(a) != null, App.lader.stand?.name).joinToString()
         if (hinweis.tag != h) { hinweis.tag = h; hinweis.removeAllViews()
             a.updateDa?.let { u -> hinweis.addView(karte(R.drawable.i_laden, "Version ${u.versionName} ist da", u.notes.ifEmpty { "Tippen zum Laden" }) { updateBlatt(a, u) }) }
@@ -185,9 +185,9 @@ class MusikSeite(a: MainActivity) : Seite(a), TitelSicht {
         App.im {
             val p = a.bib.platten.mapNotNull { p -> val l = p.alle.filter { it.quelle !in x }; if (l.isEmpty()) null else if (l.size == p.alle.size) p else Platte(l[0], l) }
             when (w) {
-                "alben" -> { val l = when (a.e.albumSort) { "name" -> p.sortedBy { it.haupt.name.lowercase() }; "kuenstler" -> p.sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr })); "jahr" -> p.sortedByDescending { it.alle.maxOf { y -> y.jahr } }; else -> p.sortedByDescending { it.hinzu } }; zeigen(s, "${l.size} Alben") { platten = l; rasterAdapter.notifyDataSetChanged(); raster } }
+                "alben" -> { val l = when (a.e.albumSort) { "name" -> p.sortedBy { it.haupt.name.lowercase() }; "kuenstler" -> p.sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr })); "jahr" -> p.sortedByDescending { it.alle.maxOf { y -> y.jahr } }; else -> p.sortedByDescending { it.hinzu } }; zeigen(s, albenText(l.size)) { platten = l; rasterAdapter.notifyDataSetChanged(); raster } }
                 "titel" -> { val l = titelSortieren(a, a.bib.sichtbar(x), a.e.titelSort); zeigen(s, "${l.size} Titel · ${dauerText(l.sumOf { it.dauerMs })}") { titel.abschnitt = when (a.e.titelSort) { "name" -> { t -> anfang(t.name) }; "kuenstler" -> { t -> anfang(t.kuenstler) }; "bpm" -> { t -> "${Math.round(a.bib.angaben(t.id)?.bpm ?: 0f)}" }; else -> null }; titel.setzen(l); liste } }
-                "kuenstler" -> { val l = p.groupBy { normName(it.haupt.kuenstler) }.values.map { g -> Triple(g[0].haupt.kuenstler.ifEmpty { "Unbekannt" }, if (g.size == 1) "1 Album" else "${g.size} Alben", g.firstOrNull { it.cover.isNotEmpty() } ?: g[0]) }.sortedBy { it.first.lowercase() }; zeigen(s, "${l.size} Künstler") { gruppen = l; gruppenAdapter.notifyDataSetChanged(); gruppe } }
+                "kuenstler" -> { val l = p.groupBy { normName(it.haupt.kuenstler) }.values.map { g -> Triple(g[0].haupt.kuenstler.ifEmpty { "Unbekannt" }, albenText(g.size), g.firstOrNull { it.cover.isNotEmpty() } ?: g[0]) }.sortedBy { it.first.lowercase() }; zeigen(s, "${l.size} Künstler") { gruppen = l; gruppenAdapter.notifyDataSetChanged(); gruppe } }
                 else -> { val nach = HashMap<String, Platte>(); for (y in p) for (z in y.alle) nach[z.id] = y; val l = a.bib.sichtbar(x).filter { it.genre.isNotEmpty() }.groupBy { it.genre }.mapNotNull { (g, t) -> t.firstNotNullOfOrNull { nach[it.albumId] }?.let { Triple(g, "${t.size} Titel", it) } }.sortedBy { it.first.lowercase() }; zeigen(s, "${l.size} Genres") { gruppen = l; gruppenAdapter.notifyDataSetChanged(); gruppe } }
             }
         }
@@ -204,7 +204,8 @@ val TITELSORT = listOf("name" to "Name", "kuenstler" to "Künstler", "neu" to "N
 fun titelSortieren(a: MainActivity, l: List<Titel>, wie: String): List<Titel> = when (wie) { "kuenstler" -> l.sortedWith(compareBy({ it.kuenstler.lowercase() }, { it.album.lowercase() }, { it.nr })); "neu" -> l.sortedByDescending { it.hinzu }; "bpm" -> l.sortedBy { a.bib.angaben(it.id)?.bpm?.takeIf { b -> b > 0 } ?: 999f }
     "ton" -> l.sortedBy { camelot(a.bib.angaben(it.id)?.tonart ?: "").padStart(3, '0').ifBlank { "zz" }.let { s -> if (s == "000") "zz" else s } }; "dauer" -> l.sortedByDescending { it.dauerMs }; else -> l.sortedBy { it.name.lowercase() } }
 fun anfang(s: String) = s.trim().firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#"
-fun dauerText(ms: Long): String { val m = ms / 60000; return if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Min" }
+fun albenText(n: Int) = if (n == 1) "1 Album" else "$n Alben"
+fun dauerText(ms: Long): String { val m = ms / 60000; return if (m >= 60) "${m / 60} Std ${m % 60} Min" else if (m == 0L && ms > 0) "unter 1 Min" else "$m Min" }
 
 // ------------------------------------------------------------------ Kiste
 class KisteSeite(a: MainActivity) : Seite(a) {

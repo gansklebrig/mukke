@@ -108,7 +108,20 @@ class Server(http.server.BaseHTTPRequestHandler):
         except OSError: pass
 
 
+def bandcamp_ansehen():
+    """Nur zur Auskunft: Haben die öffentlichen Album-Seiten von Bandcamp noch die Form, die Bandcamp.kt erwartet? (eine Anfrage je Lauf)"""
+    try:
+        import html, urllib.request
+        q = urllib.request.Request("https://c418.bandcamp.com/album/minecraft-volume-alpha", headers={"User-Agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36"})
+        x = urllib.request.urlopen(q, timeout=30).read().decode("utf-8", "replace"); m = re.search(r"data-tralbum=([\"'])(.*?)\1", x, re.S)
+        if not m: return "keine Titeldaten (" + ("Bot-Prüfung" if "Challenge" in x else "andere Seite") + f", {len(x)} Zeichen)"
+        d = json.loads(html.unescape(m.group(2))); t = d["trackinfo"][0]
+        return f"{len(d['trackinfo'])} Titel, Felder track_id={'track_id' in t} duration={'duration' in t} strom={list((t.get('file') or {}).keys())}, Schlagworte={len(re.findall(r'<a[^>]*class=.tag.', x))}, Datum={d.get('album_release_date') or d['current'].get('release_date')}"
+    except Exception as e: return f"nicht abrufbar: {e}"
+
+
 def main():
+    print("BANDCAMP " + bandcamp_ansehen(), flush=True)
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global window_animation_scale 1")
     musik(); srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4533), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
     pruefe("App installiert", "Success" in run(f"adb install -r '{APK}'", 300))
