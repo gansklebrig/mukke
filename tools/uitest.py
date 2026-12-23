@@ -137,7 +137,7 @@ def main():
     adb("input keyevent 127"); time.sleep(1)      # Pause, damit beim Durchsehen nichts weiterläuft
     klick("Übergang"); time.sleep(1); foto("uebergang"); zurueck(); klick("Schlafen"); time.sleep(1); foto("schlafen"); zurueck(); klick("Anlage"); time.sleep(6); foto("anlage"); zurueck()
     # Klangbild: bewegt sich ständig, darum per Ort wieder ausschalten statt über den Baum
-    pruefe("Spieler zeigt, was als Nächstes kommt", bool(finde("Tippen öffnet die Warteschlange")))
+    pruefe("Spieler zeigt, was als Nächstes kommt", "Tippen öffnet die Warteschlange" in baum())
     klick("15 Sekunden vor", 0.8); klick("15 Sekunden zurück", 0.8); m = finde("Klangbild")
     if pruefe("Knopf „Klangbild“ da", bool(m)):
         an = finde("Abspielen", letzte=True); an and tippe(an); time.sleep(1.5); nk = len(echos())      # mit laufender Musik
@@ -171,7 +171,7 @@ def main():
     if pruefe("Titelzeile in der Playlist da", bool(m)):
         y = (int(m.groups()[-3]) + int(m.groups()[-1])) // 2; adb(f"input swipe 150 {y} 850 {y} 220"); w = warte("ans Ende der Warteschlange", 6, n5); time.sleep(0.6); foto("gewischt")
         r = finde("Rückgängig"); pruefe("Wischen nach rechts stellt in die Schlange, mit Rückgängig", bool(w) and bool(r), w); r and tippe(r); time.sleep(1)
-        tippe(m, lang=True); time.sleep(1.2); foto("auswahl"); pruefe("Gedrückt halten startet die Mehrfachauswahl", bool(finde("1 Titel gewählt"))); klick("Fertig"); time.sleep(0.8)
+        tippe(m, lang=True); time.sleep(1.2); foto("auswahl"); pruefe("Gedrückt halten startet die Mehrfachauswahl", "1 Titel gewählt" in baum()); klick("Fertig"); time.sleep(0.8)
     zurueck()
     klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); klick("Start"); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
     klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
