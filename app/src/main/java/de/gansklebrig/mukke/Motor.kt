@@ -134,9 +134,12 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     private val bild = FloatArray(1 shl 19)
     @Volatile private var bildPos = 0L
     @Volatile private var nachFrames = 0L
+    @Volatile private var bildZeit = 0L
     /** Füllt [ziel] mit dem, was gerade aus dem Lautsprecher kommt (Mono). */
     fun bildLesen(ziel: FloatArray): Boolean {
-        val ab = bildPos - nachFrames - ziel.size
+        // zwischen zwei Häppchen des Ton-Fadens läuft die Uhr weiter: sonst stünde das Bild und spränge dann
+        val seit = ((System.nanoTime() - bildZeit) * RATE / 1_000_000_000L).coerceIn(0, RATE / 2L)
+        val ab = minOf(bildPos, bildPos - nachFrames + seit) - ziel.size
         if (ab < 0 || !spielt || puffert) { java.util.Arrays.fill(ziel, 0f); return false }
         for (i in ziel.indices) ziel[i] = bild[((ab + i) and (bild.size - 1L)).toInt()]
         return true
@@ -219,7 +222,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                     var ab = 0; while (ab < n * 2) { val k = t.write(b, ab, n * 2 - ab, AudioTrack.WRITE_BLOCKING); if (k < 0) { Log.w("Mukke", "Ausgabe $k"); t.release(); spur = null; kopfAlt = 0; kopfPlus = 0; break }; ab += k; if (k == 0) break }
                     geschrieben += n; spur?.let { nach = (geschrieben - kopf(it)).coerceIn(0, RATE.toLong()) }
                 }
-                nachFrames = nach
+                nachFrames = nach; bildZeit = System.nanoTime()
                 mischer.gilt?.let { hoerMs = ((it.pos - nach) * 1000 / RATE).toLong().coerceAtLeast(0) }
             } catch (e: Throwable) { Log.e("Mukke", "Ton-Faden", e); Thread.sleep(50) }
         }

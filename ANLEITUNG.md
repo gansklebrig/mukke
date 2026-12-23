@@ -27,7 +27,7 @@
 
 ## Klangbild
 
-Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Tippen wechselt die Art (Tunnel, Mandala, Wellen, Funken, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.
+Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Lautstärke treibt die Fahrt, der Bass lässt das Bild atmen, das Spektrum formt Ringe, Kämme und Vorhänge, Höhen funkeln. Tippen wechselt die Welt (Nebel, Tunnel, Mandala, Dünen, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.
 
 ## Anhören lassen (Tempo, Tonart, Übergänge)
 

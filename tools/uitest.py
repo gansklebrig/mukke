@@ -139,7 +139,12 @@ def main():
     # Klangbild: bewegt sich ständig, darum per Ort wieder ausschalten statt über den Baum
     klick("15 Sekunden vor", 0.8); klick("15 Sekunden zurück", 0.8); m = finde("Klangbild")
     if pruefe("Knopf „Klangbild“ da", bool(m)):
-        kx, ky = tippe(m); time.sleep(5); foto("klangbild"); adb(f"input tap 540 800"); time.sleep(3); foto("klangbild_2"); pruefe("Klangbild läuft ohne Absturz", bool(lebt())); adb(f"input tap {kx} {ky}"); time.sleep(1.5)
+        an = finde("Abspielen", letzte=True); an and tippe(an); time.sleep(1.5); nk = len(echos())      # mit laufender Musik
+        kx, ky = tippe(m); time.sleep(4); foto("klang_nebel")
+        for n in ("tunnel", "mandala", "duenen", "polarlicht"): adb("input tap 540 800"); time.sleep(3.5); foto("klang_" + n)
+        z = [x for x in echos()[nk:] if "Klangbild" in x]; pruefe("Klangbild: alle fünf Welten laufen", sum("bereit" in x for x in z) == 5 and not any("Fehler" in x for x in z) and bool(lebt()), " | ".join(z))
+        adb(f"input tap {kx} {ky}"); time.sleep(1.5)
+        if an: adb("input keyevent 127"); time.sleep(1)
     klick("Schlange"); time.sleep(1.5); foto("schlange"); zurueck()
     klick("Laufender Titel"); klick("Mehr", letzte=True); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text", letzte=True); time.sleep(4); foto("text"); pruefe("Songtext aus der Datei", bool(finde("Zweite Zeile äöü"))); zurueck(2)
 
