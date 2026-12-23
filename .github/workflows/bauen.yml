@@ -35,7 +35,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew testReleaseUnitTest assembleRelease 2>&1 | tee build.log
+          ./gradlew test assembleRelease 2>&1 | tee build.log
 
       - name: Fehler melden
         if: failure()
