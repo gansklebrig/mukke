@@ -1,0 +1,17 @@
+name: Secret-Namen
+on: { push: { branches: [secret-pruefen] } }
+permissions: { contents: read }
+jobs:
+  namen:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          S: ${{ toJSON(secrets) }}
+          V: ${{ toJSON(vars) }}
+        run: |
+          python3 - <<'P'
+          import json, os
+          s = json.loads(os.environ["S"] or "{}"); v = json.loads(os.environ["V"] or "null") or {}
+          print("::notice::Secrets: " + ", ".join(f"{k} ({len(x)} Zeichen)" for k, x in s.items() if k.lower() != "github_token"))
+          print("::notice::Variablen: " + ", ".join(v))
+          P
