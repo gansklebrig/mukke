@@ -1,1 +1,1 @@
-Die Misch-Knöpfe auf „Start“ (Zufallsalbum, Stimmungen, Genres) fragen jetzt kurz nach, wenn schon Musik läuft: sofort abspielen oder danach anhängen. Alben, Titel und Playlists starten weiter direkt.
+ Auf der Albumseite gibt es jetzt direkt „Zur Playlist“ und „In die Schlange“.
