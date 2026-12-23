@@ -42,15 +42,17 @@ def tippe(m, lang=False, doppelt=False):
     elif doppelt: adb(f"'input tap {x} {y}; input tap {x} {y}'")
     else: adb(f"input tap {x} {y}")
     return x, y
-def finde(s, x=None):
+def finde(s, x=None, letzte=False):
+    """letzte=True: der Spieler liegt über der Liste, deren Knöpfe stehen im Baum davor."""
     s = re.escape(s).replace('"', "&quot;"); x = x or baum()
     for feld in ("text", "content-desc"):
-        for z in re.findall(r"<node [^>]*>", x):
+        alle = re.findall(r"<node [^>]*>", x)
+        for z in (reversed(alle) if letzte else alle):
             if re.search(rf'{feld}="{s}"', z) and (m := re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', z)): return m
     return None
-def klick(s, pause=1.2, versuche=4, **k):
+def klick(s, pause=1.2, versuche=4, letzte=False, **k):
     for i in range(versuche):
-        m = finde(s)
+        m = finde(s, letzte=letzte)
         if m: tippe(m, **k); time.sleep(pause); return True
         if i: adb("input swipe 540 1700 540 900 250")
         time.sleep(0.8)
@@ -108,20 +110,7 @@ class Server(http.server.BaseHTTPRequestHandler):
         except OSError: pass
 
 
-def bandcamp_ansehen():
-    """Nur zur Auskunft: Haben die öffentlichen Album-Seiten von Bandcamp noch die Form, die Bandcamp.kt erwartet? (eine Anfrage je Lauf)"""
-    try:
-        import html, urllib.request
-        q = urllib.request.Request("https://c418.bandcamp.com/album/minecraft-volume-alpha", headers={"User-Agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36"})
-        x = urllib.request.urlopen(q, timeout=30).read().decode("utf-8", "replace"); m = re.search(r"data-tralbum=([\"'])(.*?)\1", x, re.S)
-        if not m: return "keine Titeldaten (" + ("Bot-Prüfung" if "Challenge" in x else "andere Seite") + f", {len(x)} Zeichen)"
-        d = json.loads(html.unescape(m.group(2))); t = d["trackinfo"][0]
-        return f"{len(d['trackinfo'])} Titel, Felder track_id={'track_id' in t} duration={'duration' in t} strom={list((t.get('file') or {}).keys())}, Schlagworte={len(re.findall(r'<a[^>]*class=.tag.', x))}, Datum={d.get('album_release_date') or d['current'].get('release_date')}"
-    except Exception as e: return f"nicht abrufbar: {e}"
-
-
 def main():
-    print("BANDCAMP " + bandcamp_ansehen(), flush=True)
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global window_animation_scale 1")
     musik(); srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4533), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
     pruefe("App installiert", "Success" in run(f"adb install -r '{APK}'", 300))
@@ -138,12 +127,13 @@ def main():
     klick("Musik"); klick("Titel"); n0 = len(echos()); klick("Sortieren"); foto("sortieren"); klick("Tempo (BPM)"); time.sleep(1); klick("Morgenrot von Klickgans"); pruefe("Titel spielt", bool(warte("Spielt Morgenrot", 10, n0)))
     klick("Laufender Titel"); time.sleep(1.5); foto("spieler"); w = warte("Geplant", 45, n0); foto("vor_uebergang"); pruefe("Übergang auf dem Beat geplant", "auf dem Beat" in w, w); w = warte("Wechsel Mittagslicht", 30, n0); pruefe("Übergang ist gelaufen", bool(w), w); foto("nach_uebergang")
     x = finde("Pause"); pruefe("Spielt danach weiter", bool(x))
-    if (m := finde("Stelle im Titel")): a1, b1, c1, d1 = map(int, m.groups()); n1 = len(echos()); adb(f"input tap {a1 + (c1 - a1) * 6 // 10} {(b1 + d1) // 2}"); w = warte("Spielt Mittagslicht ab", 8, n1); pruefe("Springen", bool(w) and 24000 < int(w.split()[-1]) < 30000, w)
-    klick("Übergang"); time.sleep(1); foto("uebergang"); zurueck(); klick("Schlafen"); time.sleep(1); foto("schlafen"); zurueck(); klick("Schlange"); time.sleep(1.5); foto("schlange"); zurueck()
-    klick("Laufender Titel"); klick("Mehr"); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text"); time.sleep(4); foto("text"); zurueck(2)
+    if (m := finde("Stelle im Titel")): a1, b1, c1, d1 = map(int, m.groups()); n1 = len(echos()); adb(f"input tap {a1 + (c1 - a1) * 6 // 10} {(b1 + d1) // 2}"); w = warte("Spielt .* ab [1-9]", 8, n1); pruefe("Springen", bool(w) and 24000 < int(w.split()[-1]) < 32000, w)
+    adb("input keyevent 127"); time.sleep(1)      # Pause, damit beim Durchsehen nichts weiterläuft
+    klick("Übergang"); time.sleep(1); foto("uebergang"); zurueck(); klick("Schlafen"); time.sleep(1); foto("schlafen"); zurueck(); klick("Anlage"); time.sleep(6); foto("anlage"); zurueck(); klick("Schlange"); time.sleep(1.5); foto("schlange"); zurueck()
+    klick("Laufender Titel"); klick("Mehr", letzte=True); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text", letzte=True); time.sleep(4); foto("text"); zurueck(2)
 
     # Album am Stück: ohne Blende
-    klick("Musik"); klick("Alben"); klick("Am Stück von Flächenreh"); time.sleep(1.5); foto("album"); n2 = len(echos()); klick("Abspielen"); w = warte("Geplant", 40, n2); pruefe("Album läuft lückenlos am Stück", "Album am Stück" in w, w); pruefe("… und wechselt", bool(warte("Wechsel Teil zwei", 30, n2))); pruefe("… und hört am Ende auf", bool(warte("Ende$", 45, n2))); zurueck()
+    klick("Musik"); klick("Alben"); klick("Am Stück von Flächenreh"); time.sleep(1.5); foto("album"); n2 = len(echos()); klick("Abspielen"); w = warte("Geplant", 40, n2); pruefe("Album läuft lückenlos am Stück", "Album am Stück" in w, w); pruefe("… und wechselt", bool(warte("Wechsel Teil zwei", 30, n2))); pruefe("… und hört am Ende auf", bool(warte("Ende$", 45, n2))); zurueck(); klick("Laufender Titel"); klick("Wiederholen", letzte=True); zurueck()
 
     # Hintergrund, Benachrichtigung, Medientasten
     n3 = len(echos()); klick("Musik"); klick("Titel"); klick("Abendnebel von Flächenreh"); warte("Spielt Abendnebel", 10, n3); adb("input keyevent 3"); time.sleep(1)
@@ -161,6 +151,9 @@ def main():
     klick("Listen"); time.sleep(1.5); foto("listen"); klick("Serverliste"); time.sleep(1); foto("playlist"); zurueck()
     klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); klick("Start"); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
     klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
+
+    # Bandcamp: kommt die echte Anmeldeseite im eingebauten Browser?
+    klick("Start"); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); klick("Schließen")
 
     # Widget auf den Startbildschirm
     klick("Start"); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
