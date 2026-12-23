@@ -80,8 +80,9 @@ def musik():
     for i, (farbe) in enumerate(("0xB88A3A", "0x7A2E1E", "0x3E5A3C", "0x6B4A7A")): run(f"ffmpeg -loglevel error -y -f lavfi -i 'gradients=s=600x600:c0={farbe}:c1=0xE8D8B0:x0=60:y0=40:x1=560:y1=580:type=radial:d=1' -frames:v 1 {OUT}/_musik/c{i}.jpg")
     for k, (n, kue, alb, nr, g, x) in stuecke.items():
         wav(f"{OUT}/_musik/{k}.wav", x); c = {"Testalbum": 0, "Testalbum 2": 1, "Nebelplatte": 2, "Am Stück": 3}[alb]
-        text = "-metadata lyrics-deu='Erste Zeile\nZweite Zeile'" if k == "03" else ""
-        run(f"ffmpeg -loglevel error -y -i {OUT}/_musik/{k}.wav -i {OUT}/_musik/c{c}.jpg -map 0 -map 1 -b:a 192k -id3v2_version 3 -disposition:v attached_pic -metadata title='{n}' -metadata artist='{kue}' -metadata album='{alb}' -metadata track={nr} -metadata genre='{g}' {text} '{OUT}/_musik/{k}.mp3'")
+        run(f"ffmpeg -loglevel error -y -i {OUT}/_musik/{k}.wav -i {OUT}/_musik/c{c}.jpg -map 0 -map 1 -b:a 192k -id3v2_version 3 -disposition:v attached_pic -metadata title='{n}' -metadata artist='{kue}' -metadata album='{alb}' -metadata track={nr} -metadata genre='{g}' '{OUT}/_musik/{k}.mp3'")
+    from mutagen.id3 import ID3, USLT
+    i = ID3(f"{OUT}/_musik/03.mp3"); i.add(USLT(encoding=1, lang="deu", desc="", text="Erste Zeile\nZweite Zeile äöü")); i.save(v2_version=3)
     open(OUT + "/_musik/kaputt.mp3", "wb").write(os.urandom(60000))
     adb("mkdir -p /sdcard/Music/Test")
     for k in stuecke: run(f"adb push {OUT}/_musik/{k}.mp3 /sdcard/Music/Test/{k}.mp3")
@@ -130,7 +131,7 @@ def main():
     if (m := finde("Stelle im Titel")): a1, b1, c1, d1 = map(int, m.groups()); n1 = len(echos()); adb(f"input tap {a1 + (c1 - a1) * 6 // 10} {(b1 + d1) // 2}"); w = warte("Spielt .* ab [1-9]", 8, n1); pruefe("Springen", bool(w) and 24000 < int(w.split()[-1]) < 32000, w)
     adb("input keyevent 127"); time.sleep(1)      # Pause, damit beim Durchsehen nichts weiterläuft
     klick("Übergang"); time.sleep(1); foto("uebergang"); zurueck(); klick("Schlafen"); time.sleep(1); foto("schlafen"); zurueck(); klick("Anlage"); time.sleep(6); foto("anlage"); zurueck(); klick("Schlange"); time.sleep(1.5); foto("schlange"); zurueck()
-    klick("Laufender Titel"); klick("Mehr", letzte=True); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text", letzte=True); time.sleep(4); foto("text"); zurueck(2)
+    klick("Laufender Titel"); klick("Mehr", letzte=True); time.sleep(1); foto("mehr"); klick("Üben: Tempo und Schleife"); time.sleep(1); foto("ueben"); zurueck(); klick("Text", letzte=True); time.sleep(4); foto("text"); pruefe("Songtext aus der Datei", bool(finde("Zweite Zeile äöü")), "nur wenn Abendnebel läuft") if finde("Abendnebel", letzte=True) else None; zurueck(2)
 
     # Album am Stück: ohne Blende
     klick("Musik"); klick("Alben"); klick("Am Stück von Flächenreh"); time.sleep(1.5); foto("album"); n2 = len(echos()); klick("Abspielen"); w = warte("Geplant", 40, n2); pruefe("Album läuft lückenlos am Stück", "Album am Stück" in w, w); pruefe("… und wechselt", bool(warte("Wechsel Teil zwei", 30, n2))); pruefe("… und hört am Ende auf", bool(warte("Ende$", 45, n2))); zurueck(); klick("Laufender Titel"); klick("Wiederholen", letzte=True); zurueck()
