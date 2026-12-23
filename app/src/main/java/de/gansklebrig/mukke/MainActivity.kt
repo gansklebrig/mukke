@@ -141,7 +141,8 @@ class Mini(private val a: MainActivity) {
     private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; rund(8) }
     private val name = a.text("", 14f, F.TEXT, MITTEL, 1); private val wer = a.text("", 12f, F.MATT, zeilen = 1)
     private val play = a.bild(R.drawable.i_play, "Abspielen", F.GOLD, 52, 12) { a.sp.umschalten() }
-    private val strich = View(a).apply { setBackgroundColor(F.GOLD); pivotX = 0f }
+    private var anteil = 0f
+    private val strich = object : View(a) { private val p = android.graphics.Paint().apply { color = F.GOLD }; override fun onDraw(c: android.graphics.Canvas) = c.drawRect(0f, 0f, width * anteil, height.toFloat(), p) }
     private val innen = a.waagrecht().apply { setPadding(a.dp(10), a.dp(7), a.dp(4), a.dp(7)); addView(cover, lp(a.dp(46), a.dp(46))); addView(a.senkrecht(name, wer.apply { setPadding(0, a.dp(4), 0, 0) }), lp(0, SOVIEL, 1f, l = a.dp(12), r = a.dp(6))); addView(play); addView(a.bild(R.drawable.i_weiter, "Nächster Titel", F.TEXT, 48, 13) { a.sp.naechster() }) }
     @SuppressLint("ClickableViewAccessibility")
     val v: View = FrameLayout(a).apply {
@@ -155,7 +156,7 @@ class Mini(private val a: MainActivity) {
     }
     private var tick = false
     private val uhr = object : Runnable { override fun run() { tick = false; if (!v.isAttachedToWindow) return; ort(); if (a.sp.spielt) { tick = true; v.postDelayed(this, 500) } } }
-    private fun ort() { val d = a.sp.dauerMs; strich.scaleX = if (d > 0) (a.sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f }
+    private fun ort() { val d = a.sp.dauerMs; val n = if (d > 0) (a.sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f; if (n != anteil) { anteil = n; strich.invalidate() } }
     fun auffrischen() {
         val t = a.sp.titel; v.visibility = if (t == null) View.GONE else View.VISIBLE; if (t == null) return
         if (name.text.toString() != t.name) name.text = t.name; val w = if (a.sp.laedt) "lädt …" else t.kuenstler; if (wer.text.toString() != w) wer.text = w

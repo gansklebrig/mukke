@@ -143,15 +143,22 @@ class Lautheit {
  * (70–180 BPM), Feinsuche, dann die Phase. [mono] 48 kHz, beginnt bei Frame [ab] des Stücks.
  */
 fun analysieren(mono: ShortArray, frames: Int, ab: Long): Raster {
+    // Bassdrum im Tiefen zuerst; liegt dort eine Fläche oder ein Dauerbass drüber, helfen die ganz tiefen oder die hellen Schläge
+    for (band in 0..2) analysieren(mono, frames, ab, band).let { if (it.bpm > 0) return it }
+    return Raster(0f, 0.0)
+}
+
+private fun analysieren(mono: ShortArray, frames: Int, ab: Long, band: Int): Raster {
     val keins = Raster(0f, 0.0)
     if (frames < RATE * 6) return keins
     val n = frames / SCHRITT
     val huelle = FloatArray(n)
-    val a = (1 - exp(-2 * PI * 150.0 / RATE)).toFloat()
-    var lp1 = 0f; var lp2 = 0f
+    val a = (1 - exp(-2 * PI * (when (band) { 0 -> 150.0; 1 -> 70.0; else -> 2500.0 }) / RATE)).toFloat()
+    var lp1 = 0f; var lp2 = 0f; var lp3 = 0f; var lp4 = 0f
     for (j in 0 until n) {
         var s = 0f
-        for (i in 0 until SCHRITT) { val x = mono[j * SCHRITT + i] / 32768f; lp1 += a * (x - lp1); lp2 += a * (lp1 - lp2); s += abs(lp2) }
+        for (i in 0 until SCHRITT) { val x = mono[j * SCHRITT + i] / 32768f; lp1 += a * (x - lp1); lp2 += a * (lp1 - lp2)
+            s += when (band) { 0 -> abs(lp2); 1 -> { lp3 += a * (lp2 - lp3); lp4 += a * (lp3 - lp4); abs(lp4) }; else -> { val h1 = x - lp1; lp3 += a * (h1 - lp3); abs(h1 - lp3) } } }
         huelle[j] = s / SCHRITT
     }
     val g = (1 - exp(-2 * PI * 25.0 / HUELLE_HZ)).toFloat()
@@ -178,7 +185,7 @@ fun analysieren(mono: ShortArray, frames: Int, ab: Long): Raster {
     if (halb >= lagMin + 2) {
         var h = halb
         for (k in halb - 2..halb + 2) if (werte[k] > werte[h]) h = k
-        if (werte[h] >= 0.9 * werte[bester]) bester = h
+        if (werte[h] >= (if (60.0 * HUELLE_HZ / bester < 90) 0.6 else 0.9) * werte[bester]) bester = h       // unter 90 BPM ist es oft das halbe Tempo
     }
     val sortiert = (lagMin..lagMax).map { werte[it] }.sorted()
     val null0 = korr(0)

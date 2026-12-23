@@ -31,7 +31,7 @@ def warte(muster, sek, ab=0):
     return ""
 def baum():
     for _ in range(4):
-        run("adb shell uiautomator dump /sdcard/ui.xml", 40); x = run("adb exec-out cat /sdcard/ui.xml", 30)
+        adb("rm -f /sdcard/ui.xml"); run("adb shell uiautomator dump /sdcard/ui.xml", 40); x = run("adb exec-out cat /sdcard/ui.xml", 30)
         if "isn't responding" in x and (m := re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)): tippe(m); continue
         if x.strip().endswith("</hierarchy>"): return x
         time.sleep(1)
@@ -75,7 +75,7 @@ def musik():
         "04": ("Teil eins", "Flächenreh", "Am Stück", 1, "Ambient", 0.3 * np.sin(2 * np.pi * 220 * np.arange(30 * R) / R)),
         "05": ("Teil zwei", "Flächenreh", "Am Stück", 2, "Ambient", 0.3 * np.sin(2 * np.pi * 220 * np.arange(30 * R, 60 * R) / R)),
     }
-    for i, (farbe) in enumerate(("0xB88A3A", "0x7A2E1E", "0x3E5A3C", "0x6B4A7A")): run(f"ffmpeg -loglevel error -y -f lavfi -i 'gradients=s=600x600:c0={farbe}:c1=0x15100A:x0=0:y0=0:x1=600:y1=600:d=1' -frames:v 1 {OUT}/_musik/c{i}.jpg")
+    for i, (farbe) in enumerate(("0xB88A3A", "0x7A2E1E", "0x3E5A3C", "0x6B4A7A")): run(f"ffmpeg -loglevel error -y -f lavfi -i 'gradients=s=600x600:c0={farbe}:c1=0xE8D8B0:x0=60:y0=40:x1=560:y1=580:type=radial:d=1' -frames:v 1 {OUT}/_musik/c{i}.jpg")
     for k, (n, kue, alb, nr, g, x) in stuecke.items():
         wav(f"{OUT}/_musik/{k}.wav", x); c = {"Testalbum": 0, "Testalbum 2": 1, "Nebelplatte": 2, "Am Stück": 3}[alb]
         text = "-metadata lyrics-deu='Erste Zeile\nZweite Zeile'" if k == "03" else ""

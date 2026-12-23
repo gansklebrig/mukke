@@ -35,6 +35,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     @SuppressLint("ClickableViewAccessibility")
     override fun bauen(): View {
         welle.ziehen = { x -> zieht = x; zeit() }
+        for (w in listOf(links, rechts, mitte)) w.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO        // sonst redet TalkBack im Sekundentakt
         val quer = a.resources.configuration.screenWidthDp > a.resources.configuration.screenHeightDp
         val g = GestureDetector(a, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -64,7 +65,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     fun ende() { zu = true }
     private fun zeit() {
         val d = sp.dauerMs; val p = if (zieht >= 0) (zieht * d).toLong() else sp.positionMs; val t = sp.titel
-        links.text = zeitText(p); rechts.text = if (d > 0) "-" + zeitText((d - p).coerceAtLeast(0)) else ""
+        val zl = zeitText(p); val zr = if (d > 0) "-" + zeitText((d - p).coerceAtLeast(0)) else ""; if (links.text.toString() != zl) links.text = zl; if (rechts.text.toString() != zr) rechts.text = zr
         welle.setzen(t?.let { a.bib.angaben(it.id)?.welle }, if (d > 0) (sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f)
         welle.schleife = if (sp.motor.schleifeB != -1L && d > 0) Pair(sp.motor.schleifeA / d.toFloat(), abs(sp.motor.schleifeB) / d.toFloat()) else null
         val s = sp.schlafBis; val txt = when { s > 0 -> "Pause in ${zeitText(s - System.currentTimeMillis())}"; sp.schlafNachTitel -> "Pause nach diesem Titel"; sp.uebergang.isNotEmpty() && d - p < 40_000 -> "gleich: ${sp.schlange.kommt?.name ?: ""}"; else -> "" }; if (mitte.text.toString() != txt) mitte.text = txt

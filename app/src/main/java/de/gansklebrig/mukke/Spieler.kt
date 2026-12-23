@@ -159,7 +159,7 @@ class Spieler(private val ctx: Context) {
         val folge = j.albumId == n.albumId && n.nr == j.nr + 1
         var p = planen(e.blende, a, b, dauerMs, folge)
         // der Dekoder zählt vom Sprungpunkt aus: liegt das echte Ende woanders als in der Analyse, mitziehen
-        if (p != null && p.dauer > 0 && a != null && s.gesamt > 0) { val d = s.gesamt - a.dauer * RATE / 1000L; if (kotlin.math.abs(d) > RATE / 20) p = p.copy(startA = p.startA + d) }
+        if (p != null && p.dauer > 0 && a != null && s.gesamt > 0) { val d = s.gesamt - a.dauer.toLong() * RATE / 1000; if (kotlin.math.abs(d) > RATE / 20) p = p.copy(startA = p.startA + d) }
         // zu spät dran (z. B. kurz vor Schluss gesprungen): sofort und kürzer blenden statt am Beat vorbei
         val hier = positionMs * RATE / 1000 + RATE; val ende = dauerMs * RATE / 1000
         if (p != null && p.dauer > 0 && p.startA < hier) p = if (ende - hier < RATE / 2) Plan(0, 0, p.startB) else Plan(hier, minOf(p.dauer.toLong(), ende - hier).toInt(), p.startB, grund = "gekürzt")

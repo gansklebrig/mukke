@@ -106,6 +106,15 @@ class KlangTest {
         assertEquals(5 * RATE, planen(BlendWunsch(BlendArt.FEST, 5), null, null, 100000, false)!!.dauer)
     }
 
+    /** Beat unter Flächen, Dauerbass und Rauschen – und kein Beat, wo keiner ist. */
+    @Test fun beatAuchUnterBass() {
+        val r = java.util.Random(5)
+        fun misch(bpm: Double, bass: Double, laut: Double, hut: Boolean) = beat(bpm, 45.0, 0.2).also { d -> for (i in 0 until d.size / 2) { val t = i / RATE.toDouble(); var x = laut * sin(2 * PI * bass * t) + laut * 0.6 * sin(2 * PI * bass * 3 * t) + r.nextGaussian() * 0.004; if (hut) { val p = (t - 0.2 + 30.0 / bpm).mod(60 / bpm); x += r.nextGaussian() * 0.12 * Math.exp(-p * 60) }; d[2 * i] = (d[2 * i] * 0.7 + x).toFloat(); d[2 * i + 1] = d[2 * i] } }
+        for ((bpm, bass, laut, hut) in listOf(listOf(126.0, 164.8, 0.12, 0.0), listOf(145.0, 110.0, 0.12, 1.0), listOf(172.0, 55.0, 0.1, 1.0), listOf(98.0, 82.0, 0.15, 1.0))) { val a = analysiere(misch(bpm, bass, laut, hut > 0)); println("  $bpm über $bass Hz: ${a.bpm}"); assertEquals(bpm, a.bpm.toDouble(), 0.4) }
+        val flaeche = FloatArray(45 * RATE * 2) { val t = it / 2 / RATE.toDouble(); (0.2 * sin(2 * PI * 110 * t) * (1 + 0.4 * sin(2 * PI * 0.13 * t)) + 0.15 * sin(2 * PI * 164.9 * t) + 0.01 * r.nextGaussian()).toFloat() }
+        assertEquals(0.0, analysiere(flaeche).bpm.toDouble(), 0.0)
+    }
+
     @Test fun ringGibtAllesWeiter() {
         val r = RingStrom(1000); val d = FloatArray(20000) { it.toFloat() }
         val t = Thread { var p = 0; while (p < 10000) { r.schreiben(d.copyOfRange(p * 2, p * 2 + 740), 370); p += 370; if (p + 370 > 10000) { val rest = 10000 - p; r.schreiben(d.copyOfRange(p * 2, 20000), rest); p = 10000 } }; r.beenden(10000) }; t.start()
