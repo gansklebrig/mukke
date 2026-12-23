@@ -21,6 +21,8 @@ Im Spieler auf **Übergang**: „Klug“, „Feste Zeit“ oder „Lückenlos“
 **Start › Bandcamp › anmelden.** Die Anmeldung läuft auf der echten Bandcamp-Seite. Danach kommen Käufe und Playlists. Die einzelnen Titel aller Alben holt Mukke im WLAN nach und nach, ein geöffnetes Album sofort.
 Bandcamp hat keine offizielle Schnittstelle für solche Apps. Ändert Bandcamp etwas, kann der Teil ausfallen, bis Mukke angepasst ist. Heruntergeladenes läuft weiter.
 
+**Wenn die Anmeldung hakt:** Schickt Bandcamp eine Mail, den Link darin gedrückt halten und kopieren (nicht antippen, sonst meldest du nur den Browser an). In Mukke im Anmeldefenster auf ⋮ › „Link aus der Bandcamp-Mail öffnen“. Lädt die Seite ewig, Werbeblocker, privaten DNS und VPN ausschalten. Nach vielen Versuchen hilft oft nur, ein paar Stunden zu warten.
+
 **Offline:** Knopf im Album oder im Menü einer Playlist. Die Dateien liegen in `Musik/Mukke` und bleiben auch ohne die App. Bandcamp gibt nur ganze Alben heraus; bei einzelnen Titeln lädt Mukke das Album und behält nur den Titel.
 
 ## SoundCloud

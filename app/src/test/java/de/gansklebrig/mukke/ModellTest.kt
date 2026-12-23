@@ -41,6 +41,7 @@ class ModellTest {
         for (u in listOf("http://192.168.0.42:4533", "http://100.101.1.2:4533", "http://zynthian.local:8091", "http://server:1")) assertTrue(u, imHeimnetz(u))
         for (u in listOf("http://8.8.8.8", "http://172.32.0.1", "http://beispiel.de/dav", "http://192.168.0.1.boese.de")) assertFalse(u, imHeimnetz(u))
         try { nurSicher("http://beispiel.de"); assertTrue(false) } catch (e: QuellFehler) { }; nurSicher("https://beispiel.de")
+        assertTrue(bandcampLink("https://bandcamp.com/login_x?t=1&s=2") && bandcampLink("https://links.bandcamp.com/a")); for (u in listOf("http://bandcamp.com/x", "https://bandcamp.com.boese.de", "https://bandcamp.com@boese.de/", "javascript:alert(1)", "")) assertFalse(u, bandcampLink(u))
         val w = Attrappe { _, _, _ -> Antwort(207, "<d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>http://boese.de/dav/a.mp3</d:href></d:response></d:multistatus>") }
         assertEquals("https://nc.de/dav/a.mp3", WebDav("https://nc.de/dav", "a", "b", w).alles().titel[0].ort)
     }

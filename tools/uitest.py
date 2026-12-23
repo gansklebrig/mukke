@@ -158,7 +158,9 @@ def main():
     adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x' {PKG}"); pruefe("Fremde SoundCloud-Anmeldung abgewiesen", bool(warte("kam nicht von Mukke", 10, n6))); zurueck()
 
     # Bandcamp: kommt die echte Anmeldeseite im eingebauten Browser?
-    klick("Start"); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); klick("Schließen")
+    klick("Start"); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); print("ANMELDUNG " + " | ".join(z for z in echos() if "Anmeldung:" in z), flush=True)
+    adb("input keyevent 3"); time.sleep(2); adb(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/.MainActivity"); time.sleep(3); pruefe("Anmeldung übersteht den Wechsel zur Mail-App", bool(finde("Bei Bandcamp anmelden"))); foto("bandcamp_zurueck")
+    klick("Hilfe zur Anmeldung"); time.sleep(1); foto("bandcamp_hilfe"); zurueck(); klick("Schließen")
 
     # Widget auf den Startbildschirm
     klick("Start"); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")

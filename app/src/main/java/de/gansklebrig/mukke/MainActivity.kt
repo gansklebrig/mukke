@@ -17,6 +17,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -69,7 +73,7 @@ class MainActivity : Activity() {
 
     override fun onStart() { super.onStart(); bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); neuBib(); neuSpieler(); App.lader.starten() }
     override fun onStop() { super.onStop(); bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i); if (i.action == Intent.ACTION_MAIN && AnmeldeActivity.offen) anmelden() }
     private fun absichtLesen(i: Intent?) {
         i?.data?.let { u -> if (u.scheme == "mukke" && u.host == "soundcloud") { i.data = null; rahmen.post { ScSitzung.zurueck(this, u) }; return } }
         if (i?.action == "spieler" && sp.titel != null) rahmen.post { spielerAuf() }
@@ -166,28 +170,75 @@ class Mini(private val a: MainActivity) {
     }
 }
 
-/** Anmeldung bei Bandcamp – auf der echten Bandcamp-Seite, die App sieht das Passwort nicht. */
+/**
+ * Anmeldung bei Bandcamp – auf der echten Bandcamp-Seite, die App sieht das Passwort nicht.
+ * Bandcamp schickt oft erst eine Mail. Darum überlebt die Seite den Wechsel zur Mail-App, auch wenn man über das
+ * App-Symbol zurückkommt (das räumt alles über der Hauptansicht weg): Der Browser bleibt so lange im Speicher.
+ */
 class AnmeldeActivity : Activity() {
-    private lateinit var web: WebView
-    @SuppressLint("SetJavaScriptEnabled")
+    private lateinit var adresse: TextView; private lateinit var meldung: TextView; private lateinit var balken: View; private lateinit var feld: FrameLayout
+
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
-        val adresse = text("bandcamp.com", 12f, F.MATT, zeilen = 1)
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true; settings.domStorageEnabled = true; CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(v: WebView, url: String, f: Bitmap?) { adresse.text = Uri.parse(url).host }
-                override fun onPageFinished(v: WebView, url: String) { if (!url.contains("/login") && url.startsWith("https://bandcamp.com") && App.bcWeb.angemeldet()) { CookieManager.getInstance().flush(); setResult(RESULT_OK); finish() } }
-            }
-            loadUrl("https://bandcamp.com/login")
-        }
-        val ganz = senkrecht(waagrecht(bild(R.drawable.i_zu, "Schließen") { finish() }, senkrecht(text("Bei Bandcamp anmelden", 16f, F.HELL, MITTEL), adresse.apply { setPadding(0, dp(3), 0, 0) }), View(this).apply { layoutParams = lp(0, 1, 1f) }, knopf("Fertig") { CookieManager.getInstance().flush(); setResult(RESULT_OK); finish() }).apply { setPadding(dp(4), dp(4), dp(12), dp(4)) })
-        ganz.addView(web, lp(VOLL, 0, 1f)); setContentView(ganz)
+        offen = true
+        adresse = text("bandcamp.com", 12f, F.MATT, zeilen = 1); meldung = text("", 14f, F.HELL).apply { setPadding(dp(16), dp(10), dp(16), dp(10)); setBackgroundColor(F.FLAECHE2); setLineSpacing(0f, 1.15f); visibility = View.GONE; setOnClickListener { visibility = View.GONE } }
+        balken = View(this).apply { setBackgroundColor(F.GOLD); pivotX = 0f; scaleX = 0f; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }; feld = FrameLayout(this)
+        val ganz = senkrecht(waagrecht(bild(R.drawable.i_zu, "Schließen") { ende(RESULT_CANCELED) }, senkrecht(text("Bei Bandcamp anmelden", 16f, F.HELL, MITTEL, 1), adresse.apply { setPadding(0, dp(3), 0, 0) }).apply { layoutParams = lp(0, SOVIEL, 1f) }, bild(R.drawable.i_mehr, "Hilfe zur Anmeldung") { hilfe() }, knopf("Fertig") { ende(RESULT_OK) }).apply { setPadding(dp(4), dp(4), dp(12), dp(4)) })
+        ganz.addView(balken, lp(VOLL, dp(2))); ganz.addView(meldung); ganz.addView(feld, lp(VOLL, 0, 1f)); setContentView(ganz)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         ganz.setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i }
+        val neu = web == null; val w = browser(); (w.parent as? FrameLayout)?.removeView(w); feld.addView(w, FrameLayout.LayoutParams(VOLL, VOLL))
+        if (neu) w.loadUrl(START) else adresse.text = Uri.parse(w.url ?: START).host
     }
-    @Deprecated("Deprecated in Java") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else { @Suppress("DEPRECATION") super.onBackPressed() } }
-    override fun onDestroy() { web.destroy(); super.onDestroy() }
+
+    private fun sagen(s: String) { App.echo("Anmeldung: $s"); meldung.text = s; meldung.visibility = View.VISIBLE }
+    private fun ende(erg: Int) { offen = false; CookieManager.getInstance().flush(); setResult(erg); finish() }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun browser(): WebView {
+        val h = huelle ?: android.content.MutableContextWrapper(this).also { huelle = it }; h.baseContext = this
+        val w = web ?: WebView(h).also { web = it; it.settings.javaScriptEnabled = true; it.settings.domStorageEnabled = true; it.settings.allowFileAccess = false; it.settings.allowContentAccess = false }
+        CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+        w.webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView, p: Int) { balken.scaleX = if (p >= 100) 0f else p / 100f } }       // zeigt nebenbei auch Meldungsfenster der Seite
+        w.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(v: WebView, url: String, f: Bitmap?) { adresse.text = Uri.parse(url).host; meldung.visibility = View.GONE }
+            override fun onPageFinished(v: WebView, url: String) { if (!url.contains("/login") && url.startsWith("https://bandcamp.com") && App.bcWeb.angemeldet()) ende(RESULT_OK) }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, x: WebResourceError) {
+                val host = r.url.host ?: ""
+                if (r.isForMainFrame) sagen("Die Seite lädt nicht (${x.description}). Internet prüfen, dann unter ⋮ „Neu laden“.")
+                else if (host.endsWith("google.com") || host.endsWith("gstatic.com") || host.endsWith("recaptcha.net")) sagen("Die Sicherheitsprüfung von Google lädt nicht. Meist steckt ein Werbeblocker, ein privater DNS-Dienst oder ein VPN dahinter – bitte kurz ausschalten.")
+            }
+            override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, x: WebResourceResponse) {
+                val host = r.url.host ?: ""; if (host != "bandcamp.com" && host != "www.bandcamp.com" || (!r.isForMainFrame && !r.url.toString().contains("login"))) return
+                sagen(when (x.statusCode) { 429 -> "Bandcamp bremst wegen zu vieler Versuche (429). Ein paar Stunden warten, jeder weitere Versuch verlängert es."; 403 -> "Bandcamp weist die Anfrage ab (403). Andere Verbindung probieren (mobile Daten statt WLAN) oder später nochmal."; in 500..599 -> "Bandcamp hat selbst gerade ein Problem (${x.statusCode}). Später nochmal versuchen."; else -> "Bandcamp meldet Fehler ${x.statusCode}." })
+            }
+        }
+        return w
+    }
+
+    private fun hilfe() {
+        Blatt(this, "Hilfe zur Anmeldung").zeile(R.drawable.i_teilen, "Link aus der Bandcamp-Mail öffnen", "Link in der Mail gedrückt halten, kopieren, hier einfügen") { linkEinfuegen() }
+            .zeile(R.drawable.i_neu, "Neu laden") { web?.loadUrl(START) }
+            .zeile(R.drawable.i_eimer, "Ganz von vorn", "vergisst alles von diesem Anmeldeversuch") { App.bcWeb.abmelden(); android.webkit.WebStorage.getInstance().deleteOrigin("https://bandcamp.com"); web?.clearCache(true); web?.clearHistory(); web?.loadUrl(START) }.zeigen()
+    }
+    private fun linkEinfuegen() {
+        val vor = try { getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() ?: "" } catch (_: Exception) { "" }
+        eingabeFeld("Link aus der Mail", if (bandcampLink(vor)) vor else "", "https://…bandcamp.com/…") { s -> if (bandcampLink(s)) web?.loadUrl(s) else sagen("Das ist kein Bandcamp-Link. Er muss mit https:// beginnen und zu bandcamp.com gehören.") }
+    }
+
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { if (web?.canGoBack() == true) web?.goBack() else ende(RESULT_CANCELED) }
+    override fun onDestroy() {
+        web?.let { w -> if (w.parent === feld) { feld.removeView(w); if (offen) huelle?.baseContext = applicationContext else { w.destroy(); web = null; huelle = null } } }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val START = "https://bandcamp.com/login"
+        /** Wartet eine angefangene Anmeldung (z. B. auf die Mail)? */
+        var offen = false; private set
+        @SuppressLint("StaticFieldLeak") private var web: WebView? = null
+        private var huelle: android.content.MutableContextWrapper? = null
+    }
 }
 
 /** Kachel in den Schnelleinstellungen: Play/Pause. */

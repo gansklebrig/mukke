@@ -54,6 +54,9 @@ fun imHeimnetz(url: String): Boolean {
     val t = h.split('.').map { it.toIntOrNull() ?: return false }; if (t.size != 4 || t.any { it !in 0..255 }) return false
     return t[0] == 10 || t[0] == 127 || (t[0] == 192 && t[1] == 168) || (t[0] == 172 && t[1] in 16..31) || (t[0] == 100 && t[1] in 64..127) || (t[0] == 169 && t[1] == 254)
 }
+/** Echter, verschlüsselter Link zu Bandcamp? */
+fun bandcampLink(s: String): Boolean = try { java.net.URI(s.trim()).let { it.scheme == "https" && it.userInfo == null && (it.host == "bandcamp.com" || it.host?.endsWith(".bandcamp.com") == true) } } catch (_: Exception) { false }
+
 /** Passwörter nie unverschlüsselt durchs offene Internet schicken. */
 fun nurSicher(url: String) { if (!url.startsWith("https://") && !imHeimnetz(url)) throw QuellFehler("Unverschlüsselt geht nur im Heimnetz – bitte eine Adresse mit https:// nehmen") }
 
