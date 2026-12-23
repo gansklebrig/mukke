@@ -158,7 +158,12 @@ def main():
     klick("Start"); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck()
     # echter SoundCloud-Player mit dem Beispieltitel aus SoundClouds eigener Doku; Mukke läuft vorher und muss Pause machen
     adb("input keyevent 126"); time.sleep(2); n7 = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(0.6); klick("Fertig")
-    ok = pruefe("SoundCloud-Player spielt", bool(warte("SoundCloud spielt", 40, n7)), " | ".join(echos()[n7:])); time.sleep(3); foto("soundcloud_player")
+    pruefe("SoundCloud-Player geladen", bool(warte("SoundCloud bereit", 40, n7))); time.sleep(4)
+    if not warte("SoundCloud spielt", 2, n7):          # SoundClouds eigene Nachfrage auf Handys, wie ein Mensch antippen
+        m = finde("Listen in browser", letzte=True); print("NACHFRAGE", bool(m), flush=True)
+        if m: tippe(m)
+        else: adb("input tap 540 1862")
+    ok = pruefe("SoundCloud-Player spielt", bool(warte("SoundCloud spielt", 30, n7)), " | ".join(echos()[n7:])); time.sleep(3); foto("soundcloud_player")
     if ok:
         s = adb("dumpsys media_session"); pruefe("Mukke macht dabei Pause", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)))
         n8 = len(echos()); adb("input keyevent 3"); adb("input keyevent 223"); time.sleep(35); l = sum("SoundCloud läuft" in z for z in echos()[n8:]); pruefe("SoundCloud läuft bei ausgeschaltetem Bildschirm weiter", l >= 2, f"{l} Lebenszeichen in 35 s")

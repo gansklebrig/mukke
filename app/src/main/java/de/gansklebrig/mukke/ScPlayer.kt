@@ -41,8 +41,9 @@ class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
 
     private fun ereignis(was: String) {
         when (was) {
-            "bereit" -> info.text = name
-            "spielt" -> if (!spielt) { spielt = true; aktiv = this; a.sp.pause(); ScDienst.an(a, name); App.echo("SoundCloud spielt") }
+            // auf Handys fragt SoundCloud erst, ob es in der App oder hier spielen soll
+            "bereit" -> { App.echo("SoundCloud bereit"); if (!spielt) info.text = "Im Player auf „Listen in browser“ tippen, dann spielt es hier." }
+            "spielt" -> if (!spielt) { spielt = true; info.text = name; aktiv = this; a.sp.pause(); ScDienst.an(a, name); App.echo("SoundCloud spielt") }
             "pause", "ende" -> if (spielt) { spielt = false; ScDienst.aus(a); App.echo("SoundCloud $was") }
             "laeuft" -> App.echo("SoundCloud läuft")
             "fehler" -> { spielt = false; ScDienst.aus(a); info.text = "SoundCloud gibt das hier nicht frei. Über den Pfeil rechts öffnet es sich in der SoundCloud-App."; App.echo("SoundCloud Fehler") }
