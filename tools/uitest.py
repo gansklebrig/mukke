@@ -32,7 +32,7 @@ def warte(muster, sek, ab=0):
 def baum():
     for _ in range(4):
         adb("rm -f /sdcard/ui.xml"); run("adb shell uiautomator dump /sdcard/ui.xml", 40); x = run("adb exec-out cat /sdcard/ui.xml", 30)
-        if "isn't responding" in x and (m := re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)): tippe(m); continue
+        if "responding" in x and (m := re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)): tippe(m); continue
         if x.strip().endswith("</hierarchy>"): return x
         time.sleep(1)
     return ""
@@ -54,7 +54,7 @@ def klick(s, pause=1.2, versuche=4, letzte=False, **k):
     for i in range(versuche):
         m = finde(s, letzte=letzte)
         if m: tippe(m, **k); time.sleep(pause); return True
-        if i: adb("input swipe 540 1700 540 900 250")
+        if i: adb("input swipe 540 900 540 1700 250" if i == 2 else "input swipe 540 1700 540 900 250")
         time.sleep(0.8)
     pruefe(f"Knopf „{s}“ gefunden", False); foto("fehlt"); return False
 def zurueck(n=1):
@@ -112,7 +112,8 @@ class Server(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global window_animation_scale 1")
+    run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
+    adb("settings put global window_animation_scale 1")
     musik(); srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4533), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
     pruefe("App installiert", "Success" in run(f"adb install -r '{APK}'", 300))
     run("adb logcat -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("erster_start")
