@@ -23,4 +23,4 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 
 ## Regeln
 
-Deutsch, kein Blau, dezent Schwarz-Gold. Sichtbar ist, was man täglich braucht; Seltenes in Blättern und aufklappbaren Bereichen. Beim Tippen nie die ganze Seite neu aufbauen. **Nie die Blätterstelle verlieren:** Listen nur als `Liste`/`CoverRaster` (merken sich ihre Stelle beim Seitenwechsel), Reihen auf Start nur über `teileSetzen()`; der Emulator-Test „Nichts springt“ wacht darüber. Regler: doppelt tippen = Grundwert. `ANLEITUNG.md` bei neuen Funktionen mitpflegen.
+Deutsch, kein Blau, dezent Schwarz-Gold. Sichtbar ist, was man täglich braucht; Seltenes in Blättern und aufklappbaren Bereichen. Beim Tippen nie die ganze Seite neu aufbauen. **Nie die Blätterstelle verlieren:** Listen nur als `Liste`/`CoverRaster` (merken sich ihre Stelle beim Seitenwechsel), Reihen auf Start nur über `teileSetzen()`; der Emulator-Test „Nichts springt“ wacht darüber. Nachgeladenes nie über schon Sichtbares schieben (Blatt „Anlage“: feste Höhe, Funde unten), sonst tippt man daneben. Regler: doppelt tippen = Grundwert. `ANLEITUNG.md` bei neuen Funktionen mitpflegen.

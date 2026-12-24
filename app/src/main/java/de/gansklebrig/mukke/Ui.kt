@@ -166,7 +166,7 @@ fun Context.feld(wert: String, hinweis: String, art: Int = InputType.TYPE_CLASS_
 
 fun Activity.frage(titel: String, info: String, ja: String, dann: () -> Unit) { val b = Blatt(this, titel, info); b.dazu(waagrecht().apply { addView(knopf("Abbrechen") { b.zu() }, lp(0, SOVIEL, 1f, r = dp(8))); addView(knopf(ja, true) { b.zu(); dann() }, lp(0, SOVIEL, 1f)) }); b.zeigen() }
 fun Activity.eingabeFeld(titel: String, wert: String, hinweis: String, dann: (String) -> Unit) { val b = Blatt(this, titel); val f = feld(wert, hinweis); val los = { val s = f.text.toString().trim().take(120); if (s.isEmpty()) f.hint = "Bitte etwas eingeben" else if (b.d.isShowing) { b.zu(); dann(s) } }
-    f.setOnEditorActionListener { _, _, _ -> los(); true }; b.dazu(f).dazu(knopf("Fertig", true) { los() }).zeigen(); @Suppress("DEPRECATION") b.d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); f.requestFocus() }
+    f.setOnEditorActionListener { _, _, _ -> los(); true }; b.dazu(f).dazu(knopf("Fertig", true) { los() }).zeigen(); @Suppress("DEPRECATION") b.d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); f.requestFocus() ; f.postDelayed({ if (b.d.isShowing) getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(f, 0) }, 200) }
 
 /** Quadratisches Bild (Cover im Raster). */
 class Quadrat(ctx: Context) : ImageView(ctx) { init { scaleType = ScaleType.CENTER_CROP; setBackgroundColor(F.FLAECHE2) }; override fun onMeasure(b: Int, h: Int) = super.onMeasure(b, b) }
