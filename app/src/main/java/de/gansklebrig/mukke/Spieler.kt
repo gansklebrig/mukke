@@ -266,12 +266,31 @@ class Spieler(private val ctx: Context) {
     /** Anlagen, die über Mukke zur laufenden dazugekoppelt wurden. */
     var mitspieler: List<Box> = emptyList(); private set
     fun koppeln(b: Box, an: Boolean, fertig: (Boolean) -> Unit = {}) {
-        val h = box ?: return
+        val h = box ?: return; if (an) { boxMerken(b); eingeschaltet(b, true) }
         App.im {
-            val f = try { if (an) Wiim.koppeln(b, h) else Wiim.loesen(b, h); null } catch (x: Exception) { "${b.name} lässt sich nicht koppeln. Das geht nur zwischen WiiM-Anlagen." }
+            val f = try { if (an) Wiim.koppeln(b, h) else { Wiim.loesen(b, h); Dlna.anhalten(b); if (Dlna.spielt(b) != true) eingeschaltet(b, false) }; null } catch (x: Exception) { if (an) "${b.name} lässt sich nicht koppeln. Das geht nur zwischen WiiM-Anlagen." else "${b.name} antwortet nicht. Unter „Anlage“ kannst du es nochmal versuchen." }
+            if (an && f != null && Dlna.spielt(b) != true) eingeschaltet(b, false)
             App.haupt.post { if (f == null) { mitspieler = if (an) mitspieler.filter { it.ort != b.ort } + b else mitspieler.filter { it.ort != b.ort }; hinweis(if (an) "${b.name} spielt mit" else "${b.name} ist wieder für sich") } else hinweis(f); fertig(f == null); melden() }
         }
     }
+    // ---- Welche Anlagen gibt es, welche hat Mukke angemacht? Steht in den Einstellungen und übersteht so auch einen Neustart der App ----
+    fun bekannteBoxen(): List<Box> = e.boxen.split('\n').mapNotNull { z -> z.split('\t').takeIf { it.size == 4 }?.let { Box(it[0], it[1], it[2], it[3]) } }
+    @Synchronized fun boxMerken(b: Box) { val l = (listOf(b.copy(name = b.name.replace('\t', ' ').replace('\n', ' '))) + bekannteBoxen().filter { it.ort != b.ort }).take(20); val t = l.joinToString("\n") { "${it.name}\t${it.abspielen}\t${it.lautstaerke}\t${it.ort}" }; if (t != e.boxen) e.boxen = t }
+    @Synchronized fun eingeschaltet(b: Box, an: Boolean) { val l = e.boxenAn.split('\n').filter { it.isNotEmpty() && it != b.ort }; e.boxenAn = (if (an) l + b.ort else l).joinToString("\n") }
+    /** Hat Mukke angemacht, führt sie aber gerade nicht: Verbindung verloren, App neu gestartet … */
+    fun verwaiste(): List<Box> { val da = (listOfNotNull(box, zweitBox) + mitspieler).mapTo(HashSet()) { it.ort }; val an = e.boxenAn.split('\n').toSet(); return bekannteBoxen().filter { it.ort in an && it.ort !in da } }
+    /** Schaltet Anlagen ab und hakt nach, bis sie wirklich still sind. */
+    fun abschalten(l: List<Box>, fertig: (Boolean) -> Unit = {}) { if (l.isEmpty()) return
+        App.im { val stur = l.filter { b -> val ok = Wiim.abschalten(b); if (ok) eingeschaltet(b, false); !ok }
+            App.haupt.post { hinweis(if (stur.isEmpty()) (if (l.size == 1) "${l[0].name} ist aus" else "Alle Anlagen sind aus") else "${stur.joinToString { it.name }} antwortet nicht. Unter „Anlage“ kannst du es nochmal versuchen."); fertig(stur.isEmpty()); melden() } } }
+    fun allesAus() { val l = (listOfNotNull(box, zweitBox) + mitspieler + verwaiste()).distinctBy { it.ort }; if (spielt) pause(); if (box != null) ausgeben(null, still = true); abschalten(l) }
+    private var boxZaehler = 0; private val fehlt = HashMap<String, Int>()
+    /** Fragt die Hauptanlage, wer wirklich mitspielt – auch wenn unterwegs eine Antwort verloren ging oder die WiiM-App etwas geändert hat. */
+    private fun gruppePruefen(h: Box) { val ips = Wiim.mitspielerOderNull(h) ?: return; val kenn = bekannteBoxen()
+        val da = ips.mapNotNull { ip -> (mitspieler + kenn).firstOrNull { Wiim.ip(it) == ip } ?: Dlna.box("http://$ip:49152/description.xml")?.also { boxMerken(it) } }
+        App.haupt.post { if (box != h) return@post; val orte = da.mapTo(HashSet()) { it.ort }; for (m in mitspieler) fehlt[m.ort] = if (m.ort in orte) 0 else (fehlt[m.ort] ?: 0) + 1
+            val neu = (mitspieler.filter { (fehlt[it.ort] ?: 0) < 2 } + da).distinctBy { it.ort }.filter { it.ort != h.ort && it.ort != zweitBox?.ort }; if (neu != mitspieler) { mitspieler = neu; melden() } } }
+
     // ---- Mehrere Wege zugleich: Handy/Bluetooth oder eine getrennt beschickte zweite Anlage ----
     /** Zweite Anlage mit eigenem Strom und eigenem Versatz (nicht über die WiiM-Kopplung). */
     var zweitBox: Box? = null; private set
@@ -290,11 +309,11 @@ class Spieler(private val ctx: Context) {
     fun zweitVersatz(ms: Int) { zweitVersatzMs = ms.coerceIn(-3000, 3000); zweitVerteilen(); versatzMerken("zweit", zweitVersatzMs) }
     fun zweitDazu(b: Box) {
         val s = motor.sender ?: return; if (box == null) return
-        zweitBox = b; zweitVersatzMs = gemerkt("zweit") ?: 0; zweitVerteilen(); melden()
+        zweitBox = b; boxMerken(b); eingeschaltet(b, true); zweitVersatzMs = gemerkt("zweit") ?: 0; zweitVerteilen(); melden()
         App.im { try { val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN"); Dlna.starten(b, s.adresse(ip, 1)); App.haupt.post { hinweis("${b.name} spielt mit – unter „Gleichlauf“ abstimmen") } }
             catch (x: Exception) { App.haupt.post { if (zweitBox == b) { zweitBox = null; zweitVersatzMs = 0; zweitVerteilen() }; hinweis("${b.name} antwortet nicht"); melden() } } }
     }
-    fun zweitWeg() { val b = zweitBox ?: return; zweitBox = null; zweitVersatzMs = 0; zweitVerteilen(); App.im { Dlna.anhalten(b) }; hinweis("${b.name} ist wieder für sich"); melden() }
+    fun zweitWeg() { val b = zweitBox ?: return; zweitBox = null; zweitVersatzMs = 0; zweitVerteilen(); abschalten(listOf(b)); melden() }
     /** Testton statt Musik; danach geht die Musik dort weiter, wo sie war. */
     fun testton(art: Int) { if (box == null) return; if (art != 0 && motor.netzStill) { motor.netzStill = false; val b = box!!; App.im { try { Dlna.weiter(b); zweitBox?.let { Dlna.weiter(it) } } catch (_: Exception) { } } }
         if (art != 0) Dienst.sicherstellen(ctx); motor.testtonSetzen(art); if (art == 0 && !spielt && box != null && !motor.netzStill) { val b = box!!; motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b); zweitBox?.let { Dlna.pause(it) } } catch (_: Exception) { motor.netzStill = false } } } }
@@ -303,19 +322,23 @@ class Spieler(private val ctx: Context) {
     /** Misst, wie weit die Anlage hinter dem Handy ist, damit Anzeige und Klangbild zum Gehörten passen. */
     private fun boxMessen() {
         val b = box ?: return; val jetzt = android.os.SystemClock.elapsedRealtime(); if (jetzt - boxFrage < 4000) return; boxFrage = jetzt
+        if (++boxZaehler % 5 == 0) App.im { gruppePruefen(b) }
         App.im { try { val s = Dlna.stelle(b); val g = motor.sender?.gesendet ?: return@im; if (s > 3) { val v = g * 1000 / RATE - s * 1000L - 500; if (v in 300..12000) motor.netzVerzugMs = ((motor.netzVerzugMs * 3 + v) / 4).toInt() } } catch (_: Exception) { } }
     }
 
-    fun ausgeben(b: Box?) {
+    fun ausgeben(b: Box?, still: Boolean = false) {
         val alt = box; val mit = mitspieler; val gleich = alt != null && alt.ort == b?.ort; box = b; motor.netzStill = false
         val zweit = zweitBox; val lokalWar = gleich && motor.lokalAn; val lokalMs = motor.lokalVerzugMs
-        if (!gleich) { mitspieler = emptyList(); motor.netzVerzugMs = 4500; if (zweit != null) { zweitBox = null; zweitVersatzMs = 0; App.im { Dlna.anhalten(zweit) } } }
-        if (alt != null && mit.isNotEmpty() && !gleich) App.im { try { Wiim.befehl(Wiim.ip(alt), "multiroom:Ungroup") } catch (_: Exception) { } }
-        if (b == null) { motor.ausgabe(null); alt?.let { App.im { Dlna.anhalten(it) } }; melden(); return }
+        if (!gleich) { mitspieler = emptyList(); motor.netzVerzugMs = 4500; if (zweit != null) { zweitBox = null; zweitVersatzMs = 0; } }
+        // alles, was bisher spielte und nicht weiterspielen soll, sicher abschalten
+        if (!gleich && !still) abschalten((listOfNotNull(alt, zweit) + mit).filter { it.ort != b?.ort }.distinctBy { it.ort })
+        if (b == null) { motor.ausgabe(null); melden(); return }
+        boxMerken(b); eingeschaltet(b, true)
         App.im {
             try {
                 val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN")
-                val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); if (gleich) App.haupt.post { if (zweit != null) zweitDazu(zweit); if (lokalWar) { motor.lokal(true); motor.lokalVerzug(lokalMs) } }; alt?.takeIf { it != b }?.let { Dlna.anhalten(it) }
+                if (mit.any { it.ort == b.ort }) { try { Wiim.befehl(Wiim.ip(b), "multiroom:Ungroup") } catch (_: Exception) { }; Thread.sleep(1500) }          // war bisher Mitspieler: erst eigenständig werden lassen
+                val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); if (gleich) App.haupt.post { if (zweit != null) zweitDazu(zweit); if (lokalWar) { motor.lokal(true); motor.lokalVerzug(lokalMs) } }
                 App.haupt.post { hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
             } catch (x: Exception) { App.haupt.post { box = null; zweitBox = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
         }

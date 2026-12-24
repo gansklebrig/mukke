@@ -66,6 +66,8 @@ object Dlna {
     /** Wie viele Sekunden des Stroms die Anlage schon gespielt hat; -1 = sagt sie nicht. */
     fun stelle(b: Box, web: Web = Netz): Int = Regex("<RelTime>(\\d+):(\\d\\d):(\\d\\d)").find(befehl(b.abspielen, "AVTransport", "GetPositionInfo", "", web))?.let { it.groupValues[1].toInt() * 3600 + it.groupValues[2].toInt() * 60 + it.groupValues[3].toInt() } ?: -1
     fun anhalten(b: Box, web: Web = Netz) { try { befehl(b.abspielen, "AVTransport", "Stop", "", web) } catch (_: IOException) { } }
+    /** Spielt die Anlage gerade? null = keine Antwort. */
+    fun spielt(b: Box, web: Web = Netz): Boolean? = try { Regex("<CurrentTransportState>(\\w+)").find(befehl(b.abspielen, "AVTransport", "GetTransportInfo", "", web))?.groupValues?.get(1).let { it == "PLAYING" || it == "TRANSITIONING" } } catch (_: Exception) { null }
     fun lautstaerke(b: Box, web: Web = Netz): Int = Regex("<CurrentVolume>(\\d+)").find(befehl(b.lautstaerke, "RenderingControl", "GetVolume", "<Channel>Master</Channel>", web))?.groupValues?.get(1)?.toInt() ?: 0
     fun lautstaerkeSetzen(b: Box, v: Int, web: Web = Netz) { befehl(b.lautstaerke, "RenderingControl", "SetVolume", "<Channel>Master</Channel><DesiredVolume>${v.coerceIn(0, 100)}</DesiredVolume>", web) }
 }
@@ -162,8 +164,35 @@ object Wiim {
         val c = URL(adresse(ip, was, true)).openConnection() as javax.net.ssl.HttpsURLConnection; c.sslSocketFactory = offen; c.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }; lesen(c)
     } catch (e: javax.net.ssl.SSLException) { lesen(URL(adresse(ip, was, false)).openConnection() as java.net.HttpURLConnection) } catch (e: java.net.ConnectException) { lesen(URL(adresse(ip, was, false)).openConnection() as java.net.HttpURLConnection) }
     /** [mit] spielt ab jetzt, was [haupt] spielt. */
-    fun koppeln(mit: Box, haupt: Box) { val a = befehl(ip(mit), "ConnectMasterAp:JoinGroupMaster:eth${ip(haupt)}:wifi0.0.0.0"); if (a.contains("unknown", true) || a.contains("fail", true)) throw IOException("Die Anlage hat abgelehnt") }
-    fun loesen(mit: Box, haupt: Box) { befehl(ip(haupt), "multiroom:SlaveKickout:${ip(mit)}") }
+    fun koppeln(mit: Box, haupt: Box) {
+        // Beim Koppeln baut die Box ihr Netz um, die Antwort geht dabei gern verloren. Darum zählt nur, was die Hauptanlage danach meldet.
+        var f: IOException? = null
+        try { val a = befehl(ip(mit), "ConnectMasterAp:JoinGroupMaster:eth${ip(haupt)}:wifi0.0.0.0"); if (a.contains("unknown", true) || a.contains("fail", true)) throw IOException("Die Anlage hat abgelehnt") } catch (x: java.net.ConnectException) { throw x } catch (x: IOException) { if (x.message == "Die Anlage hat abgelehnt") throw x; f = x }
+        var gefragt = false
+        repeat(8) { val l = mitspielerOderNull(haupt); if (l != null) { gefragt = true; if (ip(mit) in l) return }; Thread.sleep(1000) }
+        if (f != null || gefragt) throw f ?: IOException("Die Anlage ist nicht dazugekommen")
+    }
+    /** Löst [mit] aus der Gruppe: über die Hauptanlage und bei der Box selbst, bis die Hauptanlage sie nicht mehr führt. */
+    fun loesen(mit: Box, haupt: Box) {
+        repeat(4) {
+            try { befehl(ip(haupt), "multiroom:SlaveKickout:${ip(mit)}") } catch (_: IOException) { }
+            Thread.sleep(700); var l = mitspielerOderNull(haupt); if (l != null && ip(mit) !in l) return
+            try { befehl(ip(mit), "multiroom:Ungroup") } catch (_: IOException) { }
+            Thread.sleep(900); l = mitspielerOderNull(haupt); if (l != null && ip(mit) !in l) return
+        }
+        throw IOException("${mit.name} antwortet nicht")
+    }
+    /** Schaltet eine Anlage sicher ab: raus aus jeder Gruppe, anhalten, nachsehen, notfalls nochmal. true = ist nachweislich still. */
+    fun abschalten(b: Box): Boolean {
+        repeat(3) { n ->
+            if (n > 0) Thread.sleep(1500)
+            try { befehl(ip(b), "multiroom:Ungroup") } catch (_: Exception) { }
+            Dlna.anhalten(b); try { befehl(ip(b), "setPlayerCmd:stop") } catch (_: Exception) { }
+            Thread.sleep(500); if (Dlna.spielt(b) == false) return true
+        }
+        return false
+    }
     /** Adressen der Anlagen, die bei [haupt] mitspielen. */
-    fun mitspieler(haupt: Box): List<String> = try { ((Json.lesen(befehl(ip(haupt), "multiroom:getSlaveList")) as? Map<*, *>)?.get("slave_list") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("ip") as? String } } catch (_: Exception) { emptyList() }
+    fun mitspieler(haupt: Box): List<String> = mitspielerOderNull(haupt) ?: emptyList()
+    fun mitspielerOderNull(haupt: Box): List<String>? = try { ((Json.lesen(befehl(ip(haupt), "multiroom:getSlaveList")) as? Map<*, *>)?.get("slave_list") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("ip") as? String } } catch (_: Exception) { null }
 }

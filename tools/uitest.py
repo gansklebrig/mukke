@@ -149,7 +149,7 @@ def fehlbedienung():
     for d in (1, 0, 3, 0): adb(f"settings put system user_rotation {d}"); time.sleep(1.2)
     adb("input keyevent 3"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1.5); heil("Drehen und Weglegen mit offenem Blatt", n); zurueck(2)
     # leere und unsinnige Eingaben
-    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); klick("Neue leere Playlist"); adb("input keyevent 66"); time.sleep(1); m = finde("Fertig"); pruefe("Playlist ohne Namen wird nicht angelegt", bool(m)); foto("eingabe"); pruefe("Tastatur verdeckt den Knopf nicht", bool(m) and int(m.groups()[-1]) < 1560, str(m and m.groups())); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); klick("Neue leere Playlist"); time.sleep(1.5); foto("eingabe"); m = finde("Fertig"); da = "mInputShown=true" in adb("dumpsys input_method"); pruefe("Tastatur verdeckt den Knopf nicht", bool(m) and da and int(m.groups()[-1]) < 1560, f"{da} {m and m.groups()}"); adb("input keyevent 66"); time.sleep(1); pruefe("Playlist ohne Namen wird nicht angelegt", bool(finde("Fertig"))); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
     start(); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); foto("server_da"); klick("Verbindung entfernen"); time.sleep(1); pruefe("Trennen fragt vorher nach", bool(finde("Heimserver trennen?"))); klick("Abbrechen"); zurueck(); time.sleep(1); pruefe("Heimserver nach „Abbrechen“ noch da", bool(finde("Heimserver")))
     # kein Netz: Server-Titel antippen
     adb("cmd connectivity airplane-mode enable"); time.sleep(3); n = len(echos()); klick("Suche"); time.sleep(1); adb("input text lied"); time.sleep(2); m = finde("Zweitlied von Netzdachs"); m and tippe(m); time.sleep(5); foto("ohne_netz"); heil("Ohne Netz bedienen", n); adb("cmd connectivity airplane-mode disable"); time.sleep(4)
@@ -160,16 +160,19 @@ def fehlbedienung():
 
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
-    log = []; daten = bytearray(); erste = 0.0; zeit = []
+    log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False
     def log_message(self, *a): pass
     def do_GET(self):
         d = "".join(f"<service><serviceType>urn:schemas-upnp-org:service:{s}:1</serviceType><controlURL>/{s}</controlURL></service>" for s in ("AVTransport", "RenderingControl"))
         self.aus(f"<root><device><friendlyName>Testbox</friendlyName><serviceList>{d}</serviceList></device></root>")
     def do_POST(self):
         k = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode(); was = self.headers.get("SOAPACTION", "").strip('"').split("#")[-1]; Anlage.log.append(was)
+        if was == "SetVolume": Anlage.laut = int(re.search(r"<DesiredVolume>(\d+)", k).group(1))
         if was == "SetAVTransportURI": Anlage.url = re.search(r"<CurrentURI>(.*?)</CurrentURI>", k).group(1)
         if was == "Play" and "Pause" not in Anlage.log[-2:-1]: threading.Thread(target=Anlage.holen, daemon=True).start()
-        self.aus("<ok><CurrentVolume>30</CurrentVolume></ok>")
+        if was == "Play": Anlage.an = True
+        if was in ("Stop", "Pause"): Anlage.an = False
+        self.aus(f"<ok><CurrentVolume>30</CurrentVolume><CurrentTransportState>{'PLAYING' if Anlage.an else 'STOPPED'}</CurrentTransportState></ok>")
     def aus(self, s): b = s.encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     @staticmethod
     def holen():
@@ -194,7 +197,9 @@ def anlagen():
     for i in range(5): m and tippe(m); time.sleep(1.5)
     time.sleep(2); c = Anlage.vorrat(); pruefe("Titelwechsel vergrößern die Verzögerung der Anlage nicht", abs(c - a) < 0.35, f"Vorrat {a:.2f} s → {c:.2f} s")
     w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2]; pruefe("Auf der Anlage kommt wirklich Musik an", w.size > 48000 and np.abs(w[-48000 * 3:].astype(int)).max() > 500)
-    klick("Anlage"); time.sleep(1.5); m = teil("spielt mit"); foto("anlage_wege")
+    klick("Anlage"); time.sleep(2.5); n = len(echos()); Anlage.laut = 30
+    for s in ("Testbox lauter", "Testbox lauter", "Testbox leiser", "Testbox lauter"): klick(s, 0.7)
+    pruefe("Lautstärke lässt sich in Einerschritten stellen", Anlage.laut == 32, f"{Anlage.laut} {[e for e in echos()[n:] if 'Lautst' in e]}"); m = teil("spielt mit"); foto("anlage_wege")
     if pruefe("Handy/Bluetooth lässt sich dazunehmen", bool(m)): tippe(m); time.sleep(3)
     klick("Anlage"); time.sleep(1.5); n = len(echos()); klick("Gleichlauf"); time.sleep(1); foto("gleichlauf"); klick("+50"); klick("Testton nach Gehör an oder aus"); time.sleep(15); foto("testton")
     w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2][-48000 * 13:].astype(float); t = np.arange(5760) / 48000; d = 0.12; ton = np.hanning(5760) * np.sin(2 * np.pi * (800 * t + 5200 * t * t / (2 * d)))
@@ -202,7 +207,10 @@ def anlagen():
     pruefe("Testton kommt im Takt auf der Anlage an", abs(abs(o1 - o2) - 288000) < 3, f"Abstand {abs(o1 - o2) / 48:.2f} ms, Stärke {k[o1]:.0f}/{k[o2]:.0f}")
     klick("Testton nach Gehör an oder aus"); klick("Mit Testton messen"); time.sleep(2); foto("mikrofon"); (finde("While using the app") and klick("While using the app")); time.sleep(6); foto("messen"); pruefe("Messen läuft, ohne etwas zu erfinden", "Hört zu" in baum()); zurueck(); time.sleep(1); heil("Gleichlauf und Mikrofon", n)
     klick("Pause", letzte=True); time.sleep(4); v = len(Anlage.daten); time.sleep(3); pruefe("Pause hält auch die Anlage an", "Pause" in Anlage.log and len(Anlage.daten) - v < 200000, f"{len(Anlage.daten) - v} Bytes in 3 s"); klick("Abspielen", letzte=True); time.sleep(4); c = Anlage.vorrat() + 0
-    klick("Anlage"); klick("Dieses Handy"); time.sleep(2); pruefe("Zurück aufs Handy", "Stop" in Anlage.log[2:]); heil("Anlagen insgesamt", n); zurueck()
+    # Verbindung verloren: App weg, die Anlage spielt weiter – sie muss sich danach trotzdem abschalten lassen
+    frisch(); Anlage.an = True; time.sleep(1); klick("Laufender Titel"); klick("Anlage"); time.sleep(3); foto("verwaist"); n = len(echos()); klick("Testbox ausschalten"); w = warte("Testbox ist aus", 20, n); pruefe("Verlorene Anlage lässt sich abschalten", bool(w) and not Anlage.an, str(Anlage.log[-4:]))
+    klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig"); time.sleep(5); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
+    klick("Anlage"); klick("Dieses Handy"); time.sleep(2); time.sleep(4); pruefe("Zurück aufs Handy", not Anlage.an, str(Anlage.log[-4:])); heil("Anlagen insgesamt", n); zurueck()
 
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen

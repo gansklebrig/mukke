@@ -162,6 +162,19 @@ fun schalter(a: MainActivity, s: String, info: String, an: Boolean, dann: (Boole
 fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wird in der letzten Dreiviertelminute langsam leiser."); var m = 30; val t = a.text("", 24f, F.HELL, LICHT).apply { gravity = Gravity.CENTER }
     b.dazu(t); b.dazu(Regler(a, 1, 24, 6, 6, { m = it * 5; t.text = if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Minuten" }) { }); b.dazu(a.knopf("Los", true, R.drawable.i_mond) { b.zu(); a.sp.schlafen(m) }); b.zeile(R.drawable.i_note, "Nach diesem Titel anhalten", an = a.sp.schlafNachTitel) { a.sp.schlafen(-1) }; if (a.sp.schlafBis > 0 || a.sp.schlafNachTitel) b.zeile(R.drawable.i_zu, "Timer ausschalten") { a.sp.schlafen(0) }; b.zeigen() }
 
+/** Lautstärke mit − und + außen: ein Tipp ist genau ein Schritt, gedrückt halten läuft weiter. [setzen] läuft im Hintergrund, es zählt immer der letzte Wert. */
+@SuppressLint("ClickableViewAccessibility")
+fun lautRegler(a: MainActivity, name: String, bis: Int, wert: Int, setzen: (Int) -> Unit): View {
+    val text = a.text("", 14f, F.MATT, zeilen = 1).apply { setPadding(a.dp(8), a.dp(6), a.dp(8), 0) }
+    val soll = java.util.concurrent.atomic.AtomicInteger(-1); val laeuft = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun los(n: Int) { soll.set(n); if (laeuft.compareAndSet(false, true)) App.im { try { while (true) { val v = soll.getAndSet(-1); if (v < 0) break; setzen(v); App.echo("Lautstärke $name $v") } } catch (_: Exception) { App.oben { a.sp.hinweis("$name nimmt die Lautstärke nicht an") } } finally { laeuft.set(false); if (soll.get() >= 0) los(soll.get()) } } }
+    val r = Regler(a, 0, bis, wert, wert.coerceIn(0, bis), { text.text = "$name: Lautstärke $it" + if (bis != 100) " von $bis" else "" }) { los(it) }
+    fun knopf(um: Int, bild: Int, was: String) = a.bild(bild, "$name $was", F.GOLD, 44, 12) { r.setzen(r.wert + um); los(r.wert) }.apply {
+        val weiter = object : Runnable { override fun run() { if (!isPressed || !isAttachedToWindow) return; r.setzen(r.wert + um); los(r.wert); postDelayed(this, 110) } }
+        setOnLongClickListener { post(weiter); true } }
+    return a.senkrecht(text, a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; addView(knopf(-1, R.drawable.i_minus, "leiser")); addView(r, lp(0, SOVIEL, 1f)); addView(knopf(1, R.drawable.i_plus, "lauter")) })
+}
+
 fun boxBlatt(a: MainActivity) {
     val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso. Die Anlage hat einige Sekunden Vorrat, darum wirken Tasten dort verzögert; Pause greift sofort. Läuft eine Anlage, kannst du weitere und auch Bluetooth dazunehmen.")
     b.zeile(R.drawable.i_handy, "Dieses Handy", "Lautsprecher, Kopfhörer oder Bluetooth", a.sp.box == null) { if (a.sp.box != null) a.sp.ausgeben(null) }
@@ -170,10 +183,19 @@ fun boxBlatt(a: MainActivity) {
         val an = a.sp.motor.lokalAn; feld.addView(a.menueZeile(R.drawable.i_handy, "${a.sp.lokalName()} spielt mit", if (an) "zusammen mit der Anlage · tippen beendet" else "Bluetooth, Kopfhörer oder Handy zugleich mit der Anlage", an) { b.zu(); if (!an && a.sp.zweitBox != null) a.sp.zweitWeg(); a.sp.lokal(!an) })
         if (an || a.sp.zweitBox != null || a.sp.mitspieler.isNotEmpty()) feld.addView(a.menueZeile(R.drawable.i_blende, "Gleichlauf", "messen mit Testton, Regler") { b.zu(); gleichlaufBlatt(a) })
     }
-    a.sp.box?.let { x -> feld.addView(a.menueZeile(R.drawable.i_box, x.name, "spielt gerade", true) { }); val w = a.text("", 14f, F.MATT); val halter = a.senkrecht().apply { setPadding(a.dp(20), a.dp(4), a.dp(20), 0) }; b.inhalt.addView(halter); if (x.lautstaerke.isNotEmpty()) App.im { try { val v = Dlna.lautstaerke(x); App.oben { halter.addView(w); halter.addView(Regler(a, 0, 100, v, v, { w.text = "Lautstärke $it" }) { n -> App.im { Dlna.lautstaerkeSetzen(x, n) } }) } } catch (_: Exception) { } } }
+    a.sp.box?.let { x -> feld.addView(a.menueZeile(R.drawable.i_box, x.name, "spielt gerade", true) { })
+        // je Lautsprecher, der gerade spielt, ein eigener Regler
+        val halter = a.senkrecht().apply { setPadding(a.dp(12), a.dp(4), a.dp(12), 0) }; b.inhalt.addView(halter)
+        val alle = listOf(x) + listOfNotNull(a.sp.zweitBox) + a.sp.mitspieler
+        for (y in alle) { val platz = a.senkrecht(); halter.addView(platz); if (y.lautstaerke.isNotEmpty()) App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v) { n -> Dlna.lautstaerkeSetzen(y, n) }) } } catch (_: Exception) { } } }
+        if (a.sp.motor.lokalAn) { val am = a.getSystemService(android.media.AudioManager::class.java); val art = android.media.AudioManager.STREAM_MUSIC; halter.addView(lautRegler(a, a.sp.lokalName(), am.getStreamMaxVolume(art), am.getStreamVolume(art)) { n -> am.setStreamVolume(art, n, 0) }) } }
     b.zeigen()
     // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort
     val haupt = a.sp.box; val schon = HashSet<String>(); a.sp.mitspieler.mapTo(schon) { Wiim.ip(it) }
+    // Anlagen, die Mukke angemacht hat und die vielleicht noch laufen: hier lassen sie sich immer abschalten
+    for (x in a.sp.verwaiste()) { val platz = a.senkrecht(); feld.addView(platz); App.im { val s = Dlna.spielt(x); if (s == false) a.sp.eingeschaltet(x, false) else App.oben { platz.addView(a.menueZeile(R.drawable.i_box, "${x.name} ausschalten", if (s == true) "spielt noch, ist aber nicht mehr mit Mukke verbunden" else "antwortet gerade nicht", true) { b.zu(); a.sp.hinweis("${x.name} wird ausgeschaltet …"); a.sp.abschalten(listOf(x)) }) } } }
+    if (haupt != null) b.zeile(R.drawable.i_zu, "Alle Anlagen ausschalten", "hält die Musik an und trennt alle Boxen") { a.sp.hinweis("Wird ausgeschaltet …"); a.sp.allesAus() }
+    val gezeigt = HashSet<String>()
     fun zeile(x: Box): View { if (haupt == null) return a.menueZeile(R.drawable.i_box, x.name) { b.zu(); a.sp.ausgeben(x) }
         a.sp.zweitBox?.let { y -> if (y.ort == x.ort) return a.menueZeile(R.drawable.i_box, x.name, "spielt mit, getrennt beschickt · tippen trennt", true) { b.zu(); a.sp.zweitWeg() } }
         val an = Wiim.ip(x) in schon; lateinit var z: View
@@ -183,7 +205,10 @@ fun boxBlatt(a: MainActivity) {
     b.zeile(R.drawable.i_plus, "Nicht dabei? Adresse eingeben", "IP-Adresse der Anlage, z. B. 192.168.0.23") { a.eingabeFeld("Adresse der Anlage", "", "192.168.0.23") { t -> a.sp.hinweis("Fragt nach …"); App.im {
         val u = t.trim(); val orte = if (u.startsWith("http")) listOf(u) else listOf("http://$u:49152/description.xml", "http://$u:59152/description.xml", "http://$u:1400/xml/device_description.xml")
         val x = orte.filter { imHeimnetz(it) }.firstNotNullOfOrNull { Dlna.box(it) }; App.oben { if (x == null) a.sp.hinweis("Unter dieser Adresse antwortet keine Anlage") else if (a.sp.box == null) a.sp.ausgeben(x) else { if (a.sp.motor.lokalAn) a.sp.lokal(false); a.sp.zweitDazu(x) } } } } }
-    App.im { if (haupt != null) schon.addAll(Wiim.mitspieler(haupt)); var n = 0; try { Dlna.suchen { x -> n++; App.oben { if (x != a.sp.box) feld.addView(zeile(x)) } } } catch (_: Exception) { }; App.oben { sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
+    App.im { if (haupt != null) { schon.addAll(Wiim.mitspieler(haupt))
+            // gekoppelte Boxen melden sich bei der Suche oft nicht selbst: gleich zeigen, damit man sie trennen kann
+            for (ip in schon.toList()) { val x = (a.sp.mitspieler + a.sp.bekannteBoxen()).firstOrNull { Wiim.ip(it) == ip } ?: Dlna.box("http://$ip:49152/description.xml") ?: continue; App.oben { if (gezeigt.add(x.ort)) feld.addView(zeile(x)) } } }
+        var n = 0; try { Dlna.suchen { x -> n++; a.sp.boxMerken(x); App.oben { if (x.ort != a.sp.box?.ort && gezeigt.add(x.ort)) feld.addView(zeile(x)) } } } catch (_: Exception) { }; App.oben { if (n == 0 && (haupt != null || gezeigt.isNotEmpty())) { sucht.visibility = View.GONE; return@oben }; sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
 }
 
 fun uebenBlatt(a: MainActivity) { val m = a.sp.motor; val b = Blatt(a, "Üben", "Zum Mitspielen: langsamer machen, ohne dass sich die Tonhöhe ändert, und eine Stelle im Kreis laufen lassen."); val t = a.text("", 15f, F.HELL, MITTEL); val s = a.text("", 14f, F.MATT)
