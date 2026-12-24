@@ -158,6 +158,22 @@ def fehlbedienung():
     # Erlaubnis entzogen, dann wieder da
     adb(f"pm revoke {PKG} android.permission.READ_MEDIA_AUDIO"); time.sleep(1); n = len(echos()); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(4); foto("ohne_erlaubnis"); heil("Ohne Zugriff auf die Musik starten", n); adb(f"pm grant {PKG} android.permission.READ_MEDIA_AUDIO"); frisch(); heil("Hart beendet und neu gestartet", n)
 
+def sperrbild():
+    """Große Tasten auf dem Sperrbildschirm, normal und mit schwarz anbleibendem Bildschirm."""
+    vorn = lambda: "SperrActivity" in adb("dumpsys activity activities | grep -E 'ResumedActivity|mResumed'")
+    wach = lambda: "mWakefulness=Awake" in adb("dumpsys power")
+    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); n = len(echos())
+    adb("input keyevent 223"); time.sleep(4); pruefe("Ohne „Einmal tippen“ bleibt der Bildschirm aus", not wach()); adb("input keyevent 224"); time.sleep(4); foto("sperrbild")
+    if pruefe("Große Tasten erscheinen beim Aufwecken", bool(vorn()), " | ".join(echos()[n:][-3:])):
+        klick("Pause", 1.5); pruefe("Pause auf dem Sperrbildschirm", bool(finde("Abspielen"))); klick("Abspielen", 1.5); n = len(echos()); klick("Nächster Titel", 2); pruefe("Titel weiter auf dem Sperrbildschirm", bool(warte("Spielt ", 6, n)))
+        klick("Favorit", 1.2); pruefe("Herz auf dem Sperrbildschirm", bool(finde("Kein Favorit mehr"))); foto("sperrbild_herz"); klick("Kein Favorit mehr", 1)
+        n = len(echos()); adb("input motionevent DOWN 300 900"); [adb(f"input motionevent MOVE {x} {y}") for x, y in ((450, 960), (600, 1020), (720, 1080), (600, 1150), (450, 1220), (310, 1290))]; adb("input motionevent UP 300 1300"); pruefe("> zeichnen springt zum nächsten Titel", bool(warte("Spielt ", 6, n)))
+        adb("input swipe 540 2000 540 700 250"); time.sleep(3); foto("entsperrt"); pruefe("Nach oben wischen entsperrt", not vorn() and "mDreamingLockscreen=true" not in adb("dumpsys window"))
+    adb("wm dismiss-keyguard"); frisch(); start(); klick("Einstellungen"); klick("Sperrbildschirm"); foto("sperr_einst"); m = teil("Einmal tippen genügt"); m and tippe(m); time.sleep(1); klick("Laufender Titel"); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(2)
+    adb("input keyevent 223"); time.sleep(8); foto("sperr_schwarz"); da = vorn() and wach(); pruefe("„Einmal tippen“: schwarze Fläche liegt bereit", da, adb("dumpsys power | grep mWakefulness=")[:60])
+    if da: pruefe("Schwarz zeigt keine Tasten", not finde("Pause")); adb("input tap 540 1200"); time.sleep(1.5); foto("sperr_getippt"); pruefe("Ein Tipp zeigt die Tasten, ohne etwas auszulösen", bool(finde("Pause"))); adb("input keyevent 223"); time.sleep(6); pruefe("Einschalttaste schaltet ganz aus", not wach())
+    adb("input keyevent 224"); time.sleep(2); adb("wm dismiss-keyguard"); time.sleep(2); pruefe("Nach dem Entsperren ist die Fläche weg", not vorn()); n = len(echos())
+    frisch(); start(); klick("Einstellungen"); klick("Sperrbildschirm"); m = teil("Einmal tippen genügt"); m and tippe(m); zurueck(); heil("Sperrbildschirm insgesamt", n)
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
     log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False
@@ -327,6 +343,7 @@ def main():
         # App ganz weg: das Widget muss sie wieder wecken
         adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
 
+    sperrbild()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

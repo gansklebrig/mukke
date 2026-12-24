@@ -32,6 +32,13 @@
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
 
+## Sperrbildschirm
+
+- Läuft Musik, erscheinen beim Aufwecken große Tasten: Play / Pause, Titel vor und zurück, Herz für Favorit. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
+- Gesten auf der Fläche: zwei Finger nach unten = Play / Pause, > zeichnen = nächster Titel, < zeichnen = voriger Titel.
+- **Einmal tippen genügt** (Einstellungen › Sperrbildschirm): Beim Sperren bleibt der Bildschirm schwarz an, ein Tipp zeigt die Tasten. Braucht etwas mehr Akku. In der Hosentasche geht der Bildschirm von allein aus; ein zweiter Druck auf die Einschalttaste schaltet ihn ganz aus, ebenso drei Minuten Pause.
+- Erscheint nichts, fehlt die Erlaubnis für Benachrichtigungen: den Schalter in den Einstellungen aus- und wieder einschalten, Mukke führt dich hin.
+
 ## Klangbild
 
 Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Lautstärke treibt die Fahrt, der Bass lässt das Bild atmen, das Spektrum formt Ringe, Kämme und Vorhänge, Höhen funkeln. Tippen wechselt die Welt (Nebel, Tunnel, Mandala, Dünen, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.

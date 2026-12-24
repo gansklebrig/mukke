@@ -60,6 +60,7 @@ class Einstellungen(ctx: Context) {
     var boxen by text("")                    // bekannte Anlagen, je Zeile Name, Steuer-Adressen und Ort (Tab)
     var boxenAn by text("")                  // Orte der Anlagen, die Mukke eingeschaltet und noch nicht sicher ausgeschaltet hat
     var gleichlauf by text("")               // gemerkte Versätze: „Weg|Anlage|Gerät=ms“, je Zeile einer
+    var sperrbild by an(true); var sperrSchwarz by an(false)      // große Tasten auf dem Sperrbildschirm; Bildschirm dabei schwarz anlassen
     var klangbild by an(false); var klangArt by zahl(0)
     var textNetz by an(true)
 

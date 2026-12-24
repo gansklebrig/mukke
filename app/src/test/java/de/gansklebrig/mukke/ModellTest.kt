@@ -76,6 +76,15 @@ class ModellTest {
             if (w.titel.isEmpty()) assertTrue(w.jetzt == null) else assertTrue(w.jetzt != null) }
     }
 
+    @Test fun gestenAufDemSperrbildschirm() {
+        fun weg(vararg p: Pair<Int, Int>): Pair<List<Float>, List<Float>> { val x = ArrayList<Float>(); val y = ArrayList<Float>(); for (i in 1 until p.size) for (k in 0..10) { x += (p[i - 1].first + (p[i].first - p[i - 1].first) * k / 10f) * 3; y += (p[i - 1].second + (p[i].second - p[i - 1].second) * k / 10f) * 3 }; return Pair(x, y) }
+        fun g(f: Int, vararg p: Pair<Int, Int>) = weg(*p).let { gesteLesen(it.first, it.second, f, 3f) }
+        assertEquals(Geste.PLAY, g(2, 200 to 100, 210 to 300)); assertEquals(Geste.NICHTS, g(2, 200 to 300, 210 to 100)); assertEquals(Geste.NICHTS, g(3, 200 to 100, 200 to 300))
+        assertEquals(Geste.WEITER, g(1, 100 to 200, 220 to 280, 105 to 350)); assertEquals(Geste.WEITER, g(1, 100 to 350, 200 to 280, 110 to 200))
+        assertEquals(Geste.ZURUECK, g(1, 260 to 200, 140 to 280, 255 to 350))
+        assertEquals(Geste.ENTSPERREN, g(1, 200 to 600, 215 to 300)); assertEquals(Geste.NICHTS, g(1, 200 to 300, 200 to 600)); assertEquals(Geste.NICHTS, g(1, 100 to 300, 300 to 310)); assertEquals(Geste.NICHTS, g(1, 100 to 300, 120 to 310))
+    }
+
     @Test fun flussUndPassend() {
         val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
         assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })

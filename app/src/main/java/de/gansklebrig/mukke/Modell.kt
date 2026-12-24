@@ -59,6 +59,24 @@ fun listenOrdnen(l: List<Playliste>, laeufe: Map<Long, Int>): Pair<List<Playlist
 /** Welche von [neu] in einer Playlist mit [drin] noch fehlen – dasselbe Lied aus einer anderen Quelle zählt als vorhanden. */
 fun nochNichtDrin(drin: List<Titel>, neu: List<Titel>): List<Titel> { val ids = drin.mapTo(HashSet()) { it.id }; val lieder = drin.mapTo(HashSet()) { it.schluessel }; return neu.filter { ids.add(it.id) && lieder.add(it.schluessel) } }
 
+enum class Geste { NICHTS, PLAY, WEITER, ZURUECK, ENTSPERREN }
+/**
+ * Gesten auf dem Sperrbildschirm: zwei Finger nach unten, ein gezeichnetes > oder <, ein Finger nach oben. Im Zweifel nichts –
+ * lieber eine Geste wiederholen als einen Titel verlieren. [px] = Bildpunkte je dp.
+ */
+fun gesteLesen(x: List<Float>, y: List<Float>, finger: Int, px: Float): Geste {
+    if (x.size < 2) return Geste.NICHTS
+    val dx = (x.last() - x[0]) / px; val dy = (y.last() - y[0]) / px
+    if (finger == 2) return if (dy > 70 && dy > 1.5f * Math.abs(dx)) Geste.PLAY else Geste.NICHTS
+    if (finger != 1) return Geste.NICHTS
+    val rechts = (x.max() - x[0]) / px; val rechtsZurueck = (x.max() - x.last()) / px; val links = (x[0] - x.min()) / px; val linksZurueck = (x.last() - x.min()) / px
+    if (Math.abs(dy) > 45) {                                          // ein Pfeil geht hin und zurück und dabei auf- oder abwärts
+        if (rechts > 45 && rechtsZurueck > 45 && links < 30) return Geste.WEITER
+        if (links > 45 && linksZurueck > 45 && rechts < 30) return Geste.ZURUECK
+    }
+    return if (dy < -110 && -dy > 1.5f * Math.abs(dx)) Geste.ENTSPERREN else Geste.NICHTS
+}
+
 /** Dateiendung, die ein fremdes Gerät nennt, nur übernehmen, wenn es eine bekannte Musik-Endung ist – nie Pfadteile. */
 fun sichereEndung(e: String): String = e.trim().lowercase().takeIf { it in AUDIO_ENDUNGEN || it == "aif" || it == "aiff" } ?: "mp3"
 

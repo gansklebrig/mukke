@@ -30,7 +30,7 @@ class Dienst : MediaBrowserService() {
     private val sp get() = App.spieler
     private var bild: Bitmap? = null; private var bildVon = ""
     private var wach: PowerManager.WakeLock? = null; private var wlan: WifiManager.WifiLock? = null
-    private val neu: () -> Unit = { zeigen() }
+    private val neu: () -> Unit = { zeigen(); Sperre.gemeldet() }
     private val leiser = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { sp.kopfhoererAb() } }
 
     override fun onCreate() {
@@ -43,7 +43,7 @@ class Dienst : MediaBrowserService() {
         }
         sessionToken = sitzung.sessionToken
         sp.hoerer += neu
-        registerReceiver(leiser, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        registerReceiver(leiser, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); Sperre.an(this)
         wach = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mukke:ton").apply { setReferenceCounted(false) }
         @Suppress("DEPRECATION") run { wlan = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "mukke:strom").apply { setReferenceCounted(false) } }
         App.im { App.bib.laden(); App.oben { sp.wiederherstellen() } }
@@ -150,7 +150,7 @@ class Dienst : MediaBrowserService() {
     }
 
     override fun onTaskRemoved(i: Intent?) { if (!sp.spielt) { sp.pause(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
-    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
+    override fun onDestroy() { Sperre.aus(this); App.haupt.removeCallbacks(ruhe); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
 
     companion object {
         private const val KANAL = "spielt"

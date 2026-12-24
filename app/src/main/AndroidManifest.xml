@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- große Tasten auf dem Sperrbildschirm (wie die Anzeige eines Weckers); bewusst ohne „Über anderen Apps einblenden“ -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- KEIN REQUEST_INSTALL_PACKAGES – siehe Updater.kt; tools/erlaubnis-pruefen.py wacht darüber -->
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -68,6 +70,16 @@
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SperrActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:taskAffinity="" />
 
         <service
             android:name=".Dienst"
