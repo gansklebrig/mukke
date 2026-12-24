@@ -24,6 +24,7 @@ ERLAUBT = {"android.permission." + n for n in (
     "READ_MEDIA_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",      # Musik auf dem Handy (die letzten beiden nur bis Android 12 bzw. 10)
     "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE",                    # Bandcamp, Server, Drive, Update-Suche
     "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK",
+    "RECORD_AUDIO",                                                             # Testton zum Einmessen mehrerer Lautsprecher (nur auf Knopfdruck)
 )}
 # Diese machen aus einer seitlich installierten App einen Verdachtsfall – nie wieder eintragen:
 VERBOTEN = (

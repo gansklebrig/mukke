@@ -125,7 +125,56 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     private var geschrieben = 0L
     private var daempfIst = 1f
     val sitzung: Int = ctx.getSystemService(AudioManager::class.java).generateAudioSessionId()
-    private var netzStart = 0L; private var netzFrames = 0L
+    @Volatile private var uhr = NetzUhr(); private var netzSeit = 0L
+    @Volatile private var neben: Nebenweg? = null; private var zweitspur: Zweitspur? = null
+    /** So viele ms nach der Strom-Uhr spielt der zweite Weg (Handy, Kopfhörer, Bluetooth). */
+    @Volatile var lokalVerzugMs = 3600; private set
+    val lokalAn: Boolean get() = zweitspur != null
+    /** 0 = aus, 1 = Anlage gegen Handy/Bluetooth, 2 = Anlage gegen getrennt beschickte zweite, 3 = beide Wege dasselbe (gekoppelte Anlagen). */
+    @Volatile var testton = 0; private set
+    fun testtonSetzen(art: Int) = auftrag { testton = art }
+    fun lokal(an: Boolean) = auftrag { if (an && zweitspur == null) { val w = Nebenweg(uhr.gesamt); neben = w; zweitspur = Zweitspur(w) } else if (!an) { zweitspur?.schliessen(); zweitspur = null; neben = null } }
+    fun lokalVerzug(ms: Int) { lokalVerzugMs = ms.coerceIn(0, 10_000); neben?.springen() }
+    fun lokalLaut(v: Float) { zweitspur?.laut = v }
+
+    /** Der zweite Weg: spielt am Handy-Ausgang dasselbe wie die Anlage, um [lokalVerzugMs] versetzt und auf die Strom-Uhr geführt. */
+    private inner class Zweitspur(private val weg: Nebenweg) {
+        @Volatile private var zu = false; @Volatile var laut = 1f
+        init { Thread({ try { lauf() } catch (e: Throwable) { Log.e("Mukke", "Zweiter Weg", e) } }, "mukke-zweit").apply { isDaemon = true; start() } }
+        fun schliessen() { zu = true }
+        private fun lauf() {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+            val f = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
+            val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(f)
+                .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT), RATE * 8 / 4)).setTransferMode(AudioTrack.MODE_STREAM).build()
+            val b = FloatArray(960 * 2); val ts = android.media.AudioTimestamp(); var w = 0L; var an = false; var seit = 0L; var lautIst = 1f
+            try {
+                while (!zu) {
+                    val u = uhr
+                    if (!u.laeuft || u.steht) { if (an) { t.pause(); t.flush(); an = false }; Thread.sleep(15); continue }
+                    if (!an) { w = 0; seit = System.nanoTime(); t.play(); an = true }
+                    // wann wird der nächste geschriebene Frame wirklich zu hören sein? Der Zeitstempel kennt den Weg bis zum Ausgang, sonst zählt der Abspielkopf
+                    val gut = t.getTimestamp(ts) && ts.nanoTime > seit && ts.framePosition in 1..w && System.nanoTime() - ts.nanoTime < 5_000_000_000L
+                    val wann = if (gut) ts.nanoTime + (w - ts.framePosition) * 1_000_000_000L / RATE else System.nanoTime() + (w - (t.playbackHeadPosition.toLong() and 0xffffffffL)).coerceAtLeast(0) * 1_000_000_000L / RATE
+                    weg.lesen(b, 960, u.frame(wann) - (lokalVerzugMs + (sender?.versatzMs(0) ?: 0)) * (RATE / 1000.0))
+                    if (laut != lautIst) { lautIst = laut; t.setVolume(lautIst) }
+                    var ab = 0; while (ab < b.size && !zu) { val k = t.write(b, ab, b.size - ab, AudioTrack.WRITE_BLOCKING); if (k <= 0) { Log.w("Mukke", "Zweiter Weg $k"); return }; ab += k }
+                    w += 960
+                }
+            } finally { try { t.pause(); t.flush() } catch (_: Exception) { }; t.release() }
+        }
+    }
+    private val stillB = FloatArray(1920 * 2); private val tonA = FloatArray(1920 * 2); private val tonB = FloatArray(1920 * 2)
+    /** Ein Häppchen auf alle Wege, im Takt der Strom-Uhr. */
+    private fun senden(netz: Sender, b: FloatArray, n: Int, zweit: FloatArray? = null, lokal: FloatArray = b) {
+        val u = uhr; u.beginnen(System.nanoTime()); netz.geben(b, n, zweit); neben?.schreiben(lokal, n); u.geben(n)
+        val v = u.vorausMs(System.nanoTime()); if (v > 0) Thread.sleep(v)
+    }
+    private fun testSenden(netz: Sender, art: Int) {
+        val g = uhr.gesamt; val takt = if (art == 3) Testton.TAKT_GRUPPE else Testton.TAKT_ZWEI
+        Testton.fuellen(tonA, 960, g, takt, Testton.AUF); if (art == 3) { senden(netz, tonA, 960, null, stillB); return }
+        Testton.fuellen(tonB, 960, g, takt, Testton.AB); senden(netz, tonA, 960, if (art == 2) tonB else stillB, if (art == 1) tonB else stillB)
+    }
     /** So weit hängt die Anlage hinter dem Handy (ms); der Spieler misst nach. */
     @Volatile var netzVerzugMs = 4500
     /** Die Anlage ist selbst angehalten: dann keine Stille nachschieben. */
@@ -165,20 +214,20 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
         leise(80); val war = listOf(mischer.laufend, mischer.naechste)
         blendet = false; mischer.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? Spur)?.takeIf { x -> x !== s }?.schliessen() }
         spur?.let { it.pause(); it.flush(); geschrieben = 0; kopfAlt = 0; kopfPlus = 0 }
-        netzStart = 0; hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); spielt = spielen
+        hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); spielt = spielen
         if (spielen) spur?.let { it.setVolume(1f); it.play() }
     }
     fun vormerken(s: Spur?, p: Plan?) = auftrag {
         val alt = mischer.naechste?.kennung as? Spur
         if (mischer.inBlende) s?.takeIf { it !== alt }?.schliessen() else { mischer.vormerken(s?.stimme, p); if (alt !== s) alt?.schliessen() }
     }
-    fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; netzStart = 0; spur?.let { it.setVolume(1f); it.play() } } }
+    fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; spur?.let { it.setVolume(1f); it.play() } } }
     fun pause() = auftrag { if (spielt) { leise(140); spielt = false; spur?.pause() } }
     fun halt() = auftrag { spielt = false; leise(60); (mischer.laufend?.kennung as? Spur)?.schliessen(); (mischer.naechste?.kennung as? Spur)?.schliessen(); mischer.starten(null); spur?.let { it.pause(); it.flush() }; hoerMs = 0 }
     fun gain(s: Spur, g: Float) = auftrag { s.stimme.gain = g }
     fun tempoSetzen(t: Float) = auftrag { tempo = t; try { spur?.let { val lief = it.playState == AudioTrack.PLAYSTATE_PLAYING; it.playbackParams = PlaybackParams().setSpeed(t).setPitch(1f); if (!lief) it.pause() } } catch (e: Exception) { Log.w("Mukke", "Tempo", e) } }
     /** null = wieder am Handy. */
-    fun ausgabe(s: Sender?) = auftrag { sender?.takeIf { it !== s }?.schliessen(); sender = s; netzStart = 0; spur?.let { it.pause(); it.flush(); it.release() }; spur = null; kopfAlt = 0; kopfPlus = 0; if (s == null && spielt) spur = neueSpur().also { it.play() } }
+    fun ausgabe(s: Sender?) = auftrag { sender?.takeIf { it !== s }?.schliessen(); sender = s; uhr = NetzUhr(); netzSeit = System.nanoTime(); testton = 0; if (neben != null) { zweitspur?.schliessen(); zweitspur = null; neben = null }; spur?.let { it.pause(); it.flush(); it.release() }; spur = null; kopfAlt = 0; kopfPlus = 0; if (s == null && spielt) spur = neueSpur().also { it.play() } }
 
     private fun leise(ms: Int) { val t = spur ?: return; if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return; for (i in 7 downTo 0) { t.setVolume(i / 8f); Thread.sleep((ms / 8).toLong()) } }
 
@@ -192,8 +241,11 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
             try {
                 while (true) (auftraege.poll() ?: break)()
                 val netz = sender
+                if (netz != null) { if (netzStill) uhr.anhalten(System.nanoTime()) else uhr.weiter(System.nanoTime()) }
+                if (netz != null && !netzStill && testton != 0 && netz.anzahl > 0) { testSenden(netz, testton); continue }
+                if (netz != null && spielt && (netzStill || !uhr.laeuft && netz.anzahl == 0 && System.nanoTime() - netzSeit < 10_000_000_000L)) { Thread.sleep(10); continue }       // erst losspielen, wenn die Anlage zuhört – sonst fehlt der Anfang
                 if (!spielt || mischer.laufend == null) {
-                    if (netz != null && netz.anzahl > 0 && !netzStill) { java.util.Arrays.fill(b, 0f); netz.geben(b, 960); Thread.sleep(20); netzStart = 0 }       // Verbindung zur Anlage offen halten
+                    if (netz != null && netz.anzahl > 0 && !netzStill) { java.util.Arrays.fill(b, 0f); senden(netz, b, 960) }       // Verbindung zur Anlage offen halten
                     else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(1000) }
                     continue
                 }
@@ -205,17 +257,13 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                     if (e == Ereignis.UEBERGANG_FERTIG) alteSchliessen()
                 }
                 blendeMerken(); blendet = mischer.inBlende
-                if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (mischer.laufend != null) Thread.sleep(15); continue }
+                if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (netz != null && uhr.laeuft && uhr.vorausMs(System.nanoTime()) < -400) senden(netz, stillB, 960) else if (mischer.laufend != null) Thread.sleep(15); continue }
                 leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
                 for (i in 0 until n) { daempfIst += (daempfung - daempfIst) * 0.0004f; if (daempfIst != 1f) { b[2 * i] *= daempfIst; b[2 * i + 1] *= daempfIst } }
                 val bp = bildPos; for (i in 0 until n) bild[((bp + i) and (bild.size - 1L)).toInt()] = (b[2 * i] + b[2 * i + 1]) * 0.5f; bildPos = bp + n
                 var nach = 0L
                 if (netz != null) {
-                    netz.geben(b, n)
-                    if (netzStart == 0L) { netzStart = System.nanoTime(); netzFrames = 0 }
-                    netzFrames += n
-                    val voraus = netzFrames * 1000 / RATE - (System.nanoTime() - netzStart) / 1_000_000 - 900
-                    if (voraus > 0) Thread.sleep(voraus) else if (voraus < -3000) netzStart = 0
+                    senden(netz, b, n)
                     nach = netzVerzugMs * RATE / 1000L
                 } else {
                     val t = spur ?: neueSpur().also { spur = it; it.play() }

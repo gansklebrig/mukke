@@ -163,18 +163,26 @@ fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wi
     b.dazu(t); b.dazu(Regler(a, 1, 24, 6, 6, { m = it * 5; t.text = if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Minuten" }) { }); b.dazu(a.knopf("Los", true, R.drawable.i_mond) { b.zu(); a.sp.schlafen(m) }); b.zeile(R.drawable.i_note, "Nach diesem Titel anhalten", an = a.sp.schlafNachTitel) { a.sp.schlafen(-1) }; if (a.sp.schlafBis > 0 || a.sp.schlafNachTitel) b.zeile(R.drawable.i_zu, "Timer ausschalten") { a.sp.schlafen(0) }; b.zeigen() }
 
 fun boxBlatt(a: MainActivity) {
-    val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso. Die Anlage hat einige Sekunden Vorrat, darum wirken Tasten dort verzögert; Pause greift sofort. Läuft eine WiiM-Anlage, kannst du weitere dazukoppeln.")
+    val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso. Die Anlage hat einige Sekunden Vorrat, darum wirken Tasten dort verzögert; Pause greift sofort. Läuft eine Anlage, kannst du weitere und auch Bluetooth dazunehmen.")
     b.zeile(R.drawable.i_handy, "Dieses Handy", "Lautsprecher, Kopfhörer oder Bluetooth", a.sp.box == null) { if (a.sp.box != null) a.sp.ausgeben(null) }
     val feld = a.senkrecht(); val sucht = a.text("Sucht im WLAN …", 14f, F.MATT).apply { setPadding(a.dp(20), a.dp(14), a.dp(20), a.dp(14)) }; b.inhalt.addView(feld); b.inhalt.addView(sucht)
+    if (a.sp.box != null) {
+        val an = a.sp.motor.lokalAn; feld.addView(a.menueZeile(R.drawable.i_handy, "${a.sp.lokalName()} spielt mit", if (an) "zusammen mit der Anlage · tippen beendet" else "Bluetooth, Kopfhörer oder Handy zugleich mit der Anlage", an) { b.zu(); if (!an && a.sp.zweitBox != null) a.sp.zweitWeg(); a.sp.lokal(!an) })
+        if (an || a.sp.zweitBox != null || a.sp.mitspieler.isNotEmpty()) feld.addView(a.menueZeile(R.drawable.i_blende, "Gleichlauf", "messen mit Testton, Regler") { b.zu(); gleichlaufBlatt(a) })
+    }
     a.sp.box?.let { x -> feld.addView(a.menueZeile(R.drawable.i_box, x.name, "spielt gerade", true) { }); val w = a.text("", 14f, F.MATT); val halter = a.senkrecht().apply { setPadding(a.dp(20), a.dp(4), a.dp(20), 0) }; b.inhalt.addView(halter); if (x.lautstaerke.isNotEmpty()) App.im { try { val v = Dlna.lautstaerke(x); App.oben { halter.addView(w); halter.addView(Regler(a, 0, 100, v, v, { w.text = "Lautstärke $it" }) { n -> App.im { Dlna.lautstaerkeSetzen(x, n) } }) } } catch (_: Exception) { } } }
     b.zeigen()
     // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort
     val haupt = a.sp.box; val schon = HashSet<String>(); a.sp.mitspieler.mapTo(schon) { Wiim.ip(it) }
     fun zeile(x: Box): View { if (haupt == null) return a.menueZeile(R.drawable.i_box, x.name) { b.zu(); a.sp.ausgeben(x) }
+        a.sp.zweitBox?.let { y -> if (y.ort == x.ort) return a.menueZeile(R.drawable.i_box, x.name, "spielt mit, getrennt beschickt · tippen trennt", true) { b.zu(); a.sp.zweitWeg() } }
         val an = Wiim.ip(x) in schon; lateinit var z: View
         z = a.menueZeile(R.drawable.i_box, x.name, if (an) "spielt mit · tippen trennt" else "tippen: spielt mit · halten: nur hier", an) {
-            a.sp.koppeln(x, !an) { ok -> if (ok) { if (an) schon.remove(Wiim.ip(x)) else schon.add(Wiim.ip(x)); val i = feld.indexOfChild(z); if (i >= 0) { feld.removeViewAt(i); feld.addView(zeile(x), i) } } } }
+            a.sp.koppeln(x, !an) { ok -> if (ok) { if (an) schon.remove(Wiim.ip(x)) else schon.add(Wiim.ip(x)); val i = feld.indexOfChild(z); if (i >= 0) { feld.removeViewAt(i); feld.addView(zeile(x), i) } } else if (!an) { b.zu(); a.frage("Getrennt senden?", "„${x.name}“ lässt sich nicht koppeln. Mukke kann ihr einen eigenen Strom schicken; den Gleichlauf stellst du dann mit Regler oder Testton ein.", "Getrennt senden") { if (a.sp.motor.lokalAn) a.sp.lokal(false); a.sp.zweitDazu(x) } } } }
         z.setOnLongClickListener { b.zu(); a.sp.ausgeben(x); true }; return z }
+    b.zeile(R.drawable.i_plus, "Nicht dabei? Adresse eingeben", "IP-Adresse der Anlage, z. B. 192.168.0.23") { a.eingabeFeld("Adresse der Anlage", "", "192.168.0.23") { t -> a.sp.hinweis("Fragt nach …"); App.im {
+        val u = t.trim(); val orte = if (u.startsWith("http")) listOf(u) else listOf("http://$u:49152/description.xml", "http://$u:59152/description.xml", "http://$u:1400/xml/device_description.xml")
+        val x = orte.filter { imHeimnetz(it) }.firstNotNullOfOrNull { Dlna.box(it) }; App.oben { if (x == null) a.sp.hinweis("Unter dieser Adresse antwortet keine Anlage") else if (a.sp.box == null) a.sp.ausgeben(x) else { if (a.sp.motor.lokalAn) a.sp.lokal(false); a.sp.zweitDazu(x) } } } } }
     App.im { if (haupt != null) schon.addAll(Wiim.mitspieler(haupt)); var n = 0; try { Dlna.suchen { x -> n++; App.oben { if (x != a.sp.box) feld.addView(zeile(x)) } } } catch (_: Exception) { }; App.oben { sucht.text = if (n == 0) "Nichts gefunden – sind Handy und Anlage im selben WLAN?" else "" ; if (n > 0) sucht.visibility = View.GONE } }
 }
 

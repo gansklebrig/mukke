@@ -119,6 +119,21 @@ class QuellenTest {
         assertEquals(1, z.senden("Neu", listOf(Titel("lokal:1", Quelle.LOKAL, "Quak", "Frösche", "Teich", ""), Titel("lokal:2", Quelle.LOKAL, "Fehlt", "Wer", "", ""))))
     }
 
+    @Test fun zweiWegeMitEigenemVersatz() {
+        val s = Sender()
+        try {
+            fun auf(weg: Int): java.io.DataInputStream { val war = s.anzahl; val e = java.io.DataInputStream(URL(s.adresse("127.0.0.1", weg)).openStream()); e.readFully(ByteArray(44)); while (s.anzahl == war) Thread.sleep(5); return e }
+            val a = auf(0); val b = auf(1); var z = 0
+            fun gib(n: Int) { val f = FloatArray(n * 2) { (z + it / 2) / 32767f }; z += n; s.geben(f, n) }
+            fun lies(e: java.io.DataInputStream, n: Int): IntArray { val d = ByteArray(n * 4); e.readFully(d); return IntArray(n) { ((d[4 * it].toInt() and 255) or (d[4 * it + 1].toInt() shl 8)) } }
+            gib(480); assertEquals(100, lies(a, 480)[100]); assertEquals(100, lies(b, 480)[100])
+            s.versatzSetzen(1, 5); gib(480)                                    // 5 ms später: 240 Frames Stille davor
+            assertEquals(480, lies(a, 480)[0]); val x = lies(b, 720); assertEquals(0, x[0]); assertEquals(0, x[239]); assertEquals(480, x[240])
+            s.versatzSetzen(1, 2); gib(480); assertEquals(960, lies(a, 480)[0]); assertEquals(960 + 144, lies(b, 336)[0])      // 3 ms zurück: 144 Frames ausgelassen
+            val c = auf(1); assertEquals(0, lies(c, 480)[0])                   // wer neu verbindet, bekommt den Vorrat nochmal
+        } finally { s.schliessen() }
+    }
+
     @Test fun dlnaBeschreibungUndSender() {
         val x = """<root><device><friendlyName>WiiM &amp; Co</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/upnp/control/rendertransport1</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/upnp/control/rendercontrol1</controlURL></service></serviceList></device></root>"""
         val b = Dlna.beschreibung("http://192.168.0.9:49152/description.xml", x)!!; assertEquals("WiiM & Co", b.name); assertEquals("http://192.168.0.9:49152/upnp/control/rendertransport1", b.abspielen)

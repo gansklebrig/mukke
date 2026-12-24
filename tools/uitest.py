@@ -4,7 +4,7 @@ Emulator-Test für Mukke (GitHub Actions). Legt Testmusik an, startet einen nach
 bedient die App über die echte Oberfläche und liest im Protokoll (Zeilen „ECHO …“) mit.
 Bericht: <out>/BERICHT.md + Bildschirmfotos. Aufruf: python3 tools/uitest.py <out-ordner> <apk>
 """
-import http.server, json, os, re, subprocess, sys, threading, time, urllib.parse, wave
+import http.server, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request, wave
 import numpy as np
 
 PKG = "de.gansklebrig.mukke"
@@ -158,6 +158,52 @@ def fehlbedienung():
     # Erlaubnis entzogen, dann wieder da
     adb(f"pm revoke {PKG} android.permission.READ_MEDIA_AUDIO"); time.sleep(1); n = len(echos()); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(4); foto("ohne_erlaubnis"); heil("Ohne Zugriff auf die Musik starten", n); adb(f"pm grant {PKG} android.permission.READ_MEDIA_AUDIO"); frisch(); heil("Hart beendet und neu gestartet", n)
 
+class Anlage(http.server.BaseHTTPRequestHandler):
+    """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
+    log = []; daten = bytearray(); erste = 0.0; zeit = []
+    def log_message(self, *a): pass
+    def do_GET(self):
+        d = "".join(f"<service><serviceType>urn:schemas-upnp-org:service:{s}:1</serviceType><controlURL>/{s}</controlURL></service>" for s in ("AVTransport", "RenderingControl"))
+        self.aus(f"<root><device><friendlyName>Testbox</friendlyName><serviceList>{d}</serviceList></device></root>")
+    def do_POST(self):
+        k = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode(); was = self.headers.get("SOAPACTION", "").strip('"').split("#")[-1]; Anlage.log.append(was)
+        if was == "SetAVTransportURI": Anlage.url = re.search(r"<CurrentURI>(.*?)</CurrentURI>", k).group(1)
+        if was == "Play" and "Pause" not in Anlage.log[-2:-1]: threading.Thread(target=Anlage.holen, daemon=True).start()
+        self.aus("<ok><CurrentVolume>30</CurrentVolume></ok>")
+    def aus(self, s): b = s.encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    @staticmethod
+    def holen():
+        u = urllib.parse.urlparse(Anlage.url); p = run(f"adb forward tcp:0 tcp:{u.port}").strip().splitlines()[-1]; Anlage.daten = bytearray(); Anlage.erste = 0.0
+        try:
+            r = urllib.request.urlopen(f"http://127.0.0.1:{p}{u.path}", timeout=60); r.read(44)
+            while True:
+                x = r.read(3840)
+                if not x: break
+                Anlage.erste = Anlage.erste or time.time(); Anlage.daten += x
+        except Exception as x: print("Anlage: Strom zu Ende", x, flush=True)
+    @staticmethod
+    def vorrat(): return len(Anlage.daten) / 192000 - (time.time() - Anlage.erste)
+def teil(s, x=None):
+    m = re.search(rf'(?:text|content-desc)="[^"]*{re.escape(s)}[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x or baum()); return m
+def anlagen():
+    """Spielen auf einer WLAN-Anlage, zweiter Weg übers Handy, Testton."""
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4540), Anlage); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig")
+    if not pruefe("Anlage per Adresse gefunden und Strom kommt an", bool(warte("Spielt auf Testbox", 15, n)) and (time.sleep(6) or len(Anlage.daten) > 500000), f"{len(Anlage.daten)} Bytes, {Anlage.log}"): return
+    a = Anlage.vorrat(); m = finde("Nächster Titel", letzte=True)
+    for i in range(5): m and tippe(m); time.sleep(1.5)
+    time.sleep(2); c = Anlage.vorrat(); pruefe("Titelwechsel vergrößern die Verzögerung der Anlage nicht", abs(c - a) < 0.35, f"Vorrat {a:.2f} s → {c:.2f} s")
+    w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2]; pruefe("Auf der Anlage kommt wirklich Musik an", w.size > 48000 and np.abs(w[-48000 * 3:].astype(int)).max() > 500)
+    klick("Anlage"); time.sleep(1.5); m = teil("spielt mit"); foto("anlage_wege")
+    if pruefe("Handy/Bluetooth lässt sich dazunehmen", bool(m)): tippe(m); time.sleep(3)
+    klick("Anlage"); time.sleep(1.5); n = len(echos()); klick("Gleichlauf"); time.sleep(1); foto("gleichlauf"); klick("+50"); klick("Testton nach Gehör an oder aus"); time.sleep(15); foto("testton")
+    w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2][-48000 * 13:].astype(float); t = np.arange(5760) / 48000; d = 0.12; ton = np.hanning(5760) * np.sin(2 * np.pi * (800 * t + 5200 * t * t / (2 * d)))
+    k = np.abs(np.fft.irfft(np.fft.rfft(w, 1 << 20) * np.conj(np.fft.rfft(ton, 1 << 20)))[: w.size]); o1 = int(k.argmax()); k2 = k.copy(); k2[max(0, o1 - 9000): o1 + 9000] = 0; o2 = int(k2.argmax())
+    pruefe("Testton kommt im Takt auf der Anlage an", abs(abs(o1 - o2) - 288000) < 3, f"Abstand {abs(o1 - o2) / 48:.2f} ms, Stärke {k[o1]:.0f}/{k[o2]:.0f}")
+    klick("Testton nach Gehör an oder aus"); klick("Mit Testton messen"); time.sleep(2); foto("mikrofon"); (finde("While using the app") and klick("While using the app")); time.sleep(6); foto("messen"); pruefe("Messen läuft, ohne etwas zu erfinden", "Hört zu" in baum()); zurueck(); time.sleep(1); heil("Gleichlauf und Mikrofon", n)
+    klick("Pause", letzte=True); time.sleep(4); v = len(Anlage.daten); time.sleep(3); pruefe("Pause hält auch die Anlage an", "Pause" in Anlage.log and len(Anlage.daten) - v < 200000, f"{len(Anlage.daten) - v} Bytes in 3 s"); klick("Abspielen", letzte=True); time.sleep(4); c = Anlage.vorrat() + 0
+    klick("Anlage"); klick("Dieses Handy"); time.sleep(2); pruefe("Zurück aufs Handy", "Stop" in Anlage.log[2:]); heil("Anlagen insgesamt", n); zurueck()
+
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
@@ -265,6 +311,7 @@ def main():
         # App ganz weg: das Widget muss sie wieder wecken
         adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
 
+    anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen
     for saat in (7, 21, 99):

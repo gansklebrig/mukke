@@ -80,6 +80,14 @@ Mehrere Anlagen: Läuft schon eine WiiM-Anlage, tippst du im Blatt „Anlage“ 
 
 Die Anlage hat immer ein paar Sekunden Vorrat; darum kommt ein Titelwechsel dort verzögert an. Pause greift sofort, und Anzeige und Klangbild richten sich nach dem, was die Anlage gerade wirklich spielt.
 
+### Gleichlauf mehrerer Lautsprecher
+
+- **Bluetooth und WLAN zugleich:** Erst die WLAN-Anlage wählen, dann im selben Blatt „… spielt mit“ antippen. Der Handy-Ausgang (Bluetooth, Kopfhörer oder Lautsprecher) spielt dann dasselbe, passend verzögert.
+- **Messen:** „Anlage › Gleichlauf › Mit Testton messen“. Beide Lautsprecher zwitschern alle sechs Sekunden, das Handy hört zu und stellt den Unterschied ein. Stehen sie in verschiedenen Räumen, erst zum einen, dann zum anderen gehen. Das Mikrofon wird nur dabei benutzt, aufgenommen wird nichts.
+- **Nach Gehör:** „Testton nach Gehör“ einschalten und den Regler schieben, bis nur noch ein Ton zu hören ist. Der Wert wird je Kombination gemerkt. Nach einem neuen Start der Anlage kann er etwas abweichen; dann kurz neu messen.
+- **Zwei gekoppelte WiiM:** Sie halten den Takt selbst. Mukke misst, welche später dran ist (Handy erst an die eine, dann an die andere halten). Ausgeglichen wird das in der WiiM-Home-App: Geräte › Zahnrad › Sync Audio. Fehlt der Punkt, hilft „Getrennt senden“: Dann bekommt die zweite Anlage einen eigenen Strom und einen Regler in Mukke.
+- **Anlage wird nicht gefunden:** „Nicht dabei? Adresse eingeben“ und die IP-Adresse eintippen.
+
 Download-Qualität: Einstellungen › Offline und Daten › „Download-Qualität“ (Standard MP3 320).
 
 ## Android Auto

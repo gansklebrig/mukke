@@ -27,6 +27,47 @@ fun beat(bpm: Double, s: Double, versatz: Double = 0.0): FloatArray {
 fun analysiere(d: FloatArray): Angaben { val a = Analyse(d.size / 2 * 1000L / RATE); var p = 0; while (p < d.size) { val n = minOf(8192, d.size - p); a.dazu(d.copyOfRange(p, p + n), n / 2); p += n }; return a.fertig() }
 
 class KlangTest {
+    // ---- Gleichlauf ----
+    @Test fun netzUhrHaeltDenVorratKonstant() {
+        val u = NetzUhr(); var t = 5_000_000_000L; u.beginnen(t)
+        fun vorrat() = u.gesamt * 1000 / RATE - (t - u.start) / 1_000_000
+        fun laufen(ms: Long) { val bis = t + ms * 1_000_000; while (t < bis) { u.geben(960); val v = u.vorausMs(t); if (v > 0) t += v * 1_000_000 else t += 200_000 } }
+        laufen(5000); assertTrue("Vorrat ${vorrat()}", vorrat() in 860..950)
+        repeat(8) { u.anhalten(t); t += 7_000_000_000L; u.weiter(t); laufen(2000) }        // acht Pausen: früher +0,9 s je Pause
+        assertTrue("Vorrat ${vorrat()}", vorrat() in 860..950)
+    }
+
+    @Test fun nebenwegFolgtDerUhrOhneZuSpringen() {
+        val w = Nebenweg(0); val b = FloatArray(1920); var g = 0L; val aus = FloatArray(1920)
+        fun fuellen(bis: Long) { while (g < bis) { for (i in 0 until 960) { val v = Math.sin((g + i) * 2 * Math.PI * 100 / RATE).toFloat() * 0.5f; b[2 * i] = v; b[2 * i + 1] = v }; w.schreiben(b, 960); g += 960 } }
+        val z = java.util.Random(3); var soll = 0.0; var alt = 0f; var ruck = 0f; var ab = 0.0; val drift = 1.00008       // 80 ppm Uhren-Unterschied, ±4 ms Zittern
+        for (k in 0 until 9000) { fuellen((soll + 48000 * 4).toLong()); w.lesen(aus, 960, soll + z.nextGaussian() * 60)
+            for (i in 0 until 960) { val v = aus[2 * i]; if (k > 0) ruck = maxOf(ruck, Math.abs(v - alt)); alt = v }
+            if (k > 1000) { val s = Math.sin(soll * 2 * Math.PI * 100 / RATE) * 0.5; ab = maxOf(ab, Math.abs(aus[0] - s)) }
+            soll += 960 * drift }
+        assertTrue("Ruck $ruck", ruck < 0.02f); assertTrue("Abweichung $ab", ab < 0.18)              // 0,18 am 100-Hz-Ton sind rund 0,6 ms
+        w.lesen(aus, 960, g + 100.0); assertTrue(aus.all { it == 0f })                                // noch nicht da: Stille statt Müll
+    }
+
+    private fun raum(laut: FloatArray, versatz: Double, weg: Float, echo: Boolean, aus: FloatArray) {
+        for ((d, v) in if (echo) listOf(0 to 1f, 700 to 0.8f, 1500 to -0.5f, 2900 to 0.35f) else listOf(0 to 1f)) { val s = versatz + d; val g = Math.floor(s).toInt(); for (i in aus.indices) if (i - g in laut.indices) aus[i] += laut[i - g] * v * weg }
+    }
+    @Test fun messungFindetDenVersatzImLautenRaum() {
+        val n = RATE * 26; val a = FloatArray(n * 2); val b = FloatArray(n * 2); Testton.fuellen(a, n, 0, Testton.TAKT_ZWEI, Testton.AUF); Testton.fuellen(b, n, 0, Testton.TAKT_ZWEI, Testton.AB)
+        val ma = FloatArray(n) { a[2 * it] }; val mb = FloatArray(n) { b[2 * it] }
+        for ((va, vb) in listOf(4000.0 to 9000.0, 30000.0 to 1200.0, 500.0 to 120500.0)) {
+            val x = FloatArray(n); raum(ma, va, 0.25f, true, x); raum(mb, vb, 0.08f, true, x); val z = java.util.Random(1); for (i in x.indices) x[i] += (z.nextGaussian() * 0.03).toFloat()
+            val m = Messung(Testton.TAKT_ZWEI, listOf(Testton.AUF, Testton.AB)); var i = 0; while (i < n) { val k = minOf(1237, n - i); m.dazu(x.copyOfRange(i, i + k), k, 7e9 + i); i += k }
+            val ms = m.spaeterMs(m.lage(0)!!, m.lage(1)!!); assertEquals((vb - va) * 1000 / RATE, ms, 0.5)
+        }
+        val still = Messung(Testton.TAKT_ZWEI, listOf(Testton.AUF, Testton.AB)); val z = java.util.Random(5); still.dazu(FloatArray(n) { (z.nextGaussian() * 0.1).toFloat() }, n, 0.0); assertTrue(still.lage(0) == null && still.lage(1) == null)
+    }
+    @Test fun gekoppelteAnlagenNacheinanderMessen() {
+        val n = RATE * 12; val a = FloatArray(n * 2); Testton.fuellen(a, n, 0, Testton.TAKT_GRUPPE, Testton.AUF); val ma = FloatArray(n) { a[2 * it] }
+        fun stelle(nahA: Float, nahB: Float): Double { val x = FloatArray(n); raum(ma, 5000.0, nahA, true, x); raum(ma, 5000.0 + 62 * 48, nahB, true, x); val m = Messung(Testton.TAKT_GRUPPE, listOf(Testton.AUF)); m.dazu(x, n, 0.0); return m.lage(0)!! }
+        val m = Messung(Testton.TAKT_GRUPPE, listOf(Testton.AUF)); assertEquals(62.0, m.spaeterMs(stelle(0.3f, 0.05f), stelle(0.04f, 0.3f)), 0.5)
+    }
+
     private fun alles(m: Mischer, block: Int = 960): Pair<FloatArray, List<Pair<Int, Ereignis>>> {
         val aus = ArrayList<Float>(); val e = ArrayList<Pair<Int, Ereignis>>(); val b = FloatArray(block * 2)
         for (i in 0 until 100000) { val n = m.rendern(b, block) { e += Pair(aus.size / 2, it) }; for (k in 0 until n * 2) aus.add(b[k]); if (m.laufend == null) break }

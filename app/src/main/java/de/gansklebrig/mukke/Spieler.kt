@@ -67,13 +67,15 @@ class Spieler(private val ctx: Context) {
         val t = titel ?: schlange.jetzt ?: return
         if (spur == null) { starten(wartetPos.takeIf { it > 0 && t.id == titel?.id }, true); return }
         if (!fokus()) return
-        spielt = true; motor.spielen(); Dienst.sicherstellen(ctx); melden()
+        spielt = true; motor.spielen(); Dienst.sicherstellen(ctx); melden(); boxWeiter()
+    }
+    private fun boxWeiter() {
         // nach kurzer Pause macht die Anlage einfach weiter; nach langer hat sie die Verbindung meist abgebaut, dann neu starten
-        box?.let { b -> if (motor.netzStill) { motor.netzStill = false; if (android.os.SystemClock.elapsedRealtime() - boxPause > 25_000) ausgeben(b) else App.im { try { Dlna.weiter(b) } catch (_: Exception) { App.haupt.post { if (box == b) ausgeben(b) } } } } }
+        box?.let { b -> if (motor.netzStill) { motor.netzStill = false; if (android.os.SystemClock.elapsedRealtime() - boxPause > 25_000) ausgeben(b) else App.im { try { Dlna.weiter(b); zweitBox?.let { Dlna.weiter(it) } } catch (_: Exception) { App.haupt.post { if (box == b) ausgeben(b) } } } } }
     }
     fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false else motor.pause(); merken(); melden()
         // die Anlage selbst anhalten: sonst spielt sie erst ihren Vorrat von einigen Sekunden zu Ende
-        box?.let { b -> motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b) } catch (_: Exception) { motor.netzStill = false } } } }
+        box?.let { b -> motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b); zweitBox?.let { Dlna.pause(it) } } catch (_: Exception) { motor.netzStill = false } } } }
     fun naechster() = langerSprung { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
     fun zurueck() = langerSprung { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
     fun springe(ms: Long) {
@@ -146,7 +148,7 @@ class Spieler(private val ctx: Context) {
         if (pos == null && e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L) App.bib.stelle(t.id).let { if (it > 60_000) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
         titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
         naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
-        if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx) }
+        if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter() }
         melden()
         App.eilig.execute {
             try {
@@ -270,6 +272,33 @@ class Spieler(private val ctx: Context) {
             App.haupt.post { if (f == null) { mitspieler = if (an) mitspieler.filter { it.ort != b.ort } + b else mitspieler.filter { it.ort != b.ort }; hinweis(if (an) "${b.name} spielt mit" else "${b.name} ist wieder für sich") } else hinweis(f); fertig(f == null); melden() }
         }
     }
+    // ---- Mehrere Wege zugleich: Handy/Bluetooth oder eine getrennt beschickte zweite Anlage ----
+    /** Zweite Anlage mit eigenem Strom und eigenem Versatz (nicht über die WiiM-Kopplung). */
+    var zweitBox: Box? = null; private set
+    var zweitVersatzMs = 0; private set
+    private fun merkName(art: String): String = "$art|${box?.name}|${if (art == "lokal") lokalName() else zweitBox?.name}".replace('=', ' ').replace('\n', ' ')
+    private fun gemerkt(art: String): Int? { val n = merkName(art) + "="; return e.gleichlauf.split('\n').firstOrNull { it.startsWith(n) }?.substring(n.length)?.toIntOrNull() }
+    private fun versatzMerken(art: String, ms: Int) { val n = merkName(art) + "="; e.gleichlauf = (listOf("$n$ms") + e.gleichlauf.split('\n').filter { it.isNotEmpty() && !it.startsWith(n) }).take(30).joinToString("\n") }
+    fun lokalName(): String = geraet()?.productName?.toString() ?: "Handy"
+    /** Handy, Kopfhörer oder Bluetooth-Box spielen zusätzlich zur Anlage. */
+    fun lokal(an: Boolean) {
+        if (an && box == null) return
+        motor.lokal(an); if (an) { motor.lokalVerzug(gemerkt("lokal") ?: (motor.netzVerzugMs - NetzUhr.VORLAUF.toInt())); hinweis("${lokalName()} spielt mit – unter „Gleichlauf“ abstimmen") } else hinweis("Nur noch auf ${box?.name}"); melden()
+    }
+    fun lokalVersatz(ms: Int) { motor.lokalVerzug(ms); versatzMerken("lokal", motor.lokalVerzugMs) }
+    private fun zweitVerteilen() { motor.sender?.let { it.versatzSetzen(0, maxOf(0, -zweitVersatzMs)); it.versatzSetzen(1, maxOf(0, zweitVersatzMs)) } }
+    fun zweitVersatz(ms: Int) { zweitVersatzMs = ms.coerceIn(-3000, 3000); zweitVerteilen(); versatzMerken("zweit", zweitVersatzMs) }
+    fun zweitDazu(b: Box) {
+        val s = motor.sender ?: return; if (box == null) return
+        zweitBox = b; zweitVersatzMs = gemerkt("zweit") ?: 0; zweitVerteilen(); melden()
+        App.im { try { val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN"); Dlna.starten(b, s.adresse(ip, 1)); App.haupt.post { hinweis("${b.name} spielt mit – unter „Gleichlauf“ abstimmen") } }
+            catch (x: Exception) { App.haupt.post { if (zweitBox == b) { zweitBox = null; zweitVersatzMs = 0; zweitVerteilen() }; hinweis("${b.name} antwortet nicht"); melden() } } }
+    }
+    fun zweitWeg() { val b = zweitBox ?: return; zweitBox = null; zweitVersatzMs = 0; zweitVerteilen(); App.im { Dlna.anhalten(b) }; hinweis("${b.name} ist wieder für sich"); melden() }
+    /** Testton statt Musik; danach geht die Musik dort weiter, wo sie war. */
+    fun testton(art: Int) { if (box == null) return; if (art != 0 && motor.netzStill) { motor.netzStill = false; val b = box!!; App.im { try { Dlna.weiter(b); zweitBox?.let { Dlna.weiter(it) } } catch (_: Exception) { } } }
+        if (art != 0) Dienst.sicherstellen(ctx); motor.testtonSetzen(art); if (art == 0 && !spielt && box != null && !motor.netzStill) { val b = box!!; motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b); zweitBox?.let { Dlna.pause(it) } } catch (_: Exception) { motor.netzStill = false } } } }
+
     private var boxFrage = 0L; private var boxPause = 0L
     /** Misst, wie weit die Anlage hinter dem Handy ist, damit Anzeige und Klangbild zum Gehörten passen. */
     private fun boxMessen() {
@@ -279,15 +308,16 @@ class Spieler(private val ctx: Context) {
 
     fun ausgeben(b: Box?) {
         val alt = box; val mit = mitspieler; val gleich = alt != null && alt.ort == b?.ort; box = b; motor.netzStill = false
-        if (!gleich) { mitspieler = emptyList(); motor.netzVerzugMs = 4500 }
+        val zweit = zweitBox; val lokalWar = gleich && motor.lokalAn; val lokalMs = motor.lokalVerzugMs
+        if (!gleich) { mitspieler = emptyList(); motor.netzVerzugMs = 4500; if (zweit != null) { zweitBox = null; zweitVersatzMs = 0; App.im { Dlna.anhalten(zweit) } } }
         if (alt != null && mit.isNotEmpty() && !gleich) App.im { try { Wiim.befehl(Wiim.ip(alt), "multiroom:Ungroup") } catch (_: Exception) { } }
         if (b == null) { motor.ausgabe(null); alt?.let { App.im { Dlna.anhalten(it) } }; melden(); return }
         App.im {
             try {
                 val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN")
-                val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); alt?.takeIf { it != b }?.let { Dlna.anhalten(it) }
+                val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); if (gleich) App.haupt.post { if (zweit != null) zweitDazu(zweit); if (lokalWar) { motor.lokal(true); motor.lokalVerzug(lokalMs) } }; alt?.takeIf { it != b }?.let { Dlna.anhalten(it) }
                 App.haupt.post { hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
-            } catch (x: Exception) { App.haupt.post { box = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
+            } catch (x: Exception) { App.haupt.post { box = null; zweitBox = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
         }
         melden()
     }
@@ -298,13 +328,15 @@ class Spieler(private val ctx: Context) {
         .setAcceptsDelayedFocusGain(false).setOnAudioFocusChangeListener({ c ->
             when (c) {
                 AudioManager.AUDIOFOCUS_LOSS -> { hatFokus = false; if (box == null) pause() }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (spielt && box == null) { pause(false); fokusWieder = true }
-                AudioManager.AUDIOFOCUS_GAIN -> if (fokusWieder) { fokusWieder = false; weiter() }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if (box != null) motor.lokalLaut(0f) else if (c != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { } else if (spielt && box == null) { pause(false); fokusWieder = true }
+                AudioManager.AUDIOFOCUS_GAIN -> if (box != null) motor.lokalLaut(1f) else if (fokusWieder) { fokusWieder = false; weiter() }
             } }, App.haupt).build()
     private fun fokus(): Boolean { if (hatFokus) return true; hatFokus = am.requestAudioFocus(anfrage) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; if (!hatFokus) hinweis("Gerade nutzt eine andere App den Ton"); return hatFokus }
     private fun fokusLos() { am.abandonAudioFocusRequest(anfrage); hatFokus = false }
-    fun kopfhoererAb() { if (box == null && spielt) pause() }
-    fun ausgangName(): String = box?.name ?: am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* BLE */) }?.productName?.toString() ?: "Handy"
+    // Bluetooth weg: nicht plötzlich über den Handy-Lautsprecher weiterspielen
+    fun kopfhoererAb() { if (box == null && spielt) pause() else if (box != null && motor.lokalAn) lokal(false) }
+    fun ausgangName(): String = box?.let { b -> b.name + (zweitBox?.let { " + ${it.name}" } ?: "") + (if (motor.lokalAn) " + ${lokalName()}" else "") } ?: lokalName()
+    private fun geraet() = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* BLE */) }
 }
 
 fun zeitText(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }

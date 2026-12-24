@@ -165,7 +165,11 @@ class MainActivity : Activity() {
 
     // ---- Berechtigungen ----
     fun darfFragen() { requestPermissions(if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else if (Build.VERSION.SDK_INT == 29) arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 1) }
+    private var mikroDann: ((Boolean) -> Unit)? = null
+    /** Mikrofon nur fürs Einmessen, und nur wenn man es dort antippt. */
+    fun mikroFragen(dann: (Boolean) -> Unit) { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) dann(true) else { mikroDann = dann; requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7) } }
     override fun onRequestPermissionsResult(code: Int, was: Array<out String>, erg: IntArray) {
+        if (code == 7) { mikroDann?.invoke(erg.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED); mikroDann = null; return }
         if (bib.darf()) App.im { bib.laden(); bib.lokalLesen(); bib.melden() }
         else if (was.isNotEmpty() && !shouldShowRequestPermissionRationale(was[0])) startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         oben()?.auffrischen()

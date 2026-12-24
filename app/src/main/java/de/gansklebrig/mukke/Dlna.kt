@@ -76,11 +76,18 @@ object Dlna {
  */
 class Sender {
     private val server = ServerSocket(0)
-    private val hoerer = CopyOnWriteArrayList<ArrayBlockingQueue<ByteArray>>()
+    /** Ein Zuhörer: [weg] 0 = die Hauptanlage, 1 = eine zweite, die getrennt beschickt wird und ihren eigenen Versatz hat. */
+    private class Hoerer(val weg: Int) { val q = ArrayBlockingQueue<ByteArray>(200); var versatz = 0 }
+    private val hoerer = CopyOnWriteArrayList<Hoerer>()
+    private val verlauf = arrayOf(ArrayDeque<ByteArray>(), ArrayDeque<ByteArray>()); private val riegel = Object()
+    private val versatz = java.util.concurrent.atomic.AtomicIntegerArray(2)
+    /** Verzögert einen Weg um [ms] (nie weniger als 0); wirkt sofort auf den laufenden Strom. */
+    fun versatzSetzen(weg: Int, ms: Int) = versatz.set(weg, ms.coerceIn(0, 8000) * (RATE / 1000))
+    fun versatzMs(weg: Int) = versatz.get(weg) / (RATE / 1000)
     @Volatile private var zu = false
     val wort: String = java.lang.Long.toHexString(java.security.SecureRandom().nextLong())
     val port: Int get() = server.localPort
-    fun adresse(ip: String) = "http://$ip:$port/$wort/mukke.wav"
+    fun adresse(ip: String, weg: Int = 0) = "http://$ip:$port/$wort/${if (weg == 0) "" else "$weg/"}mukke.wav"
     val anzahl: Int get() = hoerer.size
     /** Frames, die an die Anlage gingen (seit sie zuhört). */
     @Volatile var gesendet = 0L; private set
@@ -99,8 +106,10 @@ class Sender {
                 "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n\r\n").toByteArray())
             if (erste.startsWith("HEAD")) { aus.flush(); return@use }
             aus.write(wavKopf()); aus.flush()
-            val q = ArrayBlockingQueue<ByteArray>(200); hoerer += q
-            try { while (!zu) { val b = q.poll(2, TimeUnit.SECONDS) ?: continue; aus.write(b); if (q.isEmpty()) aus.flush() } } finally { hoerer -= q }
+            val h = Hoerer(if (erste.contains("/$wort/1/")) 1 else 0)
+            // wer dazukommt (oder nach dem Anklopfen neu verbindet), bekommt denselben Vorrat wie alle – sonst hinge er anders
+            synchronized(riegel) { var n = 0L; for (b in verlauf[h.weg]) { h.q.offer(b); n += b.size / 4 }; if (h.weg == 0) gesendet = n; hoerer += h }
+            try { while (!zu) { val b = h.q.poll(2, TimeUnit.SECONDS) ?: continue; aus.write(b); if (h.q.isEmpty()) aus.flush() } } finally { hoerer -= h }
         } catch (_: IOException) { }
     }
 
@@ -110,13 +119,21 @@ class Sender {
         return b.array()
     }
 
-    fun geben(f: FloatArray, frames: Int) {
-        if (hoerer.isEmpty()) return
-        gesendet += frames
-        val b = ByteArray(frames * 4)
-        for (i in 0 until frames * 2) { val v = (f[i] * 32767f).coerceIn(-32768f, 32767f).toInt(); b[2 * i] = v.toByte(); b[2 * i + 1] = (v shr 8).toByte() }
-        for (h in hoerer) if (!h.offer(b)) { h.poll(); h.offer(b) }
+    /** [f] an die Hauptanlage, [zweit] an die getrennt beschickte (sonst dasselbe). */
+    fun geben(f: FloatArray, frames: Int, zweit: FloatArray? = null) {
+        val a = bytes(f, frames); val b = if (zweit == null) a else bytes(zweit, frames)
+        synchronized(riegel) {
+            for ((w, x) in arrayOf(a, b).withIndex()) { val v = verlauf[w]; v.addLast(x); var n = v.sumOf { it.size }; while (n - v.first().size > RATE * 4 * 9 / 10) n -= v.removeFirst().size }
+            for (h in hoerer) {
+                val x = if (h.weg == 0) a else b; val soll = versatz.get(h.weg); var um = soll - h.versatz; var stueck = x
+                if (um > 0) { h.versatz = soll; raus(h, ByteArray(um * 4)) }                                          // später: Stille davor
+                else if (um < 0) { um = minOf(-um, frames); h.versatz -= um; stueck = x.copyOfRange(um * 4, x.size) }    // früher: ein Stück auslassen
+                if (stueck.isNotEmpty()) raus(h, stueck)
+            }
+        }
     }
+    private fun raus(h: Hoerer, b: ByteArray) { if (h.weg == 0) gesendet += b.size / 4; if (!h.q.offer(b)) { h.q.poll(); h.q.offer(b) } }
+    private fun bytes(f: FloatArray, frames: Int): ByteArray { val b = ByteArray(frames * 4); for (i in 0 until frames * 2) { val v = (f[i] * 32767f).coerceIn(-32768f, 32767f).toInt(); b[2 * i] = v.toByte(); b[2 * i + 1] = (v shr 8).toByte() }; return b }
 
     fun schliessen() { zu = true; try { server.close() } catch (_: IOException) { } }
 }
