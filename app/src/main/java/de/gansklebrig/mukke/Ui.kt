@@ -134,12 +134,15 @@ class Blatt(private val a: Activity, titel: String, info: String = "") {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val kopf = a.senkrecht(View(a).apply { background = flaeche(F.LINIE, a.dp(2).toFloat()); layoutParams = lp(a.dp(36), a.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = a.dp(14) } },
             a.text(titel, 18f, F.HELL, MITTEL, 2)).apply { setPadding(a.dp(20), a.dp(10), a.dp(20), a.dp(10)); if (info.isNotEmpty()) addView(a.text(info, 13f, F.MATT).apply { setLineSpacing(0f, 1.15f) }, lp(VOLL, SOVIEL, o = a.dp(5))) }
-        val rolle = object : ScrollView(a) { override fun onMeasure(b: Int, h: Int) = super.onMeasure(b, View.MeasureSpec.makeMeasureSpec((a.resources.displayMetrics.heightPixels * 0.72f).toInt(), View.MeasureSpec.AT_MOST)) }.apply { addView(inhalt); isVerticalScrollBarEnabled = false }
+        val rolle = object : ScrollView(a) { override fun onMeasure(b: Int, h: Int) { val m = (a.resources.displayMetrics.heightPixels * 0.72f).toInt(); super.onMeasure(b, View.MeasureSpec.makeMeasureSpec(if (View.MeasureSpec.getMode(h) == View.MeasureSpec.UNSPECIFIED) m else minOf(m, View.MeasureSpec.getSize(h)), View.MeasureSpec.AT_MOST)) } }.apply { addView(inhalt); isVerticalScrollBarEnabled = false }
         val r = a.dp(22).toFloat()
         val ganz = a.senkrecht(kopf, rolle).apply { background = GradientDrawable().apply { setColor(F.FLAECHE); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) } }
-        ganz.setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") v.setPadding(0, 0, 0, i.systemWindowInsetBottom); i }
-        d.setContentView(ganz)
-        d.window!!.apply { setBackgroundDrawable(ColorDrawable(0)); setGravity(Gravity.BOTTOM); setLayout(VOLL, SOVIEL); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.6f); setWindowAnimations(R.style.BlattAnim); navigationBarColor = F.FLAECHE
+        // Das Fenster füllt den Bildschirm, das Blatt sitzt unten darin: Nur so ist sicher bekannt, wie hoch die Tastatur ist, und nichts verschwindet dahinter
+        ganz.isClickable = true
+        val huelle = android.widget.FrameLayout(a).apply { addView(ganz, android.widget.FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); setOnClickListener { d.cancel() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") run { val u = i.systemWindowInsetBottom; val tastatur = u > a.resources.displayMetrics.heightPixels / 5; v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, if (tastatur) u else 0); ganz.setPadding(0, 0, 0, if (tastatur) 0 else u) }; i } }
+        d.setContentView(huelle)
+        d.window!!.apply { setBackgroundDrawable(ColorDrawable(0)); setLayout(VOLL, VOLL); if (android.os.Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.6f); setWindowAnimations(R.style.BlattAnim); navigationBarColor = F.FLAECHE
             @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
         d.setCanceledOnTouchOutside(true)
     }
