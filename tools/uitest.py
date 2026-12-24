@@ -149,7 +149,7 @@ def fehlbedienung():
     for d in (1, 0, 3, 0): adb(f"settings put system user_rotation {d}"); time.sleep(1.2)
     adb("input keyevent 3"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1.5); heil("Drehen und Weglegen mit offenem Blatt", n); zurueck(2)
     # leere und unsinnige Eingaben
-    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); klick("Neue leere Playlist"); time.sleep(1.5); foto("eingabe"); m = finde("Fertig"); da = "mInputShown=true" in adb("dumpsys input_method"); pruefe("Tastatur verdeckt den Knopf nicht", bool(m) and da and int(m.groups()[-1]) < 1560, f"{da} {m and m.groups()}"); adb("input keyevent 66"); time.sleep(1); pruefe("Playlist ohne Namen wird nicht angelegt", bool(finde("Fertig"))); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); adb("settings put secure show_ime_with_hard_keyboard 1"); klick("Neue leere Playlist"); time.sleep(2.5); foto("eingabe"); m = finde("Fertig"); da = "mInputShown=true" in adb("dumpsys input_method"); pruefe("Tastatur verdeckt den Knopf nicht", bool(m) and da and int(m.groups()[-1]) < 1560, f"{da} {m and m.groups()}"); adb("settings put secure show_ime_with_hard_keyboard 0"); adb("input keyevent 66"); time.sleep(1); pruefe("Playlist ohne Namen wird nicht angelegt", bool(finde("Fertig"))); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
     start(); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); foto("server_da"); klick("Verbindung entfernen"); time.sleep(1); pruefe("Trennen fragt vorher nach", bool(finde("Heimserver trennen?"))); klick("Abbrechen"); zurueck(); time.sleep(1); pruefe("Heimserver nach „Abbrechen“ noch da", bool(finde("Heimserver")))
     # kein Netz: Server-Titel antippen
     adb("cmd connectivity airplane-mode enable"); time.sleep(3); n = len(echos()); klick("Suche"); time.sleep(1); adb("input text lied"); time.sleep(2); m = finde("Zweitlied von Netzdachs"); m and tippe(m); time.sleep(5); foto("ohne_netz"); heil("Ohne Netz bedienen", n); adb("cmd connectivity airplane-mode disable"); time.sleep(4)
@@ -212,6 +212,12 @@ def anlagen():
     klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig"); time.sleep(5); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
     klick("Anlage"); klick("Dieses Handy"); time.sleep(2); time.sleep(4); pruefe("Zurück aufs Handy", not Anlage.an, str(Anlage.log[-4:])); heil("Anlagen insgesamt", n); zurueck()
 
+def wlan():
+    """Der Emulator verliert gern sein WLAN; Mukke lädt dann absichtlich nichts."""
+    for i in range(4):
+        if "Wifi is connected" in adb("cmd wifi status"): return True
+        adb("svc wifi disable"); time.sleep(2); adb("svc wifi enable"); time.sleep(12)
+    print("WLAN fehlt: " + adb("cmd wifi status")[:300], flush=True); return False
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
@@ -271,6 +277,7 @@ def main():
         for was in ("Lieblingsalbum", "Kein Lieblingsalbum mehr"):
             ziel = [z for z in vor if 0 <= z[1] < 700]; adb(f"input tap {ziel[0][1] + 120} {y}"); time.sleep(1.5); klick(was); zurueck(); time.sleep(2.5); nach = reihe(); foto("reihe_" + ("mit_herz" if was[0] == "L" else "ohne_herz"))
             pruefe("Nichts springt nach „" + was + "“", bool(vor) and nach == vor, f"{vor} → {nach}")
+    wlan()
     # Heimserver
     adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); start(); pruefe("Heimserver steht nicht auf Start, solange er nicht eingerichtet ist", not finde("Heimserver") and not finde("Online-Drive")); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); time.sleep(1)
     for f, t in (("Adresse, z. B. 192.168.0.42:4533", "10.0.2.2:4533"), ("Benutzername", "gans"), ("Passwort", "geheim")):
