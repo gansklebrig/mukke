@@ -103,7 +103,7 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
 
 fun soundCloudBlatt(a: MainActivity, link: () -> Unit) { val e = a.e
     val b = Blatt(a, "SoundCloud", if (ScSitzung.verbunden) "Verbunden als ${e.scName}" else "Mit Artist Pro legst du auf SoundCloud eine App an und trägst dort als Redirect URI „${SoundCloud.RUECK}“ ein. Client ID und Secret bleiben verschlüsselt auf diesem Handy.")
-    if (ScSitzung.verbunden) { b.zeile(R.drawable.i_play, "SoundCloud-Link abspielen") { link() }.zeile(R.drawable.i_zu, "Verbindung trennen") { ScSitzung.trennen(); a.oben()?.auffrischen() }.zeigen(); return }
+    if (ScSitzung.verbunden) { b.zeile(R.drawable.i_play, "SoundCloud-Link abspielen") { link() }.zeile(R.drawable.i_zu, "Verbindung trennen") { a.frage("SoundCloud trennen?", "Likes und Playlists von dort verschwinden aus der App. Client ID und Secret bleiben gespeichert.", "Trennen") { ScSitzung.trennen(); a.oben()?.auffrischen() } }.zeigen(); return }
     val k = a.feld(e.scKennung, "Client ID"); val g = a.feld(e.scGeheim, "Client Secret", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD); val t = a.text("", 14f, F.WARN).apply { gravity = Gravity.START }
     b.zeile(R.drawable.i_teilen, "App auf SoundCloud anlegen", "öffnet soundcloud.com/you/apps", bleibt = true) { try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://soundcloud.com/you/apps"))) } catch (_: Exception) { } }
     b.zeile(R.drawable.i_stift, "Redirect URI kopieren", SoundCloud.RUECK, bleibt = true) { a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Redirect URI", SoundCloud.RUECK)); a.sp.hinweis("Kopiert") }

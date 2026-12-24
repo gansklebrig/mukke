@@ -26,6 +26,7 @@
 - Mehrere Titel auf einmal: einen Titel gedrückt halten, weitere antippen. Unten erscheinen Schlange, Playlist, Favorit und Offline. Das Menü eines einzelnen Titels öffnen die drei Punkte.
 - „Suche“ unten in der Leiste öffnet sofort die Tastatur.
 - Im Spieler: Cover oder Klangbild nach links/rechts wischen wechselt den Titel, nach unten schließt den Spieler. „Als Nächstes“ antippen öffnet die Warteschlange, zur Seite wischen überspringt den Titel.
+- Vertippt? Startest du etwas Neues, obwohl du dir eine Warteschlange zusammengestellt hast, holt „Rückgängig“ sie samt Stelle zurück. Dasselbe gilt, wenn du in einem Titel ab 10 Minuten versehentlich weggesprungen bist.
 - Nach „entfernt“, „gelöscht“ oder „in die Schlange“ steht unten ein paar Sekunden „Rückgängig“.
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.

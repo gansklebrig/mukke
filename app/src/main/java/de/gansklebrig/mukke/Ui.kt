@@ -144,7 +144,9 @@ class Blatt(private val a: Activity, titel: String, info: String = "") {
         d.setCanceledOnTouchOutside(true)
     }
     fun zu() { if (d.isShowing) d.dismiss() }
-    fun zeigen(): Blatt { if (!a.isFinishing) d.show(); return this }
+    private val name = titel
+    fun zeigen(): Blatt { val j = android.os.SystemClock.elapsedRealtime(); if (a.isFinishing || a.isDestroyed || name == letztes && j - wann < 450) return this; letztes = name; wann = j; d.show(); return this }
+    private companion object { var letztes = ""; var wann = 0L }          // ein Doppeltipp soll nicht zwei Blätter übereinander öffnen
     fun zeile(bild: Int, s: String, info: String = "", an: Boolean = false, bleibt: Boolean = false, tipp: () -> Unit): Blatt { inhalt.addView(a.menueZeile(bild, s, info, an) { if (!bleibt) zu(); tipp() }); return this }
     fun dazu(v: View, rand: Int = 20): Blatt { inhalt.addView(v, lp(VOLL, SOVIEL, l = a.dp(rand), r = a.dp(rand), o = a.dp(4), u = a.dp(4))); return this }
 }
@@ -160,7 +162,7 @@ fun Context.feld(wert: String, hinweis: String, art: Int = InputType.TYPE_CLASS_
     background = flaeche(F.FLAECHE2, dp(12).toFloat(), F.LINIE, dp(1)); setPadding(dp(14), dp(13), dp(14), dp(13)); highlightColor = 0x55C9A961; if (android.os.Build.VERSION.SDK_INT >= 29) textCursorDrawable = GradientDrawable().apply { setColor(F.GOLD); setSize(dp(2), 0) } }
 
 fun Activity.frage(titel: String, info: String, ja: String, dann: () -> Unit) { val b = Blatt(this, titel, info); b.dazu(waagrecht().apply { addView(knopf("Abbrechen") { b.zu() }, lp(0, SOVIEL, 1f, r = dp(8))); addView(knopf(ja, true) { b.zu(); dann() }, lp(0, SOVIEL, 1f)) }); b.zeigen() }
-fun Activity.eingabeFeld(titel: String, wert: String, hinweis: String, dann: (String) -> Unit) { val b = Blatt(this, titel); val f = feld(wert, hinweis); val los = { val s = f.text.toString().trim(); if (s.isNotEmpty()) { b.zu(); dann(s) } }
+fun Activity.eingabeFeld(titel: String, wert: String, hinweis: String, dann: (String) -> Unit) { val b = Blatt(this, titel); val f = feld(wert, hinweis); val los = { val s = f.text.toString().trim().take(120); if (s.isEmpty()) f.hint = "Bitte etwas eingeben" else if (b.d.isShowing) { b.zu(); dann(s) } }
     f.setOnEditorActionListener { _, _, _ -> los(); true }; b.dazu(f).dazu(knopf("Fertig", true) { los() }).zeigen(); @Suppress("DEPRECATION") b.d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); f.requestFocus() }
 
 /** Quadratisches Bild (Cover im Raster). */

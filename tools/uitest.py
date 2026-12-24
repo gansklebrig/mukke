@@ -115,6 +115,46 @@ class Server(http.server.BaseHTTPRequestHandler):
         except OSError: pass
 
 
+def heil(was, n):
+    """App lebt, nichts ist abgestürzt, und sie lässt sich danach noch bedienen."""
+    abst = run("adb logcat -d -b crash", 60); return pruefe(was, bool(lebt()) and PKG not in abst, abst[-900:] if PKG in abst else " | ".join(echos()[n:][-4:]))
+def frisch():
+    adb(f"am force-stop {PKG}"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3.5)
+def mitte(m): a, b, c, d = map(int, m.groups()[-4:]); return (a + c) // 2, (b + d) // 2
+def fehlbedienung():
+    """Versehentliches Drücken und falsche Bedienung."""
+    adb("logcat -b crash -c"); frisch(); klick("Musik"); klick("Titel"); time.sleep(1.5)
+    # Doppeltipp auf Titel, Menü und Album
+    n = len(echos()); m = finde("Morgenrot von Klickgans")
+    if pruefe("Titel für die Fehlbedienung da", bool(m)): x, y = mitte(m); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(3); g = sum("Spielt Morgenrot" in e for e in echos()[n:]); pruefe("Doppeltipp startet den Titel nur einmal", g == 1, str(g))
+    klick("Mehr"); zurueck(); m = finde("Mehr"); x, y = mitte(m); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(1.5); zurueck(); time.sleep(1); pruefe("Doppeltipp öffnet nur ein Menü", bool(finde("Sortieren"))); heil("Doppeltippen ohne Absturz", n)
+    # Warteschlange von Hand gebaut, dann versehentlich anderen Titel gestartet
+    for s in ("Abendnebel von Flächenreh", "Teil eins von Flächenreh"):
+        m = finde(s); x, y = mitte(m); adb(f"input swipe 150 {y} 850 {y} 220"); time.sleep(1.2)
+    n = len(echos()); klick("Mittagslicht von Klickgans", 0.8); w = warte("Deine Warteschlange wurde ersetzt", 6, n); foto("ersetzt"); r = finde("Rückgängig"); r and tippe(r); time.sleep(2.5)
+    klick("Laufender Titel"); time.sleep(1); klick("Schlange"); time.sleep(1.5); x = baum(); foto("zurueckgeholt"); pruefe("Ersetzte Warteschlange kommt mit „Rückgängig“ zurück", bool(w) and all(finde(s, x) for s in ("Morgenrot von Klickgans", "Abendnebel von Flächenreh", "Teil eins von Flächenreh")), w); zurueck()
+    # Tasten-Gewitter im Spieler
+    klick("Laufender Titel"); time.sleep(1); n = len(echos())
+    for t, k in (("Pause", 9), ("Nächster Titel", 14), ("Voriger Titel", 14), ("15 Sekunden vor", 12), ("15 Sekunden zurück", 12)):
+        m = finde(t, letzte=True) or finde("Abspielen", letzte=True)
+        if m: x, y = mitte(m); adb("'" + "; ".join([f"input tap {x} {y}"] * k) + "'"); time.sleep(0.5)
+    time.sleep(3); foto("nach_gewitter"); heil("Tasten-Gewitter im Spieler", n)
+    for _ in range(6): adb("input keyevent 85"); adb("input keyevent 87")
+    n = len(echos()); zurueck(3); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Musik"); klick("Titel"); klick("Abendnebel von Flächenreh"); pruefe("Danach spielt ein neuer Titel ganz normal", bool(warte("Spielt Abendnebel", 10, n)))
+    # Drehen mit offenem Blatt und offenem Spieler, zwischendrin Home
+    n = len(echos()); klick("Laufender Titel"); klick("Schlafen"); adb("settings put system accelerometer_rotation 0")
+    for d in (1, 0, 3, 0): adb(f"settings put system user_rotation {d}"); time.sleep(1.2)
+    adb("input keyevent 3"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1.5); heil("Drehen und Weglegen mit offenem Blatt", n); zurueck(2)
+    # leere und unsinnige Eingaben
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); klick("Neue leere Playlist"); adb("input keyevent 66"); time.sleep(1); pruefe("Playlist ohne Namen wird nicht angelegt", bool(finde("Fertig"))); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
+    klick("Start"); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); foto("server_da"); klick("Verbindung entfernen"); time.sleep(1); pruefe("Trennen fragt vorher nach", bool(finde("Heimserver trennen?"))); klick("Abbrechen"); zurueck(); time.sleep(1); pruefe("Heimserver nach „Abbrechen“ noch da", bool(finde("Heimserver")))
+    # kein Netz: Server-Titel antippen
+    adb("cmd connectivity airplane-mode enable"); time.sleep(3); n = len(echos()); klick("Suche"); time.sleep(1); adb("input text lied"); time.sleep(2); m = finde("Zweitlied von Netzdachs"); m and tippe(m); time.sleep(5); foto("ohne_netz"); heil("Ohne Netz bedienen", n); adb("cmd connectivity airplane-mode disable"); time.sleep(4)
+    # Datei verschwindet, während die App sie noch kennt
+    zurueck(2); adb("rm /sdcard/Music/Test/03.mp3"); n = len(echos()); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Musik"); klick("Titel"); time.sleep(1); m = finde("Abendnebel von Flächenreh"); m and tippe(m); time.sleep(4); heil("Gelöschte Datei antippen", n)
+    # Erlaubnis entzogen, dann wieder da
+    adb(f"pm revoke {PKG} android.permission.READ_MEDIA_AUDIO"); time.sleep(1); n = len(echos()); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(4); foto("ohne_erlaubnis"); heil("Ohne Zugriff auf die Musik starten", n); adb(f"pm grant {PKG} android.permission.READ_MEDIA_AUDIO"); frisch(); heil("Hart beendet und neu gestartet", n)
+
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
@@ -159,6 +199,7 @@ def main():
     adb("input keyevent 126"); time.sleep(2); s = adb("dumpsys media_session"); pruefe("Medientaste spielt weiter", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PLAYING|3)", s, re.S)))
 
     # Nichts springt: Reihe auf Start zur Seite blättern, Album öffnen, Herz setzen, zurück – alles steht noch da
+    adb("cmd statusbar collapse"); time.sleep(1)
     adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); time.sleep(1.5)
     def reihe():
         x = baum(); m = finde("Zuletzt gehört", x)
@@ -221,9 +262,13 @@ def main():
         # App ganz weg: das Widget muss sie wieder wecken
         adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
 
-    # wild herumtippen
-    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); p = lebt(); adb(f"monkey -p {PKG} -s 7 --throttle 60 --pct-syskeys 0 --pct-anyevent 0 -v 2500", 400); time.sleep(2)
-    abst = run("adb logcat -d -b crash", 60); pruefe("2500 zufällige Eingaben ohne Absturz", PKG not in abst, abst[-1500:] if PKG in abst else ""); foto("nach_zufall")
+    fehlbedienung()
+    # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen
+    for saat in (7, 21, 99):
+        adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
+        abst = run("adb logcat -d -b crash", 60); pruefe(f"3000 zufällige Eingaben ohne Absturz (Folge {saat})", PKG not in abst, abst[-1500:] if PKG in abst else "")
+    foto("nach_zufall"); adb("settings put system user_rotation 0")
+    haenger = [z for z in run("adb logcat -d", 60).splitlines() if f"ANR in {PKG}" in z]; pruefe("Nie eingefroren", not haenger, " | ".join(haenger[:3]))
     run(f"adb logcat -d > {OUT}/protokoll.txt", 60); t = open(OUT + "/protokoll.txt", errors="replace").read().splitlines(); open(OUT + "/protokoll.txt", "w").write("\n".join([z for z in t if "Mukke" in z or "AndroidRuntime" in z or PKG in z][-1500:]))
     fehler = [e for e in erg if not e[1]]
     with open(OUT + "/BERICHT.md", "w") as f:

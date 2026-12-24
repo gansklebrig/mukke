@@ -91,7 +91,8 @@ class MainActivity : Activity() {
         val s = haupt.getOrPut(k) { when (k) { "musik" -> MusikSeite(this); "kiste" -> KisteSeite(this); "listen" -> ListenSeite(this); else -> StartSeite(this) } }
         tausch(s, 0); for (i in 0 until leiste.childCount) (leiste.getChildAt(i) as LinearLayout).takeIf { it.tag != "suche" }?.let { x -> val an = x.tag == k; (x.getChildAt(0) as ImageView).farbe(if (an) F.GOLD else F.MATT); (x.getChildAt(1) as TextView).setTextColor(if (an) F.GOLD else F.MATT); x.isSelected = an }
     }
-    fun auf(s: Seite) { tastaturWeg(); if (spielerSeite != null) spielerZu(); stapel += s; tausch(s, 1) }
+    private var aufZeit = 0L
+    fun auf(s: Seite) { val j = android.os.SystemClock.elapsedRealtime(); if (stapel.lastOrNull()?.javaClass == s.javaClass && j - aufZeit < 450) return; aufZeit = j; tastaturWeg(); if (spielerSeite != null) spielerZu(); stapel += s; tausch(s, 1) }
 
     private fun tausch(s: Seite, richtung: Int) {
         val alt = if (inhalt.childCount > 0) inhalt.getChildAt(inhalt.childCount - 1) else null

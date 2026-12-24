@@ -27,11 +27,11 @@ class Lader(private val ctx: Context) {
     fun melden() { App.oben { hoerer.forEach { it() } } }
     fun lesen() { auftraege = App.db.auftraege(); melden() }
 
-    fun album(p: Platte) { val a = p.alle.firstOrNull { it.quelle != Quelle.LOKAL } ?: return; App.im { App.db.auftragNeu(a.id, emptySet(), "${a.kuenstler} – ${a.name}"); lesen(); starten() } }
+    fun album(p: Platte) { val a = p.alle.firstOrNull { it.quelle != Quelle.LOKAL } ?: return; App.im { if (App.db.auftraege().none { it.album == a.id && it.titel.isEmpty() && it.fehler.isEmpty() }) App.db.auftragNeu(a.id, emptySet(), "${a.kuenstler} – ${a.name}"); lesen(); starten() } }
     /** Einzelne Titel (z. B. eine Playlist): je Album ein Auftrag, abgelegt werden nur diese Titel. */
     fun titel(l: List<Titel>): Int {
         val fehlt = l.filter { !App.bib.istOffline(it) }.distinctBy { it.id }
-        if (fehlt.isNotEmpty()) App.im { for ((a, t) in fehlt.groupBy { it.albumId }) App.db.auftragNeu(a, t.mapTo(HashSet()) { it.id }, if (t.size == 1) "${t[0].kuenstler} – ${t[0].name}" else "${t[0].kuenstler} – ${t[0].album} (${t.size} Titel)"); lesen(); starten() }
+        if (fehlt.isNotEmpty()) App.im { val schon = App.db.auftraege().filter { it.fehler.isEmpty() }; for ((a, t) in fehlt.groupBy { it.albumId }) if (schon.none { x -> x.album == a && (x.titel.isEmpty() || x.titel.containsAll(t.map { it.id })) }) App.db.auftragNeu(a, t.mapTo(HashSet()) { it.id }, if (t.size == 1) "${t[0].kuenstler} – ${t[0].name}" else "${t[0].kuenstler} – ${t[0].album} (${t.size} Titel)"); lesen(); starten() }
         return fehlt.size
     }
     fun weg(a: Datenbank.Auftrag) { abbruch = a.nr; App.im { App.db.auftragWeg(a.nr); lesen() } }

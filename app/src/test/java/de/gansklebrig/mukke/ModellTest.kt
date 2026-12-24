@@ -61,6 +61,21 @@ class ModellTest {
         assertTrue(nochNichtDrin(drin, listOf(t(9, name = "tau"))).isEmpty())          // dasselbe Lied aus anderer Quelle
     }
 
+    @Test fun warteschlangeLaesstSichGenauZurueckholen() {
+        val w = Warteschlange(); w.setzen((1..6).map { t(it) }, 2, false); w.ansEnde(listOf(t(9))); w.mischen(true); w.weiter(true)
+        val vorher = w.titel.map { it.nr }; val stelle = w.stelle; val s = w.stand()
+        w.setzen(listOf(t(20)), 0, false); w.entfernen(0); assertTrue(w.jetzt == null)
+        w.zurueckZu(s); assertEquals(vorher, w.titel.map { it.nr }); assertEquals(stelle, w.stelle); assertTrue(w.zufall)
+        w.mischen(false); assertEquals(listOf(1, 2, 3, 4, 5, 6, 9), w.titel.map { it.nr })
+    }
+
+    @Test fun warteschlangeHaeltUnsinnAus() {
+        val w = Warteschlange(); w.entfernen(0); w.gehe(5); w.verschieben(3, 1); w.mischen(true); w.mischen(false); assertFalse(w.weiter(true)); assertFalse(w.zurueck()); assertTrue(w.kommt == null)
+        val z = java.util.Random(4)
+        repeat(20000) { when (z.nextInt(9)) { 0 -> w.setzen((0 until z.nextInt(7)).map { t(it) }, z.nextInt(12) - 3, z.nextBoolean()); 1 -> w.ansEnde(listOf(t(z.nextInt(7)))); 2 -> w.alsNaechstes(listOf(t(z.nextInt(7)))); 3, 4 -> w.entfernen(z.nextInt(12) - 3); 5 -> w.verschieben(z.nextInt(12) - 3, z.nextInt(12) - 3); 6 -> w.mischen(z.nextBoolean()); 7 -> w.weiter(z.nextBoolean()); else -> w.zurueck() }
+            if (w.titel.isEmpty()) assertTrue(w.jetzt == null) else assertTrue(w.jetzt != null) }
+    }
+
     @Test fun flussUndPassend() {
         val an = mapOf("LOKAL:1" to Angaben(120f, "Am", -10f), "LOKAL:2" to Angaben(174f, "C#m", -8f), "LOKAL:3" to Angaben(122f, "Em", -10f), "LOKAL:4" to Angaben(125f, "Bm", -9f))
         assertEquals(listOf(1, 3, 4, 2), Mischung.flussOrdnen((1..4).map { t(it) }, { an[it] }).map { it.nr })

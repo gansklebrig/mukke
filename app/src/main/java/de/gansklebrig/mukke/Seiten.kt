@@ -116,6 +116,8 @@ class Liste(c: Context) : ListView(c) {
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         val f = wisch ?: return super.dispatchTouchEvent(e)
         when (e.actionMasked) {
+            // zweiter Finger: das ist kein Wischen, Zeile zurücklegen
+            MotionEvent.ACTION_POINTER_DOWN -> { if (zieht) { zieht = false; zeile?.animate()?.translationX(0f)?.setDuration(120)?.start(); invalidate(); zeile = null; return true }; zeile = null }
             MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; zieht = false; val i = pointToPosition(e.x.toInt(), e.y.toInt()); zeile = if (i >= 0) getChildAt(i - firstVisiblePosition) as? TitelZeile else null; if (zeile?.imWaehlen == true) zeile = null }
             MotionEvent.ACTION_MOVE -> zeile?.let { z -> val dx = e.x - x0
                 if (!zieht && Math.abs(dx) > schwelle * 2 && Math.abs(dx) > Math.abs(e.y - y0) * 2) { zieht = true; parent?.requestDisallowInterceptTouchEvent(true); val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(c); c.recycle() }
@@ -271,7 +273,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (listen.isNotEmpty()) teil("playlists", listen.joinToString("|") { "${it.id}${it.name}" }) { addView(ueberschrift(a, "Playlists", "Alle") { a.zuTab("listen") }); addView(a.reihe(listen.map { p -> a.knopf(p.name, bild = R.drawable.i_play) { starte(a, "liste:${p.id}") }.apply { tag = "${p.id}"; setOnLongClickListener { a.auf(playlistSeite(a, p)); true } } }, 20)) }
         // nur wirklich Angefangenes: lange Sets, die mittendrin verlassen wurden (höchstens vier, 30 Tage lang)
         val offen = if (a.e.stelleMerken) a.bib.offeneStellen().take(4) else emptyList()
-        if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> a.knopf("${x.name.take(28)} · ab ${zeitText(ms)}", bild = R.drawable.i_play) { a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen"); true } } }, 20)) }
+        if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> a.knopf("${x.name.take(28)} · ab ${zeitText(ms)}", bild = R.drawable.i_play) { a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen") { a.bib.stelleSetzen(x.id, ms); stand = ""; auffrischen() }; true } } }, 20)) }
         val lieb = a.bib.herzPlatten().take(14)
         if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover(lieb)) }
         if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover(zuletzt)) }
@@ -428,7 +430,7 @@ class TitelSeite(a: MainActivity, private val name: String, private val pl: Play
     private fun jetzt() = pl?.let { p -> a.bib.listen.firstOrNull { it.id == p.id } }
     /** Merkt sich, dass diese Playlist gespielt wurde – oft gespielte rücken nach oben. */
     private fun gezaehlt() { pl?.let { a.bib.listeGespielt(it.id) } }
-    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val vorher = p.titel; val ids = vorher.toMutableList(); ids.remove(t.id); a.bib.listeSetzen(p, ids); a.sp.hinweis("„${t.name}“ aus „${p.name}“ entfernt") { jetzt()?.let { a.bib.listeSetzen(it, vorher) } } }
+    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val vorher = p.titel; val ids = vorher.toMutableList(); if (ids.getOrNull(i) == t.id) ids.removeAt(i) else ids.remove(t.id); a.bib.listeSetzen(p, ids); a.sp.hinweis("„${t.name}“ aus „${p.name}“ entfernt") { jetzt()?.let { a.bib.listeSetzen(it, vorher) } } }
     override fun bauen(): View { val r = ArrayList<View>(); if (pl != null) r += a.bild(R.drawable.i_mehr, "Mehr") { listenMenue(a, jetzt() ?: pl) }
         kopf = kopfzeile(a, name, true, *r.toTypedArray())
         sicht = listenSicht(a).apply { isFastScrollEnabled = true; adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (!liste.tipp(i)) { gezaehlt(); a.sp.spiele(liste.l, i) } }; setOnItemLongClickListener { _, _, i, _ -> liste.lang(i); true } }

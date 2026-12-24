@@ -45,9 +45,22 @@ class Spieler(private val ctx: Context) {
     // ---- Bedienen ----
     fun spiele(liste: List<Titel>, start: Int = 0, zufall: Boolean = false) {
         if (liste.isEmpty()) return
+        // Doppeltipp: dasselbe nochmal innerhalb eines Augenblicks ist nie gemeint
+        val jetzt = android.os.SystemClock.elapsedRealtime(); val was = "${liste.size}|${liste[start.coerceIn(liste.indices)].id}|$zufall"; if (was == startWas && jetzt - startZeit < 700) return; startWas = was; startZeit = jetzt
+        val rueck = if (handarbeit && schlange.titel.size - schlange.stelle > 1) sichern() else null; handarbeit = false
         schlange.setzen(liste, if (zufall) (liste.indices).random() else start, zufall); e.zufall = zufall
         pechFolge = 0; starten(null, true)
+        if (rueck != null) hinweis("Deine Warteschlange wurde ersetzt", rueck)
     }
+    private var startWas = ""; private var startZeit = 0L
+    // ---- Schutz vor versehentlichem Tippen: Stand merken und mit „Rückgängig“ genau dorthin zurück ----
+    /** true, sobald die Warteschlange von Hand zusammengestellt wurde – dann ist sie es wert, zurückgeholt zu werden. */
+    private var handarbeit = false
+    private fun sichern(): () -> Unit { val s = schlange.stand(); val h = handarbeit; val ms = positionMs; val lief = spielt || laedt; return { schlange.zurueckZu(s); e.zufall = s.zufall; handarbeit = h; pechFolge = 0; starten(ms.takeIf { it > 1500 }, lief) } }
+    /** In langen Sets ist ein Fehltipp teuer: anbieten, an die alte Stelle zurückzugehen. */
+    private fun langerSprung(f: () -> Unit) { val t = titel; val ms = positionMs; val lang = zeiger != null && t != null && dauerMs >= 10 * 60_000L && ms > 60_000; val r = if (lang) sichern() else null
+        f(); if (r != null && (titel?.id != t?.id || Math.abs(wartetPos - ms) > 60_000)) hinweis("Du warst bei ${zeitText(ms)}", r) }
+    fun springeVonHand(ms: Long) = langerSprung { springe(ms) }
     fun gehe(i: Int) { schlange.gehe(i); starten(null, true) }
     fun umschalten() { if (spielt) pause() else weiter() }
     fun weiter() {
@@ -61,8 +74,8 @@ class Spieler(private val ctx: Context) {
     fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false else motor.pause(); merken(); melden()
         // die Anlage selbst anhalten: sonst spielt sie erst ihren Vorrat von einigen Sekunden zu Ende
         box?.let { b -> motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b) } catch (_: Exception) { motor.netzStill = false } } } }
-    fun naechster() { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
-    fun zurueck() { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
+    fun naechster() = langerSprung { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
+    fun zurueck() = langerSprung { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
     fun springe(ms: Long) {
         val z = ms.coerceIn(0, (dauerMs - 500).coerceAtLeast(0))
         if (titel == null) return
@@ -72,16 +85,19 @@ class Spieler(private val ctx: Context) {
     fun spule(ms: Long) { if (titel != null) springe(positionMs + ms) }
     fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
-    fun alsNaechstes(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
-    fun ansEnde(l: List<Titel>) { val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "„${l[0].name}“ kommt ans Ende der Warteschlange" else "${l.size} Titel ans Ende der Warteschlange gestellt") { endeWeg(l) }; melden() }
-    private fun endeWeg(l: List<Titel>) { val t = schlange.titel; if (t.size > l.size && t.takeLast(l.size).map { it.id } == l.map { it.id }) { repeat(l.size) { schlange.entfernen(schlange.titel.size - 1) }; naechstesNeu(); melden() } }
+    private var dazuWas = ""; private var dazuZeit = 0L
+    private fun doppelt(l: List<Titel>): Boolean { val j = android.os.SystemClock.elapsedRealtime(); val w = l.joinToString("|") { it.id }; val d = w == dazuWas && j - dazuZeit < 700; dazuWas = w; dazuZeit = j; return d || l.isEmpty() }
+    fun alsNaechstes(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
+    fun ansEnde(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "„${l[0].name}“ kommt ans Ende der Warteschlange" else "${l.size} Titel ans Ende der Warteschlange gestellt") { endeWeg(l) }; melden() }
+    private fun endeWeg(l: List<Titel>) { val t = schlange.titel; if (t.size > l.size && schlange.stelle < t.size - l.size && t.takeLast(l.size).map { it.id } == l.map { it.id }) { repeat(l.size) { schlange.entfernen(schlange.titel.size - 1) }; naechstesNeu(); melden() } }
     fun entfernen(i: Int) { val t = schlange.titel.getOrNull(i) ?: return; val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden()
         if (!war) hinweis("„${t.name}“ aus der Warteschlange genommen") { schlange.ansEnde(listOf(t)); schlange.verschieben(schlange.titel.size - 1, i.coerceAtMost(schlange.titel.size - 1)); naechstesNeu(); melden() } }
-    fun verschieben(a: Int, b: Int) { schlange.verschieben(a, b); naechstesNeu(); melden() }
+    fun verschieben(a: Int, b: Int) { handarbeit = true; schlange.verschieben(a, b); naechstesNeu(); melden() }
     /** Was noch kommt, durch [l] ersetzen. */
-    fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; e.zufall = false; naechstesNeu(); hinweis("${l.size} passende Titel kommen danach"); melden() }
+    fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; val s = schlange.stand(); val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; e.zufall = false; naechstesNeu(); hinweis("${l.size} passende Titel kommen danach") { ordnungZurueck(s, j) }; melden() }
+    private fun ordnungZurueck(s: Warteschlange.Stand, j: Titel) { if (schlange.jetzt?.id == j.id) { schlange.zurueckZu(s); e.zufall = s.zufall; naechstesNeu(); melden() } else hinweis("Inzwischen läuft schon der nächste Titel") }
     /** Den Rest der Warteschlange nach Tempo und Tonart ordnen. */
-    fun flussOrdnen() { val j = schlange.jetzt ?: return; val rest = schlange.titel.drop(schlange.stelle + 1); App.im { val o = Mischung.flussOrdnen(listOf(j) + rest, { App.bib.angaben(it) }, j); App.oben { if (schlange.jetzt?.id != j.id) return@oben; schlange.setzen(o, 0, false); e.zufall = false; naechstesNeu(); hinweis("Nach Tempo und Tonart geordnet"); melden() } } }
+    fun flussOrdnen() { val j = schlange.jetzt ?: return; val rest = schlange.titel.drop(schlange.stelle + 1); App.im { val o = Mischung.flussOrdnen(listOf(j) + rest, { App.bib.angaben(it) }, j); App.oben { if (schlange.jetzt?.id != j.id) return@oben; val s = schlange.stand(); schlange.setzen(o, 0, false); e.zufall = false; naechstesNeu(); hinweis("Nach Tempo und Tonart geordnet") { ordnungZurueck(s, j) }; melden() } } }
     fun halt() { marke++; spielt = false; laedt = false; motor.halt(); spur = null; naechste = null; naechsteId = ""; titel = schlange.jetzt; wartetPos = 0; melden() }
     /** Nach geänderten Einstellungen: Übergang neu planen. */
     fun naechstesNeu() { if (motor.inBlende) return; if (naechsteId.isNotEmpty()) { naechsteId = ""; naechste = null; motor.vormerken(null, null) }; uebergang = ""; vorladenId = "" }

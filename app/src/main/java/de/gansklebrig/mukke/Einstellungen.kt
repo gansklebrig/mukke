@@ -16,13 +16,13 @@ import kotlin.reflect.KProperty
 class Einstellungen(ctx: Context) {
     val p = ctx.getSharedPreferences("mukke", Context.MODE_PRIVATE)
     private fun an(grund: Boolean) = object : ReadWriteProperty<Any?, Boolean> {
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = p.getBoolean(property.name, grund)
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = try { p.getBoolean(property.name, grund) } catch (_: ClassCastException) { grund }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = p.edit().putBoolean(property.name, value).apply() }
     private fun zahl(grund: Int) = object : ReadWriteProperty<Any?, Int> {
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = p.getInt(property.name, grund)
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = try { p.getInt(property.name, grund) } catch (_: ClassCastException) { grund }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) = p.edit().putInt(property.name, value).apply() }
     private fun text(grund: String) = object : ReadWriteProperty<Any?, String> {
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = p.getString(property.name, grund) ?: grund
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = try { p.getString(property.name, grund) ?: grund } catch (_: ClassCastException) { grund }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) = p.edit().putString(property.name, value).apply() }
     private fun geheim() = object : ReadWriteProperty<Any?, String> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = p.getString("g_" + property.name, null)?.let { Tresor.auf(it) } ?: ""

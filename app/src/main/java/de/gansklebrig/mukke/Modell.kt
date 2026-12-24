@@ -116,6 +116,11 @@ class Warteschlange {
         if (zufallAn) mischen(true, wuerfel)
     }
 
+    /** Alles, was nötig ist, um genau hierher zurückzukommen (für „Rückgängig“). */
+    class Stand(val liste: List<Titel>, val ordnung: List<Titel>, val stelle: Int, val zufall: Boolean)
+    fun stand() = Stand(ArrayList(liste), ArrayList(ordnung), stelle, zufall)
+    fun zurueckZu(s: Stand) { liste = ArrayList(s.liste); ordnung = ArrayList(s.ordnung); stelle = s.stelle; zufall = s.zufall }
+
     fun mischen(an: Boolean, wuerfel: java.util.Random = java.util.Random()) {
         if (an == zufall && !an) return
         val j = jetzt
@@ -124,7 +129,7 @@ class Warteschlange {
             rest.shuffle(wuerfel)
             liste = ArrayList<Titel>().apply { if (j != null) add(j); addAll(rest) }
             stelle = if (j != null) 0 else -1
-        } else { liste = ArrayList(ordnung); stelle = liste.indexOfFirst { it.id == j?.id } }
+        } else { liste = ArrayList(ordnung); stelle = liste.indexOfFirst { it.id == j?.id }.let { if (it < 0 && liste.isNotEmpty()) 0 else it } }
         zufall = an
     }
 

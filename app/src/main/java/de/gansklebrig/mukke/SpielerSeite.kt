@@ -20,7 +20,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; rund(16); setBackgroundColor(F.FLAECHE2) }
     private val name = a.text("", 22f, F.TEXT, MITTEL, 2); private val wer = a.text("", 15f, F.MATT, zeilen = 1)
     private val herz = a.bild(R.drawable.i_herz, "Favorit", F.GOLD, 52, 13) { sp.titel?.let { t -> a.bib.favorit(t); huepfen() } }
-    private val welle = Welle(a) { x -> sp.springe((x * sp.dauerMs).toLong()) }
+    private val welle = Welle(a) { x -> sp.springeVonHand((x * sp.dauerMs).toLong()) }
     private val links = a.text("0:00", 12.5f, F.MATT); private val rechts = a.text("0:00", 12.5f, F.MATT); private val mitte = a.text("", 12.5f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER }
     private val play = ImageView(a).apply { setImageResource(R.drawable.i_play); farbe(F.GRUND); val p = a.dp(20); setPadding(p, p, p, p); background = tippbar(flaeche(F.GOLD, a.dp(38).toFloat()), a.dp(38).toFloat()); contentDescription = "Abspielen"; setOnClickListener { sp.umschalten() } }
     private val zufall = a.bild(R.drawable.i_zufall, "Zufall", F.MATT, 52, 14) { sp.mischen(!sp.schlange.zufall) }; private val wieder = a.bild(R.drawable.i_schleife, "Wiederholen", F.MATT, 52, 14) { sp.wiederholen() }
@@ -77,7 +77,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
                 override fun onScroll(x: MotionEvent?, y: MotionEvent, dx: Float, dy: Float): Boolean { gleich.translationX -= dx; gleich.alpha = (1f - abs(gleich.translationX) / (gleich.width * 0.5f)).coerceIn(0.2f, 1f); return true } })
             gleich.setOnTouchListener { _, e -> gw.onTouchEvent(e); if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { val x = gleich.translationX; gleich.animate().translationX(0f).alpha(1f).setDuration(160).start(); if (abs(x) > gleich.width * 0.22f && e.actionMasked == MotionEvent.ACTION_UP) gleichWeg() }; true }
             addView(gleich, lp(VOLL, SOVIEL))
-            addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() }, blende, timer, anlage, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() })) addView(w, lp(0, a.dp(62), 1f)) }) }
+            addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() }, blende, timer, anlage, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() })) addView(w, lp(0, a.dp(62), 1f)) }) }
         val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
         val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle) else listOf(kopf, z, unten)
         val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(rolle.apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
