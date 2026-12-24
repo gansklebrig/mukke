@@ -214,6 +214,7 @@ def anlagen():
 
 def wlan():
     """Der Emulator verliert gern sein WLAN; Mukke lädt dann absichtlich nichts."""
+    adb("svc data disable"); time.sleep(3)          # sonst nimmt Android zeitweise den Mobilfunk, und Mukke wartet zu Recht
     for i in range(4):
         if "Wifi is connected" in adb("cmd wifi status"): return True
         adb("svc wifi disable"); time.sleep(2); adb("svc wifi enable"); time.sleep(12)
