@@ -85,8 +85,15 @@ class MainActivity : Activity() {
     fun liegtNoch(s: Seite) = s in stapel
     fun oben(): Seite? = stapel.lastOrNull() ?: haupt[tab]
 
+    private fun nachOben(v: View): Boolean { when (v) {
+        is android.widget.HorizontalScrollView -> return false
+        is android.widget.AbsListView -> { if (v.firstVisiblePosition > 8) v.setSelection(8); v.smoothScrollToPositionFromTop(0, 0, 220); return true }
+        is android.widget.ScrollView -> { v.smoothScrollTo(0, 0); return true }
+        is android.view.ViewGroup -> for (i in 0 until v.childCount) if (nachOben(v.getChildAt(i))) return true
+        }; return false }
     fun zuTab(k: String) {
-        if (tab == k && stapel.isEmpty()) return
+        // schon hier: nochmal tippen bringt an den Anfang
+        if (tab == k && stapel.isEmpty()) { haupt[k]?.let { nachOben(it.v) }; return }
         tastaturWeg(); stapel.clear(); tab = k; e.ansicht = k
         val s = haupt.getOrPut(k) { when (k) { "musik" -> MusikSeite(this); "kiste" -> KisteSeite(this); "listen" -> ListenSeite(this); else -> StartSeite(this) } }
         tausch(s, 0); for (i in 0 until leiste.childCount) (leiste.getChildAt(i) as LinearLayout).takeIf { it.tag != "suche" }?.let { x -> val an = x.tag == k; (x.getChildAt(0) as ImageView).farbe(if (an) F.GOLD else F.MATT); (x.getChildAt(1) as TextView).setTextColor(if (an) F.GOLD else F.MATT); x.isSelected = an }

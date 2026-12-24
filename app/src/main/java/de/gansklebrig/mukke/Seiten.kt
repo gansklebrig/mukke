@@ -168,7 +168,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         override fun getView(i: Int, v: View?, eltern: ViewGroup): View {
             val z = v as? LinearLayout ?: LinearLayout(a).apply { setPadding(a.dp(10), 0, a.dp(10), 0); repeat(2) { addView(AlbumKachel(a), lp(0, SOVIEL, 1f)) } }
             for (n in 0..1) { val x = z.getChildAt(n) as AlbumKachel; val p = alle.getOrNull(i * 2 + n); x.visibility = if (p == null) View.INVISIBLE else View.VISIBLE
-                if (p != null) { x.setzen(p); x.setOnClickListener { a.auf(AlbumSeite(a, p)) }; x.setOnLongClickListener { plattenMenue(a, p); true } } }
+                if (p != null) { x.setzen(p); x.setOnClickListener { beruehrt = ""; a.auf(AlbumSeite(a, p)) }; x.setOnLongClickListener { beruehrt = ""; plattenMenue(a, p); true } } }
             return z }
     }
     private lateinit var sicht: Liste
@@ -194,12 +194,18 @@ class StartSeite(a: MainActivity) : Seite(a) {
             val um = vorher.mapNotNull { (t, links) -> (0 until g.childCount).firstOrNull { g.getChildAt(it).tag == t }?.let { g.getChildAt(it).left - links } }.minByOrNull { Math.abs(it) } ?: 0
             y.scrollTo(war + um, 0) } })
     }
-    /** Führt [f] aus und hält dabei fest, was in der Bildschirmmitte steht – auch wenn darüber eine Reihe dazukommt oder wegfällt. */
+    /** Die Reihe, in der zuletzt ein Album angetippt wurde ("" = das Raster darunter); sie bleibt beim nächsten Neuzeichnen stehen. */
+    private var beruehrt: String? = null
+    /**
+     * Führt [f] aus und hält dabei fest, was gerade zählt, auch wenn darüber eine Reihe dazukommt oder wegfällt: die zuletzt
+     * angetippte Reihe, sonst die Bildschirmmitte. Ganz oben ohne Berührung bleibt es ganz oben, damit Neues zu sehen ist.
+     */
     private fun ruhig(f: () -> Unit) {
         fun oben(n: String) = teile[n]?.let { saeule.top + rest.top + it.v.top }
         val m = sicht.height / 2; val da = saeule.parent != null && sicht.childCount > 0 && teile.isNotEmpty()
-        val name = if (da) teile.entries.firstOrNull { (n, t) -> val y = oben(n)!!; m >= y && m < y + t.v.height }?.key else null
-        val drunter = da && name == null && saeule.bottom <= m; val war = if (name != null) oben(name)!! else saeule.bottom
+        val griff = beruehrt; beruehrt = null; if (griff == null && saeule.parent != null && saeule.top >= 0) { f(); return }
+        val name = if (da && griff != null && griff in teile) griff else if (da && griff != "") teile.entries.firstOrNull { (n, t) -> val y = oben(n)!!; m >= y && m < y + t.v.height }?.key else null
+        val drunter = da && name == null && (griff == "" || saeule.bottom <= m); val war = if (name != null) oben(name)!! else saeule.bottom
         f(); if (name == null && !drunter) return
         sicht.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener { override fun onPreDraw(): Boolean {
             sicht.viewTreeObserver.removeOnPreDrawListener(this); if (saeule.parent == null) return true
@@ -275,16 +281,16 @@ class StartSeite(a: MainActivity) : Seite(a) {
         val offen = if (a.e.stelleMerken) a.bib.offeneStellen().take(4) else emptyList()
         if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> a.knopf("${x.name.take(28)} · ab ${zeitText(ms)}", bild = R.drawable.i_play) { a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen") { a.bib.stelleSetzen(x.id, ms); stand = ""; auffrischen() }; true } } }, 20)) }
         val lieb = a.bib.herzPlatten().take(14)
-        if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover(lieb)) }
-        if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover(zuletzt)) }
-        if (neu.size > 2 && zuletzt.isNotEmpty()) teil("neu", platten(neu)) { addView(ueberschrift(a, "Neu dabei")); addView(cover(neu)) }
+        if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover("lieblinge", lieb)) }
+        if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover("zuletzt", zuletzt)) }
+        if (neu.size > 2 && zuletzt.isNotEmpty()) teil("neu", platten(neu)) { addView(ueberschrift(a, "Neu dabei")); addView(cover("neu", neu)) }
         if (genres.size > 1) teil("genres", genres.joinToString("|")) { addView(ueberschrift(a, "Nach Genre mischen")); addView(a.reihe(genres.map { g -> a.chip(g, false) { mischen(a, g, "genre:$g") }.apply { tag = g } }, 20)) }
-        if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover(lange)) }
+        if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover("lange", lange)) }
         if (sammlung.isNotEmpty()) teil("sammlung", "") { addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") }) }
         teileSetzen(t)
         if (sammlung != alle || herzStand != a.bib.herzAlben) { alle = sammlung; herzStand = a.bib.herzAlben; raster.notifyDataSetChanged() }
     }
-    private fun cover(l: List<Platte>) = a.reihe(l.map { p -> AlbumKachel(a, a.dp(142)).setzen(p).apply { tag = p.haupt.schluessel; setOnClickListener { a.auf(AlbumSeite(a, p)) }; setOnLongClickListener { plattenMenue(a, p); true } } }, 14)
+    private fun cover(reihe: String, l: List<Platte>) = a.reihe(l.map { p -> AlbumKachel(a, a.dp(142)).setzen(p).apply { tag = p.haupt.schluessel; setOnClickListener { beruehrt = reihe; a.auf(AlbumSeite(a, p)) }; setOnLongClickListener { beruehrt = reihe; plattenMenue(a, p); true } } }, 14)
 }
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }

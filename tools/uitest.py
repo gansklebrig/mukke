@@ -61,6 +61,9 @@ def klick(s, pause=1.2, versuche=4, letzte=False, **k):
         if i: adb("input swipe 540 900 540 1700 250" if i == 2 else "input swipe 540 1700 540 900 250")
         time.sleep(0.8)
     pruefe(f"Knopf „{s}“ gefunden", False); foto("fehlt"); return False
+def start():
+    """Zur Startseite, ganz nach oben: Der zweite Tipp auf den aktiven Reiter springt an den Anfang."""
+    klick("Start", 0.9); m = finde("Start"); m and tippe(m); time.sleep(1.2)
 def zurueck(n=1):
     for _ in range(n): adb("input keyevent 4"); time.sleep(0.8)
 def lebt(): return adb(f"pidof {PKG}").strip()
@@ -147,7 +150,7 @@ def fehlbedienung():
     adb("input keyevent 3"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1.5); heil("Drehen und Weglegen mit offenem Blatt", n); zurueck(2)
     # leere und unsinnige Eingaben
     adb(f"am start -n {PKG}/.MainActivity"); time.sleep(1); klick("Listen"); n = len(echos()); klick("Neue Playlist"); klick("Neue leere Playlist"); adb("input keyevent 66"); time.sleep(1); pruefe("Playlist ohne Namen wird nicht angelegt", bool(finde("Fertig"))); adb("input text " + "a%sB" * 90); time.sleep(1); klick("Fertig"); time.sleep(1); foto("langer_name"); heil("Überlanger Playlist-Name", n)
-    klick("Start"); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); foto("server_da"); klick("Verbindung entfernen"); time.sleep(1); pruefe("Trennen fragt vorher nach", bool(finde("Heimserver trennen?"))); klick("Abbrechen"); zurueck(); time.sleep(1); pruefe("Heimserver nach „Abbrechen“ noch da", bool(finde("Heimserver")))
+    start(); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); foto("server_da"); klick("Verbindung entfernen"); time.sleep(1); pruefe("Trennen fragt vorher nach", bool(finde("Heimserver trennen?"))); klick("Abbrechen"); zurueck(); time.sleep(1); pruefe("Heimserver nach „Abbrechen“ noch da", bool(finde("Heimserver")))
     # kein Netz: Server-Titel antippen
     adb("cmd connectivity airplane-mode enable"); time.sleep(3); n = len(echos()); klick("Suche"); time.sleep(1); adb("input text lied"); time.sleep(2); m = finde("Zweitlied von Netzdachs"); m and tippe(m); time.sleep(5); foto("ohne_netz"); heil("Ohne Netz bedienen", n); adb("cmd connectivity airplane-mode disable"); time.sleep(4)
     # Datei verschwindet, während die App sie noch kennt
@@ -200,7 +203,7 @@ def main():
 
     # Nichts springt: Reihe auf Start zur Seite blättern, Album öffnen, Herz setzen, zurück – alles steht noch da
     adb("cmd statusbar collapse"); time.sleep(1)
-    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); time.sleep(1.5)
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); start(); time.sleep(1.5)
     def reihe():
         x = baum(); m = finde("Zuletzt gehört", x)
         if not m: return []
@@ -215,10 +218,10 @@ def main():
             ziel = [z for z in vor if 0 <= z[1] < 700]; adb(f"input tap {ziel[0][1] + 120} {y}"); time.sleep(1.5); klick(was); zurueck(); time.sleep(2.5); nach = reihe(); foto("reihe_" + ("mit_herz" if was[0] == "L" else "ohne_herz"))
             pruefe("Nichts springt nach „" + was + "“", bool(vor) and nach == vor, f"{vor} → {nach}")
     # Heimserver
-    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); pruefe("Heimserver steht nicht auf Start, solange er nicht eingerichtet ist", not finde("Heimserver") and not finde("Online-Drive")); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); time.sleep(1)
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); start(); pruefe("Heimserver steht nicht auf Start, solange er nicht eingerichtet ist", not finde("Heimserver") and not finde("Online-Drive")); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); time.sleep(1)
     for f, t in (("Adresse, z. B. 192.168.0.42:4533", "10.0.2.2:4533"), ("Benutzername", "gans"), ("Passwort", "geheim")):
         klick(f, 0.6); adb(f"input text {t}"); time.sleep(0.5); adb("input keyevent 111"); time.sleep(0.6)
-    foto("server"); klick("Verbinden"); w = warte("Bestand SERVER", 25); pruefe("Heimserver abgeglichen", "2 Titel, 1 Alben, 1 Listen" in w, w); zurueck(); time.sleep(1); pruefe("Heimserver steht jetzt auf Start", bool(finde("Heimserver")))
+    foto("server"); klick("Verbinden"); w = warte("Bestand SERVER", 25); pruefe("Heimserver abgeglichen", "2 Titel, 1 Alben, 1 Listen" in w, w); zurueck(); start(); pruefe("Heimserver steht jetzt auf Start", bool(finde("Heimserver")))
     klick("Musik"); klick("Alben"); time.sleep(1); n4 = len(echos()); klick("Aus dem Netz von Netzdachs"); time.sleep(1.5); foto("server_album"); klick("Abspielen"); pruefe("Streamen vom Heimserver", bool(warte("Spielt Serverlied", 15, n4)) and bool(warte("Analyse Serverlied", 30, n4)), " | ".join(echos()[-4:]))
     klick("Lieblingsalbum"); klick("Offline"); pruefe("Album heruntergeladen", bool(warte("Geladen Netzdachs", 30, n4))); time.sleep(4); pruefe("Dateien liegen im Musik-Ordner", adb("'ls /sdcard/Music/Mukke/Netzdachs/*/ | wc -l'").strip() == "2", adb("'ls -R /sdcard/Music/Mukke'").replace("\n", " ")); foto("offline"); zurueck()
     klick("Listen"); time.sleep(1.5); foto("listen"); pruefe("Lieblingsalbum gemerkt", bool(finde("1 Album"))); klick("Serverliste"); time.sleep(1); foto("playlist")
@@ -229,11 +232,11 @@ def main():
         r = finde("Rückgängig"); pruefe("Wischen nach rechts stellt in die Schlange, mit Rückgängig", bool(w) and bool(r), w); r and tippe(r); time.sleep(1)
         tippe(m, lang=True); time.sleep(1.2); foto("auswahl"); pruefe("Gedrückt halten startet die Mehrfachauswahl", "1 Titel gewählt" in baum()); klick("Fertig"); time.sleep(0.8)
     zurueck()
-    klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); klick("Start"); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
+    klick("Meine Hörzeit"); time.sleep(1.5); foto("hoerzeit"); zurueck(); start(); time.sleep(1.5); foto("start_voll"); klick("Einstellungen"); time.sleep(1); klick("Übergänge und Ton"); time.sleep(1); foto("einstellungen"); zurueck()
     klick("Suchen"); time.sleep(1.5); adb("input text nebel"); time.sleep(2); foto("suche"); x = baum(); pruefe("Suche findet Titel und Album", bool(finde("Abendnebel von Flächenreh", x)) and bool(finde("Nebelplatte von Flächenreh", x))); zurueck(2)
 
     # SoundCloud: Bereich, Einrichten, und eine untergeschobene Anmeldung wird abgewiesen
-    klick("Start"); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck()
+    start(); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck()
     # echter SoundCloud-Player mit dem Beispieltitel aus SoundClouds eigener Doku; Mukke läuft vorher und muss Pause machen
     adb("input keyevent 126"); time.sleep(2); n7 = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(0.6); klick("Fertig")
     merke("SoundCloud-Player geladen", bool(warte("SoundCloud bereit", 40, n7))); time.sleep(4)
@@ -250,12 +253,12 @@ def main():
     adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x' {PKG}"); pruefe("Fremde SoundCloud-Anmeldung abgewiesen", bool(warte("kam nicht von Mukke", 10, n6))); zurueck()
 
     # Bandcamp: kommt die echte Anmeldeseite im eingebauten Browser?
-    klick("Start"); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); print("ANMELDUNG " + " | ".join(z for z in echos() if "Anmeldung:" in z), flush=True)
+    start(); klick("Bandcamp"); time.sleep(1); foto("bandcamp"); klick("Bei Bandcamp anmelden"); time.sleep(15); foto("bandcamp_anmeldung"); print("ANMELDUNG " + " | ".join(z for z in echos() if "Anmeldung:" in z), flush=True)
     adb("input keyevent 3"); time.sleep(2); adb(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/.MainActivity"); time.sleep(3); pruefe("Anmeldung übersteht den Wechsel zur Mail-App", bool(finde("Bei Bandcamp anmelden"))); foto("bandcamp_zurueck")
     klick("Hilfe zur Anmeldung"); time.sleep(1); foto("bandcamp_hilfe"); zurueck(); klick("Schließen")
 
     # Widget auf den Startbildschirm
-    klick("Start"); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
+    start(); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
     x = baum(); m = finde("Pause", x) or finde("Abspielen", x)
     if pruefe("Widget liegt auf dem Startbildschirm", bool(m)):
         vor = "Pause" if finde("Pause", x) else "Abspielen"; tippe(m); time.sleep(3); pruefe("Widget-Taste wirkt", bool(finde("Abspielen" if vor == "Pause" else "Pause"))); foto("widget_nach_tipp")
