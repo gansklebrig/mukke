@@ -158,6 +158,21 @@ def main():
     s = adb("dumpsys media_session"); pruefe("Medientaste pausiert", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)), "")
     adb("input keyevent 126"); time.sleep(2); s = adb("dumpsys media_session"); pruefe("Medientaste spielt weiter", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PLAYING|3)", s, re.S)))
 
+    # Nichts springt: Reihe auf Start zur Seite blättern, Album öffnen, Herz setzen, zurück – alles steht noch da
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); time.sleep(1.5)
+    def reihe():
+        x = baum(); m = finde("Zuletzt gehört", x)
+        if not m: return []
+        o = int(m.groups()[-1]); return [(d, int(l), int(p)) for d, l, p, r2, u in re.findall(r'content-desc="([^"]+ von [^"]+)"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x) if o <= int(p) < o + 120]
+    for _ in range(4):
+        if reihe(): break
+        adb("input swipe 540 1500 540 1050 400"); time.sleep(1)
+    vor = reihe()
+    if pruefe("Reihe „Zuletzt gehört“ da", len(vor) > 1, str(vor)):
+        y = vor[0][2] + 150; adb(f"input swipe 900 {y} 420 {y} 500"); time.sleep(1.5); vor = reihe(); foto("reihe_vorher")
+        for was in ("Lieblingsalbum", "Kein Lieblingsalbum mehr"):
+            ziel = [z for z in vor if 0 <= z[1] < 700]; adb(f"input tap {ziel[0][1] + 120} {y}"); time.sleep(1.5); klick(was); zurueck(); time.sleep(2.5); nach = reihe(); foto("reihe_" + ("mit_herz" if was[0] == "L" else "ohne_herz"))
+            pruefe("Nichts springt nach „" + was + "“", bool(vor) and nach == vor, f"{vor} → {nach}")
     # Heimserver
     adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); klick("Start"); pruefe("Heimserver steht nicht auf Start, solange er nicht eingerichtet ist", not finde("Heimserver") and not finde("Online-Drive")); klick("Einstellungen"); klick("Musikquellen"); klick("Heimserver"); time.sleep(1)
     for f, t in (("Adresse, z. B. 192.168.0.42:4533", "10.0.2.2:4533"), ("Benutzername", "gans"), ("Passwort", "geheim")):

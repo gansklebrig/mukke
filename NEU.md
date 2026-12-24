@@ -1,1 +1,1 @@
-Schneller bedienen: Titel nach rechts wischen = in die Warteschlange, nach links = in eine Playlist. Titel gedrückt halten startet die Mehrfachauswahl. „Suche“ sitzt jetzt unten in der Leiste. Der Spieler zeigt „Als Nächstes“ (tippen öffnet die Schlange, wegwischen überspringt). Nach Entfernen und Löschen gibt es kurz „Rückgängig“. Wischen zum Titelwechsel geht jetzt auch auf dem Klangbild.
+Nichts springt mehr: Setzt du ein Herz oder kommst von einem Album zurück, bleiben alle Listen und Reihen genau da stehen, wo du warst – nach oben und zur Seite.
