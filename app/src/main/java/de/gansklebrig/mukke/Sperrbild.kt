@@ -87,7 +87,7 @@ private class Zeiten(c: Context) : View(c) {
 class SperrActivity : Activity(), SensorEventListener {
     companion object { var offen: SperrActivity? = null; private set }
     private val sp get() = App.spieler; private val bib get() = App.bib
-    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var zeiten: Zeiten; private var probe = false
+    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var zeiten: Zeiten; private lateinit var spulen: View; private var probe = false
     private lateinit var name: android.widget.TextView; private lateinit var wer: android.widget.TextView; private lateinit var play: ImageView; private lateinit var herz: ImageView
     private var immer = false; private var nah = false; private var letzte = 0L; private var stillSeit = 0L
     private var naehe: PowerManager.WakeLock? = null
@@ -112,11 +112,14 @@ class SperrActivity : Activity(), SensorEventListener {
         herz = taste(R.drawable.i_herz, "Favorit", F.GOLD, glas, kante) { sp.titel?.let { bib.favorit(it); fuehlen(); zeigen() } }
         val vor = taste(R.drawable.i_weiter, "Nächster Titel", F.TEXT, glas, kante) { geste(Geste.WEITER) }; val zurueck = taste(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, glas, kante) { geste(Geste.ZURUECK) }
         fun zeile(a: View, b: View) = android.widget.LinearLayout(this).apply { for (v in listOf(a, b)) addView(v, lp(0, VOLL, 1f, rand, rand, rand, rand)) }
+        // nur bei langen Titeln (Sets, Podcasts, Hörbücher): bei Liedern bleiben die vier Tasten so groß wie möglich
+        fun spule(s: String, wort: String, ms: Long) = text(s, 24f, F.GOLD, MITTEL).apply { gravity = Gravity.CENTER; contentDescription = wort; background = tippbar(flaeche(glas, r, kante, dp(1)), r); setOnClickListener { sp.spule(ms); fuehlen(); zeigen() } }
+        spulen = zeile(spule("− 20 s", "20 Sekunden zurück", -20_000), spule("+ 20 s", "20 Sekunden vor", 20_000)).apply { visibility = View.GONE }
         val zeit = TextClock(this).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; typeface = LICHT; setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f); setTextColor(F.HELL) }
         tasten = senkrecht().apply { setPadding(dp(5), dp(2), dp(5), 0)
             addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), 0); addView(senkrecht(name, wer.apply { setPadding(0, dp(3), 0, 0) }), lp(0, SOVIEL, 1f, r = dp(12))); addView(zeit) }, lp(VOLL, SOVIEL))
             addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(zeiten, lp(VOLL, dp(19), l = dp(8), r = dp(8)))
-            addView(zeile(play, herz), lp(VOLL, 0, 1f)); addView(zeile(zurueck, vor), lp(VOLL, 0, 1f))
+            addView(spulen, lp(VOLL, dp(84))); addView(zeile(play, herz), lp(VOLL, 0, 1f)); addView(zeile(zurueck, vor), lp(VOLL, 0, 1f))
             addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(28); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
         nacht = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         setContentView(FrameLayout(this).apply { setBackgroundColor(0x99000000.toInt())          // dahinter scheint das Hintergrundbild durch
@@ -159,7 +162,7 @@ class SperrActivity : Activity(), SensorEventListener {
 
     private fun zeigen() { val t = sp.titel ?: run { finish(); return }
         if (name.text.toString() != t.name) name.text = t.name; if (wer.text.toString() != t.kuenstler) wer.text = t.kuenstler
-        balken()
+        balken(); val lang = if (sp.dauerMs >= 10 * 60_000L) View.VISIBLE else View.GONE; if (spulen.visibility != lang) spulen.visibility = lang
         val s = if (sp.spielt) "Pause" else "Abspielen"; if (play.contentDescription != s || play.tag == null) { play.tag = 1; play.contentDescription = s; play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play) }
         val f = bib.istFavorit(t); if (herz.tag != f) { herz.tag = f; herz.setImageResource(if (f) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (f) "Kein Favorit mehr" else "Favorit" } }
     private fun fuehlen() { window.decorView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS) }

@@ -184,6 +184,13 @@ def sperrbild():
     if da: x = baum(); pruefe("Schwarz zeigt keine Tasten und keinen Hinweis", not finde("Pause", x) and "full screen" not in x); adb("input tap 540 1200"); time.sleep(1.5); foto("sperr_getippt"); pruefe("Ein Tipp zeigt die Tasten, ohne etwas auszulösen", bool(finde("Pause"))); adb("input keyevent 223"); time.sleep(6); pruefe("Einschalttaste schaltet ganz aus", not wach())
     auf(); pruefe("Nach dem Entsperren ist die Fläche weg", not vorn()); n = len(echos())
     frisch(); start(); klick("Einstellungen"); klick("Sperrbildschirm"); m = teil("Einmal tippen genügt"); m and tippe(m); zurueck(); heil("Sperrbildschirm insgesamt", n); print("SPERRE WEG " + adb("locksettings clear --old 1234").strip() + adb("locksettings set-disabled true").strip(), flush=True)
+def langes_set():
+    """Ab zehn Minuten bekommt der Sperrbildschirm Tasten für 20 Sekunden vor und zurück."""
+    p = f"{OUT}/_musik/lang.mp3"; run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=330:duration=660' -b:a 64k -metadata title='Langes Set' -metadata artist='Gans' -metadata album='Lang' '{p}'"); run(f"adb push {p} /sdcard/Music/Test/lang.mp3"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(5)
+    frisch(); klick("Suchen"); time.sleep(1); adb("input text langes"); time.sleep(2); n = len(echos()); klick("Langes Set von Gans"); pruefe("Langes Set spielt", bool(warte("Spielt Langes Set", 10, n))); zurueck(2)
+    start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 2); foto("sperr_lang"); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden zurück", 1.5, rollen=False)
+    ab = [int(m.group(1)) for z in echos()[n:] if (m := re.search(r"Spielt Langes Set ab (\d+)", z))]; pruefe("20 Sekunden vor und zurück auf dem Sperrbildschirm", len(ab) >= 4 and 19000 < ab[2] - ab[1] < 32000 and -20500 < ab[3] - ab[2] < -8000, str(ab)); heil("Langes Set", n)
+    adb("rm /sdcard/Music/Test/lang.mp3"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(3); frisch()
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
     log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False
@@ -363,6 +370,7 @@ def main():
         adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
 
     sperrbild(); adb("locksettings clear --old 1234"); adb("locksettings set-disabled true"); adb("input keyevent 224"); adb("wm dismiss-keyguard")
+    langes_set()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

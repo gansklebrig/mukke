@@ -221,7 +221,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     /** Von Hand umgeschaltet: aus dem Laufenden weich ins neue. Läuft gerade nichts Hörbares, wird einfach gestartet. */
     fun wechseln(s: Spur, planen: (Spur, Long) -> Plan) { blendet = true; auftrag {
         val hoerbar = mischer.laufend?.kennung as? Spur
-        if (!spielt || puffert || hoerbar == null || hoerbar.titel.id == s.titel.id || schleifeB != -1L) { startenJetzt(s, spielt || hoerbar == null || puffert); return@auftrag }
+        if (!spielt || puffert || hoerbar == null || hoerbar.titel.id == s.titel.id || schleifeB != -1L) { startenJetzt(s, true); return@auftrag }          // auch aus der Pause heraus: Umgeschaltet wird immer, um zu hören
         val altRest = mischer.rest?.kennung as? Spur; val offen = if (mischer.wartet) mischer.naechste?.kennung as? Spur else null
         val a = mischer.platzMachen()!!; val von = a.kennung as Spur
         if (altRest !== mischer.rest?.kennung) altRest?.schliessen(); offen?.schliessen(); mischer.rest?.let { restSpur = it.kennung as? Spur }; blendAlt = null

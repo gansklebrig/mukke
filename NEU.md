@@ -1,2 +1,3 @@
 Startest du etwas anderes, während Musik läuft, blendet Mukke jetzt weich hinüber statt hart zu schneiden – wenn das Tempo passt, genau auf dem Schlag. Abschaltbar unter „Überblenden“.
  Neuer Schalter „Auch über mobile Daten anhören“ (Einstellungen › Übergänge und Ton): Titel, die du anhören lässt, holt Mukke damit auch ohne WLAN. Er ist erst mal aus, weil es Datenvolumen kostet. Wartende Titel gehen jetzt von allein weiter, sobald passendes Netz da ist, und ein Funkloch wirft sie nicht mehr aus der Liste.
+ Bei langen Titeln (ab 10 Minuten) hat der Sperrbildschirm jetzt Tasten für 20 Sekunden zurück und vor.
