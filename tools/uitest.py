@@ -217,7 +217,7 @@ def lautstaerke():
     a = zieh([1500, 1440, 1380, 1330, 1290, 1260, 1230, 1200]); b = zieh([1200, 1260, 1310, 1350, 1380, 1410]); w = [float(z.split()[2]) for z in a + b if z.startswith("Lautstärke")]
     pruefe("Lautstärke am rechten Rand hoch und runter", len(a) > 2 and len(b) > 2 and w[len(a) - 1] > w[0] and w[-1] < w[len(a) - 1] and not any(z.startswith("Spielt") for z in a + b), f"{a} {b}")
     schritt = [abs(p - q) for p, q in zip(w, w[1:])]; pruefe("Lautstärke lässt sich feiner stellen als Androids Stufen", any(s2 < 3 for s2 in schritt) and any(float(z.split()[4]) < 0.999 for z in a + b), str(schritt))
-    adb("input keyevent 24"); time.sleep(6); c = zieh([1500, 1440, 1410]); pruefe("Lautstärketaste setzt den Feinanteil zurück", bool(c), str(c))
+    adb("input keyevent 24"); time.sleep(6); c = zieh([1500, 1440, 1400, 1360, 1320, 1280]); v = [float(z.split()[2]) for z in c if z.startswith("Lautstärke")]; pruefe("Lautstärketaste stellt wieder ganze Stufen ein, davon geht es fein weiter", bool(v) and v[0] > w[-1] + 4, f"{w[-1]} → {v}")
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
     log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False
