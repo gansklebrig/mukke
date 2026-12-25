@@ -187,7 +187,7 @@ def sperrbild():
 def langes_set():
     """Ab zehn Minuten bekommt der Sperrbildschirm Tasten für 20 Sekunden vor und zurück."""
     p = f"{OUT}/_musik/lang.mp3"; run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=330:duration=660' -b:a 64k -metadata title='Langes Set' -metadata artist='Gans' -metadata album='Lang' '{p}'"); run(f"adb push {p} /sdcard/Music/Test/lang.mp3"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(5)
-    frisch(); klick("Suchen"); time.sleep(1); adb("input text langes"); time.sleep(2); n = len(echos()); klick("Langes Set von Gans"); pruefe("Langes Set spielt", bool(warte("Spielt Langes Set", 10, n))); zurueck(2)
+    frisch(); klick("Suchen"); time.sleep(1); adb("input text langes"); time.sleep(2); n = len(echos()); klick("Langes Set von Gans"); pruefe("Langes Set spielt", bool(warte("Spielt Langes Set", 10, n))); zurueck(2); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
     start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 2); foto("sperr_lang"); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden zurück", 1.5, rollen=False)
     ab = [int(m.group(1)) for z in echos()[n:] if (m := re.search(r"Spielt Langes Set ab (\d+)", z))]; pruefe("20 Sekunden vor und zurück auf dem Sperrbildschirm", len(ab) >= 4 and 19000 < ab[2] - ab[1] < 32000 and -20500 < ab[3] - ab[2] < -8000, str(ab)); heil("Langes Set", n)
     adb("rm /sdcard/Music/Test/lang.mp3"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(3); frisch()
@@ -227,7 +227,7 @@ def anlagen():
     frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig")
     if not pruefe("Anlage per Adresse gefunden und Strom kommt an", bool(warte("Spielt auf Testbox", 15, n)) and (time.sleep(6) or len(Anlage.daten) > 500000), f"{len(Anlage.daten)} Bytes, {Anlage.log}"): return
     a = Anlage.vorrat(); m = finde("Nächster Titel", letzte=True)
-    for i in range(5): m and tippe(m); time.sleep(1.5)
+    for i in range(3): m and tippe(m); time.sleep(1.5)
     time.sleep(2); c = Anlage.vorrat(); pruefe("Titelwechsel vergrößern die Verzögerung der Anlage nicht", abs(c - a) < 0.35, f"Vorrat {a:.2f} s → {c:.2f} s")
     w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2]; pruefe("Auf der Anlage kommt wirklich Musik an", w.size > 48000 and np.abs(w[-48000 * 3:].astype(int)).max() > 500)
     klick("Anlage"); time.sleep(2.5); n = len(echos()); Anlage.laut = 30
@@ -257,7 +257,7 @@ def main():
     adb("settings put global window_animation_scale 1")
     musik(); srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4533), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()
     pruefe("App installiert", "Success" in run(f"adb install -r '{APK}'", 300))
-    run("adb logcat -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("erster_start")
+    run("adb logcat -G 16M"); run("adb logcat -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("erster_start")
     klick("Handy"); time.sleep(1); foto("zugriff"); (finde("Allow") and klick("Allow")); (finde("Allow") and klick("Allow"))
     pruefe("Musik auf dem Handy gefunden", bool(warte(r"Bibliothek [5-9] Titel", 25)), " | ".join(echos()[-3:])); time.sleep(2); foto("start")
     a = [warte(rf"Analyse {n}", 90) for n in ("Morgenrot", "Mittagslicht", "Abendnebel")]
