@@ -15,6 +15,7 @@ class App : Application() {
         ctx = this
         Absturz.einrichten(this)
         im { Updater.aufraeumen(this) }
+        Sperre.an(this)
     }
 
     companion object {

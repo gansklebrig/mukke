@@ -43,7 +43,7 @@ class Dienst : MediaBrowserService() {
         }
         sessionToken = sitzung.sessionToken
         sp.hoerer += neu
-        registerReceiver(leiser, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); Sperre.an(this)
+        registerReceiver(leiser, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         wach = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mukke:ton").apply { setReferenceCounted(false) }
         @Suppress("DEPRECATION") run { wlan = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "mukke:strom").apply { setReferenceCounted(false) } }
         App.im { App.bib.laden(); App.oben { sp.wiederherstellen() } }
@@ -150,7 +150,7 @@ class Dienst : MediaBrowserService() {
     }
 
     override fun onTaskRemoved(i: Intent?) { if (!sp.spielt) { sp.pause(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
-    override fun onDestroy() { Sperre.aus(this); App.haupt.removeCallbacks(ruhe); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
+    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
 
     companion object {
         private const val KANAL = "spielt"

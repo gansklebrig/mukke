@@ -34,7 +34,8 @@
 
 ## Sperrbildschirm
 
-- Läuft Musik, erscheinen beim Aufwecken große Tasten: Play / Pause, Titel vor und zurück, Herz für Favorit. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
+- Beim Aufwecken erscheinen vier riesige Tasten: Play / Pause, Herz für Favorit, Titel zurück und vor. Oben stehen Titel und Balken (zum Spulen ziehen). Das gilt, solange Musik läuft, bis eine Stunde nach der Pause und immer, wenn Mukke beim Sperren offen war. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
+- Ausprobieren ohne Sperren: Einstellungen › Sperrbildschirm › „Ansehen“.
 - Gesten auf der Fläche: zwei Finger nach unten = Play / Pause, > zeichnen = nächster Titel, < zeichnen = voriger Titel.
 - **Einmal tippen genügt** (Einstellungen › Sperrbildschirm): Beim Sperren bleibt der Bildschirm schwarz an, ein Tipp zeigt die Tasten. Braucht etwas mehr Akku. In der Hosentasche geht der Bildschirm von allein aus; ein zweiter Druck auf die Einschalttaste schaltet ihn ganz aus, ebenso drei Minuten Pause.
 - Erscheint nichts, fehlt die Erlaubnis für Benachrichtigungen: den Schalter in den Einstellungen aus- und wieder einschalten, Mukke führt dich hin.

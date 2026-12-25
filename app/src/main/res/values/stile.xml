@@ -16,6 +16,11 @@
         <item name="android:fastScrollThumbDrawable">@drawable/rollgriff</item>
         <item name="android:fastScrollTrackDrawable">@android:color/transparent</item>
     </style>
+    <style name="Sperre" parent="Mukke">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
     <style name="BlattAnim">
         <item name="android:windowEnterAnimation">@anim/hoch</item>
         <item name="android:windowExitAnimation">@anim/runter</item>

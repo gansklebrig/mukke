@@ -79,7 +79,8 @@
             android:launchMode="singleInstance"
             android:screenOrientation="portrait"
             android:showWhenLocked="true"
-            android:taskAffinity="" />
+            android:taskAffinity=""
+            android:theme="@style/Sperre" />
 
         <service
             android:name=".Dienst"

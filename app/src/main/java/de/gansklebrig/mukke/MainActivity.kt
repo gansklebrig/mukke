@@ -73,8 +73,8 @@ class MainActivity : Activity() {
     var raender = intArrayOf(0, 0, 0, 0); private set
     var updateDa: UpdateInfo? = null
 
-    override fun onStart() { super.onStart(); sp.zeiger = { s, r -> meldung(s, r) }; bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); neuBib(); neuSpieler(); App.lader.starten() }
-    override fun onStop() { super.onStop(); sp.zeiger = null; bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
+    override fun onStart() { super.onStart(); Sperre.sichtbar = true; sp.zeiger = { s, r -> meldung(s, r) }; bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); neuBib(); neuSpieler(); App.lader.starten() }
+    override fun onStop() { super.onStop(); Sperre.sichtbar = false; sp.zeiger = null; bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i); if (i.action == Intent.ACTION_MAIN && AnmeldeActivity.offen) anmelden() }
     private fun absichtLesen(i: Intent?) {
         i?.data?.let { u -> if (u.scheme == "mukke" && u.host == "soundcloud") { i.data = null; rahmen.post { ScSitzung.zurueck(this, u) }; return } }

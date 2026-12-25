@@ -39,24 +39,30 @@ import android.widget.TextClock
 object Sperre {
     private const val KANAL = "sperre"; private const val NR = 77
     private var pauseSeit = 0L; private var spielte = false
+    /** Mukke ist gerade offen (dann gilt sie als benutzt, auch wenn nichts spielt). */
+    var sichtbar = false; set(v) { field = v; if (!v) offenBis = SystemClock.elapsedRealtime() }
+    private var offenBis = 0L; private var beimSperrenOffen = false
     private val e get() = App.einst
     fun gemeldet() { val s = App.spieler.spielt; if (spielte && !s) pauseSeit = SystemClock.elapsedRealtime(); spielte = s }
 
     private val empfang = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) {
         Intent.ACTION_SCREEN_ON -> { SperrActivity.offen?.wecken(); if (SperrActivity.offen == null && e.sperrbild && passt(c)) App.haupt.postDelayed({ if (gesperrt(c) && SperrActivity.offen == null) zeigen(c, false) }, 200) }       // kurz warten: Vielleicht entsperrt der Finger auf der Taste gerade
-        Intent.ACTION_SCREEN_OFF -> { val o = SperrActivity.offen; if (o != null) o.wirklichAus() else if (e.sperrbild && e.sperrSchwarz && App.spieler.spielt) wartenBisGesperrt(c, 0) }
+        Intent.ACTION_SCREEN_OFF -> { val o = SperrActivity.offen; beimSperrenOffen = sichtbar || offenBis > 0 && SystemClock.elapsedRealtime() - offenBis < 3000
+            if (o != null) o.wirklichAus() else if (e.sperrbild && (e.sperrSchwarz && App.spieler.spielt || beimSperrenOffen && App.spieler.titel != null)) wartenBisGesperrt(c, 0) }
         Intent.ACTION_USER_PRESENT -> SperrActivity.offen?.finish()
     } } }
     fun an(c: Context) { c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(KANAL, "Große Tasten auf dem Sperrbildschirm", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
         c.registerReceiver(empfang, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }) }
-    fun aus(c: Context) { try { c.unregisterReceiver(empfang) } catch (_: Exception) { }; SperrActivity.offen?.finish() }
 
     private fun gesperrt(c: Context) = c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-    /** Es läuft Musik oder sie wurde gerade erst angehalten, und keine andere App spielt. */
+    /** Es läuft Musik, oder sie wurde in der letzten Stunde angehalten, oder Mukke war beim Sperren offen – und keine andere App spielt. */
     private fun passt(c: Context): Boolean { val s = App.spieler; if (s.titel == null) return false; if (s.spielt) return true
-        return pauseSeit > 0 && SystemClock.elapsedRealtime() - pauseSeit < 10 * 60_000 && !c.getSystemService(AudioManager::class.java).isMusicActive }
+        return (beimSperrenOffen || pauseSeit > 0 && SystemClock.elapsedRealtime() - pauseSeit < 60 * 60_000) && !c.getSystemService(AudioManager::class.java).isMusicActive }
     /** Erst wenn das Handy wirklich gesperrt ist: Ginge der Bildschirm vorher wieder an, bliebe es entsperrt. */
-    private fun wartenBisGesperrt(c: Context, n: Int) { App.haupt.postDelayed({ if (!c.getSystemService(PowerManager::class.java).isInteractive && App.spieler.spielt && SperrActivity.offen == null) { if (gesperrt(c)) zeigen(c, true) else if (n < 40) wartenBisGesperrt(c, n + 1) } }, 500) }
+    private fun wartenBisGesperrt(c: Context, n: Int) { App.haupt.postDelayed({ if (!c.getSystemService(PowerManager::class.java).isInteractive && SperrActivity.offen == null) { if (gesperrt(c)) {
+        if (e.sperrSchwarz && App.spieler.spielt) zeigen(c, true)
+        else try { c.startActivity(Intent(c, SperrActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) } catch (_: Exception) { }          // Mukke lag vorn: darf sich gleich bereitlegen und ist beim Aufwecken schon da
+    } else if (n < 40) wartenBisGesperrt(c, n + 1) } }, if (n == 0) 0 else 500) }
 
     fun darf(c: Context): Boolean { val m = c.getSystemService(NotificationManager::class.java); return m.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 34 || m.canUseFullScreenIntent()) }
     private fun zeigen(c: Context, schwarz: Boolean) {
@@ -72,9 +78,9 @@ object Sperre {
 class SperrActivity : Activity(), SensorEventListener {
     companion object { var offen: SperrActivity? = null; private set }
     private val sp get() = App.spieler; private val bib get() = App.bib
-    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var cover: ImageView
+    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var ist: android.widget.TextView; private lateinit var rest: android.widget.TextView; private var probe = false
     private lateinit var name: android.widget.TextView; private lateinit var wer: android.widget.TextView; private lateinit var play: ImageView; private lateinit var herz: ImageView
-    private var immer = false; private var nah = false; private var coverVon = ""; private var letzte = 0L; private var stillSeit = 0L
+    private var immer = false; private var nah = false; private var letzte = 0L; private var stillSeit = 0L
     private var naehe: PowerManager.WakeLock? = null
     private val neu: () -> Unit = { zeigen() }
     private val uhr = object : Runnable { override fun run() { takt(); App.haupt.postDelayed(this, 1000) } }
@@ -82,31 +88,38 @@ class SperrActivity : Activity(), SensorEventListener {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); if (intent.getBooleanExtra("schwarz", false)) setTurnScreenOn(true) }
-        immer = intent.getBooleanExtra("schwarz", false); Sperre.weg(this)
-        if (sp.titel == null || !getSystemService(KeyguardManager::class.java).isKeyguardLocked) { finish(); return }
+        immer = intent.getBooleanExtra("schwarz", false); probe = intent.getBooleanExtra("probe", false); Sperre.weg(this)
+        if (sp.titel == null || !probe && !getSystemService(KeyguardManager::class.java).isKeyguardLocked) { finish(); return }
         offen?.takeIf { it !== this }?.finish(); offen = this
-        window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK
-        name = text("", 25f, F.TEXT, LICHT, 2).apply { gravity = Gravity.CENTER; ellipsize = TextUtils.TruncateAt.END }; wer = text("", 16f, F.GOLD, zeilen = 1).apply { gravity = Gravity.CENTER }
-        cover = Quadrat(this).apply { rund(16) }
-        play = bild(R.drawable.i_play, "Abspielen", F.GRUND, 116, 34) { geste(Geste.PLAY) }.apply { background = tippbar(flaeche(F.GOLD, dp(58).toFloat()), dp(58).toFloat()) }
-        herz = bild(R.drawable.i_herz, "Favorit", F.GOLD, 84, 24) { sp.titel?.let { bib.favorit(it); fuehlen(); zeigen() } }.apply { background = tippbar(flaeche(F.FLAECHE, dp(42).toFloat(), F.LINIE, dp(1)), dp(42).toFloat()) }
-        fun seite(b: Int, s: String, g: Geste) = bild(b, s, F.TEXT, 92, 24) { geste(g) }.apply { background = tippbar(flaeche(F.FLAECHE, dp(46).toFloat(), F.LINIE, dp(1)), dp(46).toFloat()) }
-        val zeit = TextClock(this).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; typeface = LICHT; setTextSize(TypedValue.COMPLEX_UNIT_SP, 58f); setTextColor(F.HELL); gravity = Gravity.CENTER }
-        val tag = TextClock(this).apply { format24Hour = "EEEE, d. MMMM"; format12Hour = "EEEE, d. MMMM"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(F.MATT); gravity = Gravity.CENTER }
-        fun luft(g: Float) = View(this).apply { layoutParams = lp(1, 0, g) }
-        tasten = senkrecht().apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(20), dp(20), dp(20), dp(12))
-            addView(zeit, lp(VOLL, SOVIEL)); addView(tag, lp(VOLL, SOVIEL)); addView(luft(1f)); addView(cover, lp(dp(188), dp(188))); addView(name, lp(VOLL, SOVIEL, o = dp(18))); addView(wer, lp(VOLL, SOVIEL, o = dp(6))); addView(luft(1f))
-            addView(waagrecht().apply { gravity = Gravity.CENTER; addView(seite(R.drawable.i_zurueck, "Voriger Titel", Geste.ZURUECK), lp(dp(92), dp(92))); addView(play, lp(dp(116), dp(116), l = dp(18), r = dp(18))); addView(seite(R.drawable.i_weiter, "Nächster Titel", Geste.WEITER), lp(dp(92), dp(92))) }, lp(VOLL, SOVIEL))
-            addView(herz, lp(dp(84), dp(84), o = dp(22))); addView(luft(1f))
-            addView(text("Nach oben wischen zum Entsperren", 14f, F.MATT).apply { gravity = Gravity.CENTER; minHeight = dp(48); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
+        window.statusBarColor = 0; window.navigationBarColor = 0
+        name = text("", 22f, F.TEXT, MITTEL, 1).apply { ellipsize = TextUtils.TruncateAt.END }; wer = text("", 15f, F.HELL, zeilen = 1).apply { ellipsize = TextUtils.TruncateAt.END }
+        ist = text("0:00", 12.5f, F.HELL); rest = text("", 12.5f, F.HELL); welle = Welle(this) { x -> sp.springe((x * sp.dauerMs).toLong()) }
+        // vier Flächen, zusammen drei Viertel des Bildschirms: blind zu treffen
+        val r = dp(30).toFloat(); val rand = dp(5)
+        fun taste(b: Int, s: String, farbe: Int, grund: Int, linie: Int, tipp: () -> Unit) = bild(b, s, farbe, 48, 0) { tipp() }.apply { scaleType = ImageView.ScaleType.FIT_CENTER; val q = dp(38); setPadding(q, q, q, q); background = tippbar(flaeche(grund, r, linie, dp(1)), r) }
+        val glas = 0xD915120D.toInt(); val kante = 0x55C9A961
+        play = taste(R.drawable.i_play, "Abspielen", F.GRUND, F.GOLD, F.GOLD) { geste(Geste.PLAY) }
+        herz = taste(R.drawable.i_herz, "Favorit", F.GOLD, glas, kante) { sp.titel?.let { bib.favorit(it); fuehlen(); zeigen() } }
+        val vor = taste(R.drawable.i_weiter, "Nächster Titel", F.TEXT, glas, kante) { geste(Geste.WEITER) }; val zurueck = taste(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, glas, kante) { geste(Geste.ZURUECK) }
+        fun zeile(a: View, b: View) = android.widget.LinearLayout(this).apply { for (v in listOf(a, b)) addView(v, lp(0, VOLL, 1f, rand, rand, rand, rand)) }
+        val zeit = TextClock(this).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; typeface = LICHT; setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f); setTextColor(F.HELL) }
+        tasten = senkrecht().apply { setPadding(dp(9), dp(6), dp(9), 0)
+            addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), 0); addView(senkrecht(name, wer.apply { setPadding(0, dp(3), 0, 0) }), lp(0, SOVIEL, 1f, r = dp(12))); addView(zeit) }, lp(VOLL, SOVIEL))
+            addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), dp(4)); addView(ist, lp(0, SOVIEL, 1f)); addView(rest) }, lp(VOLL, SOVIEL))
+            addView(zeile(play, herz), lp(VOLL, 0, 1f)); addView(zeile(zurueck, vor), lp(VOLL, 0, 1f))
+            addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(40); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
         nacht = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        setContentView(FrameLayout(this).apply { setBackgroundColor(Color.BLACK); fitsSystemWindows = true; addView(tasten, FrameLayout.LayoutParams(VOLL, VOLL)); addView(nacht, FrameLayout.LayoutParams(VOLL, VOLL)) })
+        setContentView(FrameLayout(this).apply { setBackgroundColor(0x99000000.toInt())          // dahinter scheint das Hintergrundbild durch
+            addView(tasten, FrameLayout.LayoutParams(VOLL, VOLL)); addView(nacht, FrameLayout.LayoutParams(VOLL, VOLL))
+            setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") run { if (i.systemWindowInsetTop > 0) { (tasten.layoutParams as FrameLayout.LayoutParams).setMargins(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom); tasten.requestLayout() } }; i } })
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         zeigen(); if (immer) { bleiben(true); dunkel(true) }
         App.echo("Sperrbild da${if (immer) " schwarz" else ""}")
     }
     override fun onStart() { super.onStart(); if (isFinishing) return; sp.hoerer += neu; bib.hoerer += neu; zeigen(); App.haupt.post(uhr)
         getSystemService(SensorManager::class.java).let { m -> m.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { m.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) } }; naeheSperre(immer) }
     override fun onStop() { super.onStop(); sp.hoerer -= neu; bib.hoerer -= neu; App.haupt.removeCallbacks(uhr); getSystemService(SensorManager::class.java).unregisterListener(this); nah = false; naeheSperre(false) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (::nacht.isInitialized && nacht.visibility == View.VISIBLE) dunkel(true) }          // die Leisten lassen sich erst jetzt ausblenden
     override fun onDestroy() { if (offen === this) offen = null; super.onDestroy() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
 
@@ -116,33 +129,41 @@ class SperrActivity : Activity(), SensorEventListener {
     private fun naeheSperre(an: Boolean) { try { if (an) { val m = getSystemService(PowerManager::class.java); if (naehe == null && m.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) naehe = m.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "mukke:tasche").apply { setReferenceCounted(false); acquire(6 * 3600_000L) } } else { naehe?.release(); naehe = null } } catch (_: Exception) { naehe = null } }
 
     private fun bleiben(an: Boolean) { if (an) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    private fun dunkel(an: Boolean) { nacht.visibility = if (an) View.VISIBLE else View.GONE; tasten.visibility = if (an) View.INVISIBLE else View.VISIBLE; window.attributes = window.attributes.apply { screenBrightness = if (an) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }; letzte = SystemClock.elapsedRealtime() }
+    private fun dunkel(an: Boolean) {
+        // wirklich schwarz: auch Uhrzeit und Akku oben verschwinden
+        if (Build.VERSION.SDK_INT >= 30) window.decorView.windowInsetsController?.let { c -> if (an) { c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(android.view.WindowInsets.Type.systemBars()) } else c.show(android.view.WindowInsets.Type.systemBars()) }
+        nacht.visibility = if (an) View.VISIBLE else View.GONE; tasten.visibility = if (an) View.INVISIBLE else View.VISIBLE; window.attributes = window.attributes.apply { screenBrightness = if (an) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }; letzte = SystemClock.elapsedRealtime() }
     /** Der Bildschirm ging an: Tasten zeigen. */
     fun wecken() { if (immer && SystemClock.elapsedRealtime() - geboren < 4000) return; dunkel(false) }          // das erste Angehen löst die Fläche selbst aus
     private val geboren = SystemClock.elapsedRealtime()
     override fun onNewIntent(i: Intent?) { super.onNewIntent(i); Sperre.weg(this) }
     /** Die Einschalttaste wurde gedrückt, während die Fläche zu sehen war: dann soll er auch aus bleiben. */
     fun wirklichAus() { immer = false; bleiben(false); naeheSperre(false) }
-    private fun takt() { val j = SystemClock.elapsedRealtime(); if (sp.spielt) stillSeit = j else if (stillSeit == 0L) stillSeit = j
+    private fun balken() { if (nacht.visibility == View.VISIBLE) return; val d = sp.dauerMs; val p = sp.positionMs; welle.setzen(sp.titel?.let { bib.angaben(it.id)?.welle }, if (d > 0) (p / d.toFloat()).coerceIn(0f, 1f) else 0f)
+        val a = zeitText(p); if (ist.text.toString() != a) ist.text = a; val b = if (d > 0) "-" + zeitText(maxOf(0, d - p)) else ""; if (rest.text.toString() != b) rest.text = b }
+    private fun takt() { balken(); val j = SystemClock.elapsedRealtime(); if (sp.spielt) stillSeit = j else if (stillSeit == 0L) stillSeit = j
         if (immer && nacht.visibility != View.VISIBLE && j - letzte > 7000) dunkel(true)
         if (immer && j - stillSeit > 3 * 60_000) wirklichAus() }
 
     private fun zeigen() { val t = sp.titel ?: run { finish(); return }
         if (name.text.toString() != t.name) name.text = t.name; if (wer.text.toString() != t.kuenstler) wer.text = t.kuenstler
-        if (coverVon != t.cover + t.album) { coverVon = t.cover + t.album; App.bilder.zeigen(cover, t.cover, t.album, dp(188)) }
+        balken()
         val s = if (sp.spielt) "Pause" else "Abspielen"; if (play.contentDescription != s || play.tag == null) { play.tag = 1; play.contentDescription = s; play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play) }
         val f = bib.istFavorit(t); if (herz.tag != f) { herz.tag = f; herz.setImageResource(if (f) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (f) "Kein Favorit mehr" else "Favorit" } }
     private fun fuehlen() { window.decorView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS) }
     private fun geste(g: Geste) { when (g) {
         Geste.PLAY -> sp.umschalten(); Geste.WEITER -> sp.naechster(); Geste.ZURUECK -> sp.zurueck()
-        Geste.ENTSPERREN -> { dunkel(false); getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = finish(); override fun onDismissError() = finish() }); return }
+        Geste.ENTSPERREN -> { dunkel(false); if (probe) { finish(); return }; getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = finish(); override fun onDismissError() = finish() }); return }
         Geste.NICHTS -> return }
         fuehlen(); zeigen() }
 
     // ---- Gesten über der ganzen Fläche; ein ruhiger Tipp geht an die Taste darunter ----
+    private var amBalken = false; private val lage = IntArray(2)
     private val x = ArrayList<Float>(); private val y = ArrayList<Float>(); private var finger = 0; private var weg = false; private var warDunkel = false;
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { x.clear(); y.clear(); finger = 1; weg = nah; warDunkel = nacht.visibility == View.VISIBLE; if (nah) return true; if (!warDunkel) letzte = SystemClock.elapsedRealtime() }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { x.clear(); y.clear(); finger = 1; weg = nah; warDunkel = nacht.visibility == View.VISIBLE; if (nah) return true; if (!warDunkel) letzte = SystemClock.elapsedRealtime()
+            welle.getLocationOnScreen(lage); amBalken = !warDunkel && e.rawY >= lage[1] && e.rawY < lage[1] + welle.height }
+        if (amBalken) return super.dispatchTouchEvent(e)          // im Balken wird gezogen, nicht gezeichnet
         if (weg && x.isEmpty()) return true
         finger = maxOf(finger, e.pointerCount); if (e.pointerCount == finger) { x += e.getX(0); y += e.getY(0) }          // beim Abheben zählt der zuletzt liegende Finger nicht mehr mit
         if (!weg && (finger > 1 || Math.hypot((e.x - x[0]).toDouble(), (e.y - y[0]).toDouble()) > dp(24))) { weg = true; val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(c); c.recycle() }
