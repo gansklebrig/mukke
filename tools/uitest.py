@@ -216,13 +216,20 @@ def podcasts():
     pruefe("Bei Podcasts ist Spulen groß", an >= 14 and bool(finde("Nächster Titel", x)), f"{an:.1f} %"); pruefe("Cover liegt hinter den Tasten", bool(warte("Sperrbild Cover", 3, n)))
     klick("20 Sekunden vor", 2, rollen=False); pruefe("Großes Spulen wirkt", bool(warte("Spielt Folge zwei ab [1-9]", 5, n)))
     lautstaerke(); zurueck(); n = len(echos()); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 3); foto("sperr_danach"); pruefe("Der nächste Titel steht unter dem Balken", 'content-desc="Danach: ' in baum()); zurueck(); heil("Podcasts insgesamt", n)
+def gold():
+    """Die goldene Play-Taste im Bild. Die Leiste lässt sich nicht als Baum lesen, weil ihre Uhr jede Sekunde weiterläuft."""
+    from PIL import Image
+    run("adb exec-out screencap -p > /tmp/gold.png"); b = np.asarray(Image.open("/tmp/gold.png").convert("RGB")).astype(int); g = np.abs(b - [201, 169, 97]).max(axis=2) < 12
+    y = np.where(g.sum(axis=1) > 120)[0]; y = max(np.split(y, np.where(np.diff(y) > 1)[0] + 1), key=len) if len(y) else y
+    if len(y) < 60: return None
+    x = np.where(g[y[0]:y[-1] + 1].sum(axis=0) > len(y) * 0.4)[0]; return (int(x[0]), int(y[0]), int(x[-1]), int(y[-1])) if len(x) else None
 def neues():
     """Kapitel mit Werbung, Klangregler je Ausgang, eigene Startseite."""
     frisch(); start(); klick("Podcasts"); klick("Gänsefunk"); time.sleep(1); n = len(echos()); klick("Folge eins"); pruefe("Kapitel gefunden", bool(warte("Kapitel Folge eins: 4", 15, n)))
     pruefe("Werbung wird übersprungen", bool(warte("Hinweis Werbung übersprungen", 25, n)) and bool(warte("Spielt Folge eins ab 40000", 8, n)), " | ".join(echos()[n:][-4:])); klick("Laufender Titel"); time.sleep(1.5); foto("kapitel"); x = baum(); pruefe("Laufendes Kapitel steht im Spieler", bool(finde("Kapitel: Das Thema", x)) or bool(finde("Das Thema", x)))
     klick("Das Thema", letzte=True); time.sleep(1); foto("kapitel_blatt"); n = len(echos()); klick("Verabschiedung", letzte=True); pruefe("Tippen springt ins Kapitel", bool(warte("Spielt Folge eins ab 120000", 8, n)))
     time.sleep(2); klick("Verabschiedung", letzte=True); time.sleep(1); n = len(echos()); klick("Werbung", letzte=True); time.sleep(6); e = echos()[n:]; pruefe("Von Hand angetippte Werbung bleibt", any("Spielt Folge eins ab 8000" in z for z in e) and not any("übersprungen" in z for z in e), " | ".join(e[-4:]))
-    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("leiste_podcast"); n = len(echos()); m = finde("20 Sekunden vor", letzte=True); m and tippe(m); pruefe("Spulen in der Leiste wirkt", bool(m) and bool(warte("Spielt Folge eins ab", 6, n))); adb("cmd statusbar collapse"); time.sleep(1.5)
+    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("leiste_podcast"); n = len(echos()); g = gold(); g and adb(f"input tap {g[2] + (g[2] - g[0]) // 3} {(g[1] + g[3]) // 2}"); pruefe("Spulen in der Leiste wirkt", bool(g) and bool(warte("Spielt Folge eins ab", 6, n))); adb("cmd statusbar collapse"); time.sleep(1.5)
     klick("Equalizer", letzte=True); time.sleep(1); foto("klang"); n = len(echos()); m = teil("Bass, ")
     if pruefe("Klangregler da", bool(m)): a, b, c, d = map(int, m.groups()); y = (b + d) // 2; adb(f"input swipe {(a + c) // 2} {y} {a + (c - a) * 3 // 4} {y} 500"); w = warte("Klang ", 5, n); pruefe("Klang wird für diesen Ausgang gemerkt", w.startswith("Klang handy:Lautsprecher ") and int(w.split()[2]) >= 4, w)
     zurueck(); frisch(); klick("Laufender Titel"); klick("Equalizer", letzte=True); time.sleep(1); m = re.search(r"Bass, (-?\d+)", baum()); pruefe("Klang ist nach dem Neustart noch da", bool(m) and int(m.group(1)) >= 4, m and m.group(0)); zurueck(2)
@@ -336,9 +343,9 @@ def main():
 
     # Hintergrund, Benachrichtigung, Medientasten
     n3 = len(echos()); klick("Musik"); klick("Titel"); klick("Abendnebel von Flächenreh"); warte("Spielt Abendnebel", 10, n3); adb("input keyevent 3"); time.sleep(1)
-    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("benachrichtigung"); x = baum(); m = finde("Pause", x); h = (int(m.groups()[-1]) - int(m.groups()[-3])) / 2.625 if m else 0
-    pruefe("Eigener Player in der Leiste mit großen Tasten", bool(finde("Voriger Titel", x)) and h >= 56, f"{h:.0f} dp hoch")
-    if m: tippe(m); time.sleep(2); foto("benachrichtigung_pause"); x = baum(); m = finde("Abspielen", x); pruefe("Pause in der Leiste wirkt", bool(m)); m and tippe(m); time.sleep(2); pruefe("Abspielen in der Leiste wirkt", bool(finde("Pause")))
+    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("benachrichtigung"); g = gold(); pruefe("Eigener Player in der Leiste mit großen Tasten", bool(g) and (g[3] - g[1]) / 2.625 >= 56, str(g))
+    def zustand(): m = re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(\w+)", adb("dumpsys media_session"), re.S); return m.group(1) if m else ""
+    if g: adb(f"input tap {(g[0] + g[2]) // 2} {(g[1] + g[3]) // 2}"); time.sleep(2); foto("benachrichtigung_pause"); z = zustand(); pruefe("Pause in der Leiste wirkt", z in ("PAUSED", "2"), z); adb(f"input tap {(g[0] + g[2]) // 2} {(g[1] + g[3]) // 2}"); time.sleep(2.5); z = zustand(); pruefe("Abspielen in der Leiste wirkt", z in ("PLAYING", "3"), z)
     adb("cmd statusbar collapse"); time.sleep(1); adb("input keyevent 85"); time.sleep(2)
     s = adb("dumpsys media_session"); pruefe("Medientaste pausiert", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)), "")
     adb("input keyevent 126"); time.sleep(2); s = adb("dumpsys media_session"); pruefe("Medientaste spielt weiter", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PLAYING|3)", s, re.S)))

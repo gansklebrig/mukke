@@ -59,7 +59,7 @@ class Podcasts {
         if (roh != null && roh.startsWith("@")) try { val c = Netz.oeffnen(roh.substring(1)); try { if (c.responseCode == 200) l = Kapitelwerk.ausJson(String(hoechstens(c.inputStream, 2_000_000), Charsets.UTF_8)) } finally { c.disconnect() } } catch (_: Exception) { sicher = false }
         if (l.isEmpty()) try { l = bib.offlineDatei(t)?.inputStream()?.use { Kapitelwerk.ausId3(kopf(it)) } ?: Netz.oeffnen(strom(t, false).url).let { c -> try { if (c.responseCode < 300) Kapitelwerk.ausId3(kopf(c.inputStream)) else emptyList() } finally { c.disconnect() } } } catch (_: Exception) { sicher = false }
         if (l.isEmpty() && roh != null && roh.startsWith("~")) l = Kapitelwerk.lesen(roh.substring(1))
-        if (sicher) db.kapitelSetzen(mapOf(t.id to Kapitelwerk.schreiben(l)), false)
+        if (sicher && (l.isNotEmpty() || roh != null)) db.kapitelSetzen(mapOf(t.id to Kapitelwerk.schreiben(l)), false)
         return l
     }
     /** Nur der ID3-Kopf, höchstens 3 MB (darin steckt oft auch ein großes Bild). */

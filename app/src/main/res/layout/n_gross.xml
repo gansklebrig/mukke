@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/w_grund" android:orientation="vertical" android:padding="10dp">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/n_grund" android:orientation="vertical" android:paddingTop="2dp" android:paddingBottom="8dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
         <ImageView android:id="@+id/w_cover" android:layout_width="60dp" android:layout_height="60dp" android:scaleType="fitCenter" android:contentDescription="Mukke öffnen" />
         <LinearLayout android:id="@+id/w_texte" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
@@ -8,7 +8,7 @@
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="22dp" android:layout_marginTop="6dp" android:gravity="center_vertical">
-        <Chronometer android:id="@+id/n_zeit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/matt" android:textSize="12sp" />
+        <Chronometer android:importantForAccessibility="no" android:id="@+id/n_zeit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/matt" android:textSize="12sp" />
         <ProgressBar android:id="@+id/n_balken" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="0dp" android:layout_height="4dp" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="10dp" android:max="1000" android:progressDrawable="@drawable/n_balken" />
         <TextView android:id="@+id/n_dauer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/matt" android:textSize="12sp" />
     </LinearLayout>
