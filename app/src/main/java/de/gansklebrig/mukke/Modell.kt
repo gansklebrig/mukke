@@ -224,3 +224,18 @@ object Mischung {
             .filter { it.second < 5 }.sortedBy { it.second }.take(60).map { it.first }
     }
 }
+
+/**
+ * Lautstärke in halben Prozent ([v] = 0…200), obwohl Android nur grobe Stufen kennt: die nächsthöhere Stufe, dazu ein Faktor ≤ 1,
+ * mit dem Mukke selbst leiser spielt. [db] = wie laut eine Stufe ist (vom Handy, null = sagt es nicht).
+ */
+fun feinLaut(v: Int, stufen: Int, db: (Int) -> Float?): Pair<Int, Float> {
+    if (v <= 0 || stufen <= 0) return Pair(0, 1f)
+    val i = ((v * stufen + 199) / 200).coerceAtMost(stufen); val anteil = (v * stufen / 200f - (i - 1)).coerceIn(0f, 1f)
+    if (anteil >= 0.999f) return Pair(i, 1f)
+    if (i == 1) return Pair(1, anteil)                     // unter der leisesten Stufe geht es gleichmäßig bis zur Stille
+    val u = db(i - 1); val o = db(i); val sprung = if (u != null && o != null && u.isFinite() && o.isFinite() && o - u in 0.01f..15f) o - u else 40f / stufen
+    return Pair(i, Math.pow(10.0, -sprung * (1 - anteil) / 20.0).toFloat())
+}
+/** Wie weit ein Finger für einen Schritt wandert (in dp): langsam ziehen = fein, schnell = grob. [tempo] in dp je ms. */
+fun lautWeg(tempo: Float, fein: Float, grob: Float): Float = fein + (grob - fein) * ((tempo - 0.25f) / 0.9f).coerceIn(0f, 1f)

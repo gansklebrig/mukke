@@ -1,2 +1,1 @@
-Podcasts sind da: Kachel auf „Start“, suchen, abonnieren, offline laden, Stelle merken, eigenes Tempo. Neue Folgen stehen gesammelt in der Übersicht.
- Sperrbildschirm: Unter dem Balken steht, was danach kommt. Am rechten Rand auf und ab ziehen stellt die Lautstärke, auch für deine Anlage. Das Cover liegt jetzt hinter den Tasten (abschaltbar). Bei Podcasts und Hörbüchern sind 20 Sekunden zurück und vor die großen Tasten.
+Lautstärke auf dem Sperrbildschirm: Langsam ziehen verstellt jetzt in kleinsten Schritten – beim Handy um 0,5 %, bei WLAN-Anlagen um 1. Schnell ziehen geht weiter in großen Schritten.

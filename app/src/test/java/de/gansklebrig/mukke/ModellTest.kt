@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModellTest {
+    @Test fun lautstaerkeInHalbenProzent() {
+        for (stufen in listOf(15, 25, 30, 100, 150)) { val db = { i: Int -> if (i == 0) -758f else -50f * (1 - i / stufen.toFloat()) }
+            var alt = 0.0
+            for (v in 1..200) { val (i, f) = feinLaut(v, stufen, db); assertTrue("$stufen/$v", i in 1..stufen && f > 0f && f <= 1f); val laut = Math.pow(10.0, db(i) / 20.0) * f; assertTrue("jeder Schritt wird lauter: $stufen/$v", laut > alt); if (v > 2 * 200 / stufen) assertTrue("kein Sprung: $stufen/$v", laut / alt < 1.12); alt = laut }
+            assertEquals(Pair(stufen, 1f), feinLaut(200, stufen, db)); assertEquals(Pair(0, 1f), feinLaut(0, stufen, db)) }
+        assertTrue("ohne Angaben vom Handy", feinLaut(101, 15) { null }.second in 0.5f..1f)
+        assertEquals(7f, lautWeg(0.1f, 7f, 2f), 0.001f); assertEquals(2f, lautWeg(3f, 7f, 2f), 0.001f)
+    }
+
     private fun t(n: Int, q: Quelle = Quelle.LOKAL, name: String = "T$n", d: Long = 100000) = Titel("${q.name}:$n", q, name, "K", "A", "a", n, d)
 
     @Test fun doppelteUndPlatten() {

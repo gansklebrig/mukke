@@ -114,6 +114,8 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     @Volatile var sender: Sender? = null; private set
     /** Gesamt-Lautstärke fürs Einschlafen (0–1). */
     @Volatile var daempfung = 1f
+    /** Leiser innerhalb einer Lautstärke-Stufe des Handys. Wirkt sofort, ohne den Vorrat abzuwarten; für Anlagen gilt es nicht. */
+    @Volatile var fein = 1f; set(v) { field = v; try { spur?.setVolume(v) } catch (_: Exception) { } }
     /** Übungs-Tempo (0,5–1,5) und Schleife A–B in ms (-1 = aus). */
     @Volatile var tempo = 1f; private set
     @Volatile var schleifeA = -1L
@@ -205,7 +207,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
         val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
         return AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(f).setBufferSizeInBytes(maxOf(min * 2, RATE * 8 * 4 / 10)).setTransferMode(AudioTrack.MODE_STREAM).setSessionId(sitzung).build().also {
-                geschrieben = 0; if (tempo != 1f) it.playbackParams = PlaybackParams().setSpeed(tempo).setPitch(1f)
+                it.setVolume(fein); geschrieben = 0; if (tempo != 1f) it.playbackParams = PlaybackParams().setSpeed(tempo).setPitch(1f)
                 ctx.sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sitzung).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, ctx.packageName).putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)) }
     }
 
@@ -216,7 +218,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
         blendet = false; mischer.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? Spur)?.takeIf { x -> x !== s }?.schliessen() }
         spur?.let { it.pause(); it.flush(); geschrieben = 0; kopfAlt = 0; kopfPlus = 0 }
         hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); spielt = spielen
-        if (spielen) spur?.let { it.setVolume(1f); it.play() }
+        if (spielen) spur?.let { it.setVolume(fein); it.play() }
     }
     /** Von Hand umgeschaltet: aus dem Laufenden weich ins neue. Läuft gerade nichts Hörbares, wird einfach gestartet. */
     fun wechseln(s: Spur, planen: (Spur, Long) -> Plan) { blendet = true; auftrag {
@@ -233,7 +235,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
         val alt = mischer.naechste?.kennung as? Spur
         if (mischer.inBlende || mischer.wartet) s?.takeIf { it !== alt }?.schliessen() else { mischer.vormerken(s?.stimme, p); if (alt !== s) alt?.schliessen() }
     }
-    fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; spur?.let { it.setVolume(1f); it.play() } } }
+    fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; spur?.let { it.setVolume(fein); it.play() } } }
     fun pause() = auftrag { if (spielt) { leise(140); spielt = false; spur?.pause(); if (mischer.wartet) { val alt = mischer.laufend?.kennung as? Spur; mischer.abkuerzen(); alt?.schliessen() } } }
     fun halt() = auftrag { spielt = false; leise(60); (mischer.laufend?.kennung as? Spur)?.schliessen(); (mischer.naechste?.kennung as? Spur)?.schliessen(); (mischer.rest?.kennung as? Spur)?.schliessen(); restSpur = null; blendet = false; mischer.starten(null); spur?.let { it.pause(); it.flush() }; hoerMs = 0 }
     fun gain(s: Spur, g: Float) = auftrag { s.stimme.gain = g }
@@ -241,7 +243,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     /** null = wieder am Handy. */
     fun ausgabe(s: Sender?) = auftrag { sender?.takeIf { it !== s }?.schliessen(); sender = s; uhr = NetzUhr(); netzSeit = System.nanoTime(); testton = 0; if (neben != null) { zweitspur?.schliessen(); zweitspur = null; neben = null }; spur?.let { it.pause(); it.flush(); it.release() }; spur = null; kopfAlt = 0; kopfPlus = 0; if (s == null && spielt) spur = neueSpur().also { it.play() } }
 
-    private fun leise(ms: Int) { val t = spur ?: return; if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return; for (i in 7 downTo 0) { t.setVolume(i / 8f); Thread.sleep((ms / 8).toLong()) } }
+    private fun leise(ms: Int) { val t = spur ?: return; if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return; for (i in 7 downTo 0) { t.setVolume(fein * i / 8f); Thread.sleep((ms / 8).toLong()) } }
 
     private var kopfAlt = 0L; private var kopfPlus = 0L
     private fun kopf(t: AudioTrack): Long { val k = t.playbackHeadPosition.toLong() and 0xffffffffL; if (k < kopfAlt) kopfPlus += 1L shl 32; kopfAlt = k; return k + kopfPlus }

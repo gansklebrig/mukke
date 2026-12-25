@@ -227,8 +227,23 @@ class Spieler(private val ctx: Context) {
     }
 
     // ---- Statistik, gemerkte Stelle, Einschlafen ----
+    // Lautstärke des Handys in halben Prozent: Stufe von Android plus Feinanteil im eigenen Ton
+    private var feinWert = -1; private var feinStufe = -1; private var feinGeraet = -1
+    private fun stufe() = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+    /** Lautstärketaste gedrückt oder anderer Kopfhörer: dann gilt wieder allein, was Android anzeigt. */
+    private fun feinPruefen() { if (feinWert >= 0 && (stufe() != feinStufe || (geraet()?.id ?: -1) != feinGeraet)) { feinWert = -1; motor.fein = 1f } }
+    fun handyLaut(): Int { feinPruefen(); return if (feinWert >= 0) feinWert else Math.round(stufe() * 200f / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)) }
+    fun handyLautSetzen(v: Int) {
+        val art = geraet()?.type ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER; val war = stufe()
+        val (i, f) = feinLaut(v.coerceIn(0, 200), am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) { try { am.getStreamVolumeDb(AudioManager.STREAM_MUSIC, it, art) } catch (_: Exception) { null } }
+        if (i >= war) motor.fein = f          // erst leiser, dann die Stufe hoch (und umgekehrt): so wird es zwischendrin nie zu laut
+        if (i != war) am.setStreamVolume(AudioManager.STREAM_MUSIC, i, 0)
+        motor.fein = f; feinWert = v; feinStufe = stufe(); feinGeraet = geraet()?.id ?: -1
+        if (feinStufe != i) { feinWert = -1; motor.fein = 1f }          // Android hat etwas anderes daraus gemacht (z. B. Gehörschutz)
+    }
     private fun tick() {
         val t = titel; val jetzt = android.os.SystemClock.elapsedRealtime(); val d = jetzt - tickAlt; tickAlt = jetzt
+        feinPruefen()
         if (!spielt || laedt || t == null) return
         if (d in 1..2000 && !motor.puffert) gehoertMs += d
         if (!gezaehlt && gehoertMs > 30_000) { gezaehlt = true; if (t.quelle == Quelle.SERVER) App.im { App.quellen.server()?.gehoert(t.ort) } }

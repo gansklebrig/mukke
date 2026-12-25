@@ -211,9 +211,13 @@ def podcasts():
     klick("20 Sekunden vor", 2, rollen=False); pruefe("Großes Spulen wirkt", bool(warte("Spielt Folge zwei ab [1-9]", 5, n)))
     lautstaerke(); zurueck(); n = len(echos()); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 3); foto("sperr_danach"); pruefe("Der nächste Titel steht unter dem Balken", 'content-desc="Danach: ' in baum()); zurueck(); heil("Podcasts insgesamt", n)
 def lautstaerke():
-    n = len(echos()); adb("input motionevent DOWN 1040 1500"); [adb(f"input motionevent MOVE 1040 {y}") for y in (1440, 1380, 1300, 1200)]; foto("sperr_laut"); adb("input motionevent UP 1040 1200"); time.sleep(1); a = [z for z in echos()[n:] if z.startswith("Lautstärke Handy")]
-    m = len(echos()); adb("input motionevent DOWN 1040 1200"); [adb(f"input motionevent MOVE 1040 {y}") for y in (1260, 1340, 1440, 1560)]; adb("input motionevent UP 1040 1560"); time.sleep(1); b = [z for z in echos()[m:] if z.startswith("Lautstärke Handy")]
-    pruefe("Lautstärke am rechten Rand hoch und runter", bool(a or b) and bool(b) and int(b[-1].split()[-1]) < int((a or b)[0].split()[-1]) + 1 and not [z for z in echos()[n:] if z.startswith("Spielt")], f"{a} {b}")
+    def zieh(ys):
+        n = len(echos()); adb(f"input motionevent DOWN 1040 {ys[0]}"); [adb(f"input motionevent MOVE 1040 {y}") for y in ys[1:]]; foto("sperr_laut"); adb(f"input motionevent UP 1040 {ys[-1]}"); time.sleep(1)
+        return [z for z in echos()[n:] if z.startswith("Lautstärke Handy") or z.startswith("Spielt")]
+    a = zieh([1500, 1440, 1380, 1330, 1290, 1260, 1230, 1200]); b = zieh([1200, 1260, 1310, 1350, 1380, 1410]); w = [float(z.split()[2]) for z in a + b if z.startswith("Lautstärke")]
+    pruefe("Lautstärke am rechten Rand hoch und runter", len(a) > 2 and len(b) > 2 and w[len(a) - 1] > w[0] and w[-1] < w[len(a) - 1] and not any(z.startswith("Spielt") for z in a + b), f"{a} {b}")
+    schritt = [abs(p - q) for p, q in zip(w, w[1:])]; pruefe("Lautstärke lässt sich feiner stellen als Androids Stufen", any(s2 < 3 for s2 in schritt) and any(float(z.split()[4]) < 0.999 for z in a + b), str(schritt))
+    adb("input keyevent 24"); time.sleep(6); c = zieh([1500, 1440, 1410]); pruefe("Lautstärketaste setzt den Feinanteil zurück", bool(c), str(c))
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
     log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False

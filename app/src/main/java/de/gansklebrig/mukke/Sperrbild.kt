@@ -97,7 +97,7 @@ private class LautBild(c: Context) : View(c) {
     override fun onDraw(c: android.graphics.Canvas) {
         val x = width / 2f; val y = height / 2f; val b = context.dp(118).toFloat(); val h = context.dp(82).toFloat(); val r = context.dp(28).toFloat()
         p.style = android.graphics.Paint.Style.FILL; p.color = 0xF215120D.toInt(); c.drawRoundRect(x - b, y - h, x + b, y + h, r, r, p)
-        p.color = F.GOLD; p.textSize = context.dp(52).toFloat(); c.drawText("${v * 100 / bis} %", x, y + context.dp(8), p); p.color = F.HELL; p.textSize = context.dp(14).toFloat(); c.drawText(wo, x, y + context.dp(34), p)
+        p.color = F.GOLD; p.textSize = context.dp(52).toFloat(); c.drawText((if (bis == 200) "${v / 2},${if (v % 2 == 1) 5 else 0}" else "$v") + " %", x, y + context.dp(8), p); p.color = F.HELL; p.textSize = context.dp(14).toFloat(); c.drawText(wo, x, y + context.dp(34), p)
         val l = x - b + context.dp(24); val w = 2 * b - context.dp(48); p.strokeWidth = context.dp(4).toFloat(); p.strokeCap = android.graphics.Paint.Cap.ROUND; val z = y + context.dp(56); p.color = F.LINIE; c.drawLine(l, z, l + w, z, p); p.color = F.GOLD; if (v > 0) c.drawLine(l, z, l + w * v / bis, z, p)
     }
 }
@@ -198,18 +198,20 @@ class SperrActivity : Activity(), SensorEventListener {
         if (App.bilder.da(t.cover, 480) == null) App.haupt.postDelayed({ if (hinten.tag == t.cover && App.bilder.da(t.cover, 480) == null) hinten.visibility = View.GONE }, 1500) }
 
     // ---- Lautstärke: am rechten Rand auf und ab ziehen. Spielt eine Anlage, gilt es für sie (und alle, die mitspielen) ----
-    private var laut = false; private var lautAb = 0f; private var lautStart = -1; private var lautBis = 100; private var lautJetzt = 0; private var lautWo = ""; private var boxen = listOf<Pair<Box, Int>>(); private var lautNr = 0
+    private var laut = false; private var lautZeit = 0L; private var lautRest = 0f; private var lautStart = -1; private var lautBis = 100; private var lautJetzt = 0; private var lautWo = ""; private var boxen = listOf<Pair<Box, Int>>(); private var lautNr = 0
     private val lautSoll = java.util.concurrent.atomic.AtomicInteger(NICHTS); private val lautLaeuft = java.util.concurrent.atomic.AtomicBoolean(false)
     private val lautWeg = Runnable { lautBild.visibility = View.GONE }
-    private fun lautAnfangen(y: Float) { laut = true; lautAb = y; lautStart = -1; boxen = emptyList(); lautBild.removeCallbacks(lautWeg); val nr = ++lautNr; val b = sp.box
-        if (b == null) { val m = getSystemService(AudioManager::class.java); lautBis = m.getStreamMaxVolume(AudioManager.STREAM_MUSIC); lautStart = m.getStreamVolume(AudioManager.STREAM_MUSIC); lautJetzt = lautStart; lautWo = sp.lokalName(); lautMalen() }
+    private fun lautAnfangen(y: Float) { laut = true; y0Laut = y; lautRest = 0f; lautZeit = SystemClock.uptimeMillis(); lautStart = -1; boxen = emptyList(); lautBild.removeCallbacks(lautWeg); val nr = ++lautNr; val b = sp.box
+        if (b == null) { lautBis = 200; lautStart = sp.handyLaut(); lautJetzt = lautStart; lautWo = sp.lokalName(); lautMalen() }
         else { lautBis = 100; lautWo = b.name; val alle = (listOfNotNull(b, sp.zweitBox) + sp.mitspieler).filter { it.lautstaerke.isNotEmpty() }.distinctBy { it.ort }
-            App.im { val l = alle.mapNotNull { x -> try { Pair(x, Dlna.lautstaerke(x)) } catch (_: Exception) { null } }; App.haupt.post { if (nr == lautNr) { if (l.isEmpty()) sp.hinweis("${b.name} antwortet nicht") else { boxen = l; lautStart = l[0].second; lautJetzt = lautStart; if (laut) { lautAb = y0Laut; lautMalen() } } } } } } }
+            App.im { val l = alle.mapNotNull { x -> try { Pair(x, Dlna.lautstaerke(x)) } catch (_: Exception) { null } }; App.haupt.post { if (nr == lautNr) { if (l.isEmpty()) sp.hinweis("${b.name} antwortet nicht") else { boxen = l; lautStart = l[0].second; lautJetzt = lautStart; if (laut) lautMalen() } } } } } }
     private var y0Laut = 0f
-    /** Ein ganzer Bildschirm ist beim Handy der volle Weg, bei Anlagen nur gut die Hälfte: Ein Ausrutscher soll niemanden erschrecken. */
-    private fun lautZiehen(y: Float) { y0Laut = y; if (lautStart < 0) return; val weg = (lautAb - y) / (tasten.height * 0.75f); val n = (lautStart + Math.round(weg * (if (boxen.isEmpty()) lautBis else 60))).coerceIn(0, lautBis)
+    /** Kleinster Schritt: beim Handy ein halbes Prozent, bei Anlagen 1 (feiner nehmen sie es nicht an). Langsam ziehen = Schritt für Schritt, schnell = weiter. */
+    private fun lautZiehen(y: Float, zeit: Long) {
+        val weg = (y0Laut - y) / resources.displayMetrics.density; val dauer = (zeit - lautZeit).coerceIn(1, 1000); y0Laut = y; lautZeit = zeit; if (lautStart < 0) return
+        lautRest += weg / (if (boxen.isEmpty()) lautWeg(Math.abs(weg) / dauer, 7f, 2f) else lautWeg(Math.abs(weg) / dauer, 12f, 7f)); val schritte = lautRest.toInt(); lautRest -= schritte; val n = (lautJetzt + schritte).coerceIn(0, lautBis)
         if (n == lautJetzt) return; lautJetzt = n; window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lautMalen()
-        if (boxen.isEmpty()) { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, n, 0); App.echo("Lautstärke Handy $n") } else { lautSoll.set(n - lautStart); lautSenden() } }
+        if (boxen.isEmpty()) { sp.handyLautSetzen(n); App.echo("Lautstärke Handy ${n / 2f} fein ${sp.motor.fein}") } else { lautSoll.set(n - lautStart); lautSenden() } }
     private fun lautSenden() { if (!lautLaeuft.compareAndSet(false, true)) return; val l = boxen
         App.im { try { while (true) { val d = lautSoll.getAndSet(NICHTS); if (d == NICHTS) break; for ((x, v) in l) try { Dlna.lautstaerkeSetzen(x, v + d); App.echo("Lautstärke ${x.name} ${(v + d).coerceIn(0, 100)}") } catch (_: Exception) { }; Thread.sleep(80) } } finally { lautLaeuft.set(false); if (lautSoll.get() != NICHTS) lautSenden() } } }
     private fun lautMalen() { if (nacht.visibility != View.VISIBLE) lautBild.zeigen(lautJetzt, lautBis, lautWo) }
@@ -231,8 +233,8 @@ class SperrActivity : Activity(), SensorEventListener {
         if (amBalken) return super.dispatchTouchEvent(e)          // im Balken wird gezogen, nicht gezeichnet
         if (weg && x.isEmpty()) return true
         finger = maxOf(finger, e.pointerCount); if (e.pointerCount == finger) { x += e.getX(0); y += e.getY(0) }          // beim Abheben zählt der zuletzt liegende Finger nicht mehr mit
-        if (laut) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) lautFertig() else lautZiehen(e.getY(0)); return true }
-        if (!weg && finger == 1 && x[0] > window.decorView.width - dp(60) && Math.abs(e.y - y[0]) > dp(16) && Math.abs(e.y - y[0]) > 1.5f * Math.abs(e.x - x[0])) { weg = true; abbrechen(e); lautAnfangen(e.y); y0Laut = e.y; return true }
+        if (laut) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) lautFertig() else lautZiehen(e.getY(0), e.eventTime); return true }
+        if (!weg && finger == 1 && x[0] > window.decorView.width - dp(60) && Math.abs(e.y - y[0]) > dp(16) && Math.abs(e.y - y[0]) > 1.5f * Math.abs(e.x - x[0])) { weg = true; abbrechen(e); lautAnfangen(e.y); return true }
         if (!weg && (finger > 1 || Math.hypot((e.x - x[0]).toDouble(), (e.y - y[0]).toDouble()) > dp(24))) { weg = true; abbrechen(e) }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             if (weg) geste(gesteLesen(x, y, finger, resources.displayMetrics.density)) else if (warDunkel) { dunkel(false); return true }

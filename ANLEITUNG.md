@@ -37,7 +37,7 @@
 - Beim Aufwecken erscheinen vier riesige Tasten: Play / Pause, Herz für Favorit, Titel zurück und vor. Oben stehen Titel und Balken (zum Spulen ziehen). Das gilt, solange Musik läuft, bis eine Stunde nach der Pause und immer, wenn Mukke beim Sperren offen war. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
 - Bei Titeln ab 10 Minuten kommen zwei Tasten dazu: 20 Sekunden zurück und vor.
 - **Danach** steht klein zwischen den beiden Zeiten: der nächste Titel.
-- **Lautstärke:** am rechten Rand mit einem Finger auf oder ab ziehen. Spielt eine Anlage, gilt es für sie und alle, die mitspielen.
+- **Lautstärke:** am rechten Rand mit einem Finger auf oder ab ziehen. Langsam geht es in kleinsten Schritten (Handy 0,5 %, Anlage 1), schnell in großen. Die Lautstärketasten des Handys stellen wieder ganze Stufen ein. Spielt eine Anlage, gilt es für sie und alle, die mitspielen.
 - **Podcasts und Hörbücher:** 20 Sekunden zurück und vor sind hier die großen Tasten, der Titelwechsel ist klein.
 - Hinter den Tasten liegt das Cover. Lieber dein Hintergrundbild? Einstellungen › Sperrbildschirm › „Cover als Hintergrund“ ausschalten.
 - Ausprobieren ohne Sperren: Einstellungen › Sperrbildschirm › „Ansehen“.
