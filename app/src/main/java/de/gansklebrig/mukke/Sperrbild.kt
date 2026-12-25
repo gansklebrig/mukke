@@ -188,7 +188,7 @@ class SperrActivity : Activity(), SensorEventListener {
         if (name.text.toString() != t.name) name.text = t.name; if (wer.text.toString() != t.kuenstler) wer.text = t.kuenstler
         balken(); val wort = gesprochen(t); fun sicht(v: View, an: Boolean) { val s = if (an) View.VISIBLE else View.GONE; if (v.visibility != s) v.visibility = s }
         sicht(spulen, !wort && sp.dauerMs >= 10 * 60_000L); sicht(wechselKlein, wort); sicht(wechsel, !wort); sicht(spulenGross, wort)
-        zeiten.naechster(sp.schlange.kommt?.takeIf { sp.schlange.wiederholung != Wiederholung.EINS }?.name ?: ""); coverZeigen(t)
+        zeiten.naechster(sp.schlange.kommt?.takeIf { it.id != t.id }?.name ?: ""); coverZeigen(t)
         val s = if (sp.spielt) "Pause" else "Abspielen"; if (play.contentDescription != s || play.tag == null) { play.tag = 1; play.contentDescription = s; play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play) }
         val f = bib.istFavorit(t); if (herz.tag != f) { herz.tag = f; herz.setImageResource(if (f) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (f) "Kein Favorit mehr" else "Favorit" } }
     /** Das Cover kommt erst, wenn es wirklich da ist; bis dahin (und ohne Cover) bleibt das Hintergrundbild. */
