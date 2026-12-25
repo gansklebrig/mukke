@@ -54,11 +54,11 @@ def finde(s, x=None, letzte=False):
         for z in (reversed(alle) if letzte else alle):
             if re.search(rf'{feld}="{s}"', z) and (m := re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', z)): return m
     return None
-def klick(s, pause=1.2, versuche=4, letzte=False, **k):
+def klick(s, pause=1.2, versuche=4, letzte=False, rollen=True, **k):
     for i in range(versuche):
         m = finde(s, letzte=letzte)
         if m: tippe(m, **k); time.sleep(pause); return True
-        if i: adb("input swipe 540 900 540 1700 250" if i == 2 else "input swipe 540 1700 540 900 250")
+        if i and rollen: adb("input swipe 540 900 540 1700 250" if i == 2 else "input swipe 540 1700 540 900 250")
         time.sleep(0.8)
     pruefe(f"Knopf „{s}“ gefunden", False); foto("fehlt"); return False
 def start():
@@ -172,8 +172,9 @@ def sperrbild():
     if pruefe("Große Tasten erscheinen beim Aufwecken", bool(vorn()), " | ".join(echos()[n:][-3:])):
         x = baum(); ma = {s: finde(s, x) for s in ("Pause", "Voriger Titel", "Nächster Titel", "Favorit")}; an = {s: round((int(m.groups()[-2]) - int(m.groups()[-4])) * (int(m.groups()[-1]) - int(m.groups()[-3])) / (1080 * 2400) * 100, 1) if m else 0 for s, m in ma.items()}
         pruefe("Jede der vier Tasten ist mindestens 16 % des Bildschirms groß", min(an.values()) >= 16, str(an))
-        klick("Pause", 1.5); pruefe("Pause auf dem Sperrbildschirm", bool(finde("Abspielen"))); klick("Abspielen", 1.5); n = len(echos()); klick("Nächster Titel", 2); pruefe("Titel weiter auf dem Sperrbildschirm", bool(warte("Spielt ", 6, n))); klick("Pause", 1)
-        klick("Favorit", 1.2); pruefe("Herz auf dem Sperrbildschirm", bool(finde("Kein Favorit mehr"))); foto("sperrbild_herz"); klick("Kein Favorit mehr", 1); pruefe("Das Handy bleibt dabei gesperrt", zu())
+        # nie rollen: Wischen nach oben entsperrt
+        klick("Pause", 1.5, rollen=False); pruefe("Pause auf dem Sperrbildschirm", bool(finde("Abspielen"))); klick("Abspielen", 1.5, rollen=False); n = len(echos()); klick("Nächster Titel", 2, rollen=False); pruefe("Titel weiter auf dem Sperrbildschirm", bool(warte("Spielt ", 6, n)))
+        klick("Favorit", 1.2, rollen=False); pruefe("Herz auf dem Sperrbildschirm", bool(finde("Kein Favorit mehr"))); foto("sperrbild_herz"); klick("Kein Favorit mehr", 1, rollen=False); pruefe("Das Handy bleibt dabei gesperrt", zu())
         n = len(echos()); adb("input motionevent DOWN 300 900"); [adb(f"input motionevent MOVE {x} {y}") for x, y in ((450, 960), (600, 1020), (720, 1080), (600, 1150), (450, 1220), (310, 1290))]; adb("input motionevent UP 300 1300"); pruefe("> zeichnen springt zum nächsten Titel", bool(warte("Spielt ", 6, n)))
         adb("input swipe 540 2000 540 700 250"); time.sleep(3); foto("pin_abfrage"); pruefe("Nach oben wischen fragt nach der PIN, statt einfach zu öffnen", zu()); adb("input text 1234"); adb("input keyevent 66"); time.sleep(3); foto("entsperrt"); pruefe("Nach der PIN ist die Fläche weg", not vorn() and not zu())
     # Musik auf Pause, Mukke offen, dann sperren: Die Tasten müssen trotzdem da sein

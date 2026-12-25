@@ -75,10 +75,19 @@ object Sperre {
     fun weg(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NR)
 }
 
+/** Gespielt und Rest. Gezeichnet statt als Textfeld: Ein Textfeld meldet jede Sekunde eine Änderung an Bedienhilfen. */
+private class Zeiten(c: Context) : View(c) {
+    private var a = ""; private var b = ""
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = F.HELL; textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, c.resources.displayMetrics) }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    fun setzen(x: String, y: String) { if (x != a || y != b) { a = x; b = y; invalidate() } }
+    override fun onDraw(c: android.graphics.Canvas) { val u = -p.ascent(); c.drawText(a, 0f, u, p); c.drawText(b, width - p.measureText(b), u, p) }
+}
+
 class SperrActivity : Activity(), SensorEventListener {
     companion object { var offen: SperrActivity? = null; private set }
     private val sp get() = App.spieler; private val bib get() = App.bib
-    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var ist: android.widget.TextView; private lateinit var rest: android.widget.TextView; private var probe = false
+    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var zeiten: Zeiten; private var probe = false
     private lateinit var name: android.widget.TextView; private lateinit var wer: android.widget.TextView; private lateinit var play: ImageView; private lateinit var herz: ImageView
     private var immer = false; private var nah = false; private var letzte = 0L; private var stillSeit = 0L
     private var naehe: PowerManager.WakeLock? = null
@@ -93,7 +102,7 @@ class SperrActivity : Activity(), SensorEventListener {
         offen?.takeIf { it !== this }?.finish(); offen = this
         window.statusBarColor = 0; window.navigationBarColor = 0
         name = text("", 22f, F.TEXT, MITTEL, 1).apply { ellipsize = TextUtils.TruncateAt.END }; wer = text("", 15f, F.HELL, zeilen = 1).apply { ellipsize = TextUtils.TruncateAt.END }
-        ist = text("0:00", 12.5f, F.HELL); rest = text("", 12.5f, F.HELL); for (v in listOf(ist, rest)) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO          // jede Sekunde neu: soll Bedienhilfen nicht dauernd wecken
+        zeiten = Zeiten(this)
         welle = Welle(this) { x -> sp.springe((x * sp.dauerMs).toLong()) }
         // vier Flächen, zusammen drei Viertel des Bildschirms: blind zu treffen
         val r = dp(30).toFloat(); val rand = dp(5)
@@ -106,7 +115,7 @@ class SperrActivity : Activity(), SensorEventListener {
         val zeit = TextClock(this).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; typeface = LICHT; setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f); setTextColor(F.HELL) }
         tasten = senkrecht().apply { setPadding(dp(9), dp(6), dp(9), 0)
             addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), 0); addView(senkrecht(name, wer.apply { setPadding(0, dp(3), 0, 0) }), lp(0, SOVIEL, 1f, r = dp(12))); addView(zeit) }, lp(VOLL, SOVIEL))
-            addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), dp(4)); addView(ist, lp(0, SOVIEL, 1f)); addView(rest) }, lp(VOLL, SOVIEL))
+            addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(zeiten, lp(VOLL, dp(21), l = dp(8), r = dp(8)))
             addView(zeile(play, herz), lp(VOLL, 0, 1f)); addView(zeile(zurueck, vor), lp(VOLL, 0, 1f))
             addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(40); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
         nacht = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -143,7 +152,7 @@ class SperrActivity : Activity(), SensorEventListener {
     /** Die Einschalttaste wurde gedrückt, während die Fläche zu sehen war: dann soll er auch aus bleiben. */
     fun wirklichAus() { immer = false; bleiben(false); naeheSperre(false) }
     private fun balken() { if (nacht.visibility == View.VISIBLE) return; val d = sp.dauerMs; val p = sp.positionMs; welle.setzen(sp.titel?.let { bib.angaben(it.id)?.welle }, if (d > 0) (p / d.toFloat()).coerceIn(0f, 1f) else 0f)
-        val a = zeitText(p); if (ist.text.toString() != a) ist.text = a; val b = if (d > 0) "-" + zeitText(maxOf(0, d - p)) else ""; if (rest.text.toString() != b) rest.text = b }
+        zeiten.setzen(zeitText(p), if (d > 0) "-" + zeitText(maxOf(0, d - p)) else "") }
     private fun takt() { balken(); val j = SystemClock.elapsedRealtime(); if (sp.spielt) stillSeit = j else if (stillSeit == 0L) stillSeit = j
         if (immer && nacht.visibility != View.VISIBLE && j - letzte > 7000) dunkel(true)
         if (immer && j - stillSeit > 3 * 60_000) wirklichAus() }
