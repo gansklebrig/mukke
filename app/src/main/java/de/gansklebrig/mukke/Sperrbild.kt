@@ -105,7 +105,7 @@ class SperrActivity : Activity(), SensorEventListener {
         zeiten = Zeiten(this)
         welle = Welle(this) { x -> sp.springe((x * sp.dauerMs).toLong()) }
         // vier Flächen, zusammen drei Viertel des Bildschirms: blind zu treffen
-        val r = dp(30).toFloat(); val rand = dp(5)
+        val r = dp(30).toFloat(); val rand = dp(3)
         fun taste(b: Int, s: String, farbe: Int, grund: Int, linie: Int, tipp: () -> Unit) = bild(b, s, farbe, 48, 0) { tipp() }.apply { scaleType = ImageView.ScaleType.FIT_CENTER; val q = dp(38); setPadding(q, q, q, q); background = tippbar(flaeche(grund, r, linie, dp(1)), r) }
         val glas = 0xD915120D.toInt(); val kante = 0x55C9A961
         play = taste(R.drawable.i_play, "Abspielen", F.GRUND, F.GOLD, F.GOLD) { geste(Geste.PLAY) }
@@ -113,11 +113,11 @@ class SperrActivity : Activity(), SensorEventListener {
         val vor = taste(R.drawable.i_weiter, "Nächster Titel", F.TEXT, glas, kante) { geste(Geste.WEITER) }; val zurueck = taste(R.drawable.i_zurueck, "Voriger Titel", F.TEXT, glas, kante) { geste(Geste.ZURUECK) }
         fun zeile(a: View, b: View) = android.widget.LinearLayout(this).apply { for (v in listOf(a, b)) addView(v, lp(0, VOLL, 1f, rand, rand, rand, rand)) }
         val zeit = TextClock(this).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; typeface = LICHT; setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f); setTextColor(F.HELL) }
-        tasten = senkrecht().apply { setPadding(dp(9), dp(6), dp(9), 0)
+        tasten = senkrecht().apply { setPadding(dp(5), dp(2), dp(5), 0)
             addView(waagrecht().apply { setPadding(dp(8), 0, dp(8), 0); addView(senkrecht(name, wer.apply { setPadding(0, dp(3), 0, 0) }), lp(0, SOVIEL, 1f, r = dp(12))); addView(zeit) }, lp(VOLL, SOVIEL))
-            addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(zeiten, lp(VOLL, dp(21), l = dp(8), r = dp(8)))
+            addView(welle, lp(VOLL, SOVIEL, l = dp(8), o = dp(2), r = dp(8))); addView(zeiten, lp(VOLL, dp(19), l = dp(8), r = dp(8)))
             addView(zeile(play, herz), lp(VOLL, 0, 1f)); addView(zeile(zurueck, vor), lp(VOLL, 0, 1f))
-            addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(40); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
+            addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(28); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
         nacht = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         setContentView(FrameLayout(this).apply { setBackgroundColor(0x99000000.toInt())          // dahinter scheint das Hintergrundbild durch
             addView(tasten, FrameLayout.LayoutParams(VOLL, VOLL)); addView(nacht, FrameLayout.LayoutParams(VOLL, VOLL))
