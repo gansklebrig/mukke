@@ -241,7 +241,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         podStand?.text = App.podcasts.let { p -> val n = p.neue().size; if (p.abos.isEmpty()) "suchen und hören" else if (n == 0) "alles gehört" else if (n == 1) "1 neue Folge" else "$n neue Folgen" }
         val h = listOf(a.updateDa?.versionName, Absturz.lesen(a) != null, App.lader.stand?.name).joinToString()
         if (hinweis.tag != h) { hinweis.tag = h; if (saeule.top < 0) ruhig { hinweisBauen() } else hinweisBauen() }
-        val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}"
+        val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}|${App.quellen.neuStand}|${a.e.startFolge}|${a.e.startWeg}|${a.e.bcNeues}"
         if (s != stand && !holt) { stand = s; laden() }
     }
     private fun hinweisBauen() { hinweis.removeAllViews()
@@ -259,8 +259,9 @@ class StartSeite(a: MainActivity) : Seite(a) {
         // die Auswahl bleibt ein paar Stunden dieselbe, sonst stünde bei jedem Zurückkommen etwas anderes da
         val nachName = a.bib.platten.associateBy { it.haupt.schluessel }; var lange = langeWahl.mapNotNull { nachName[it] }
         if (lange.size < 6 || System.currentTimeMillis() - langeZeit > 6 * 3600_000L) { lange = a.bib.platten.sortedBy { z[normTitel(it.haupt.name)] ?: 0 }.take(80).shuffled().take(14); langeWahl = lange.map { it.haupt.schluessel }; langeZeit = System.currentTimeMillis() }
-        val langeJetzt = lange; val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key }
+        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key }
         App.oben { holt = false; zeigen(zuletzt, neu, langeJetzt, genres, nachDatum); auffrischen() } } }
+    @Volatile private var bcNeu = listOf<BcNeu>()
     private var langeWahl = listOf<String>(); private var langeZeit = 0L; private var herzStand = listOf<String>()
 
     private fun zeigen(zuletzt: List<Platte>, neu: List<Platte>, lange: List<Platte>, genres: List<String>, sammlung: List<Platte>) {
@@ -282,6 +283,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         // nur wirklich Angefangenes: lange Sets, die mittendrin verlassen wurden (höchstens vier, 30 Tage lang)
         val offen = if (a.e.stelleMerken) a.bib.offeneStellen().take(4) else emptyList()
         if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> a.knopf("${x.name.take(28)} · ab ${zeitText(ms)}", bild = R.drawable.i_play) { a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen") { a.bib.stelleSetzen(x.id, ms); stand = ""; auffrischen() }; true } } }, 20)) }
+        if (bcNeu.isNotEmpty()) { val l = bcNeu; teil("bcneu", l.toString()) { addView(ueberschrift(a, "Neu auf Bandcamp")); addView(a.reihe(l.map { n -> bcKachel(a, n) }, 14)) } }
         val lieb = a.bib.herzPlatten().take(14)
         if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover("lieblinge", lieb)) }
         if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover("zuletzt", zuletzt)) }
@@ -289,10 +291,40 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (genres.size > 1) teil("genres", genres.joinToString("|")) { addView(ueberschrift(a, "Nach Genre mischen")); addView(a.reihe(genres.map { g -> a.chip(g, false) { mischen(a, g, "genre:$g") }.apply { tag = g } }, 20)) }
         if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover("lange", lange)) }
         if (sammlung.isNotEmpty()) teil("sammlung", "") { addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") }) }
-        teileSetzen(t)
+        // eigene Reihenfolge; die Sammlung steht immer unten, weil ihr Raster dort weitergeht
+        val weg = a.e.startWeg.split(',').toSet(); val folge = reihenOrdnen(START_REIHEN.map { it.first }, a.e.startFolge.split(','))
+        val o = t.filter { it.first !in weg }.sortedBy { x -> folge.indexOf(x.first).let { if (it >= 0) it else if (x.first == "sammlung") 99 else -1 } }
+        teileSetzen(o.map { (n, i, f) -> Triple(n, i) { f().also { v -> if (n in folge) v.getChildAt(0)?.setOnLongClickListener { a.auf(StartOrdnenSeite(a)); true } } } })
         if (sammlung != alle || herzStand != a.bib.herzAlben) { alle = sammlung; herzStand = a.bib.herzAlben; raster.notifyDataSetChanged() }
     }
     private fun cover(reihe: String, l: List<Platte>) = a.reihe(l.map { p -> AlbumKachel(a, a.dp(142)).setzen(p).apply { tag = p.haupt.schluessel; setOnClickListener { beruehrt = reihe; a.auf(AlbumSeite(a, p)) }; setOnLongClickListener { beruehrt = reihe; plattenMenue(a, p); true } } }, 14)
+}
+
+/** Reihen auf „Start“ in der üblichen Folge. */
+val START_REIHEN = listOf("jetzt" to "Für jetzt", "playlists" to "Playlists", "weiter" to "Weiterhören", "bcneu" to "Neu auf Bandcamp", "lieblinge" to "Lieblingsalben", "zuletzt" to "Zuletzt gehört", "neu" to "Neu dabei", "genres" to "Nach Genre mischen", "lange" to "Lange nicht gehört")
+
+/** Eine Veröffentlichung, die noch nicht in der Sammlung ist: tippen öffnet sie bei Bandcamp, dort lässt sie sich anhören und kaufen. */
+private fun bcKachel(a: MainActivity, n: BcNeu): View { val b = a.dp(142); val r = a.dp(6); val zukunft = n.datum * 1000 > System.currentTimeMillis()
+    val wann = java.text.SimpleDateFormat("d. MMM", java.util.Locale.getDefault()).format(java.util.Date(n.datum * 1000)).let { if (zukunft) "ab $it" else it }
+    val bild = Quadrat(a).apply { rund(10) }; App.bilder.zeigen(bild, n.cover, n.titel, b)
+    return a.senkrecht().apply { tag = n.id; setPadding(r, r, r, a.dp(10)); background = tippbar(null, a.dp(12).toFloat()); layoutParams = lp(b, SOVIEL); isFocusable = true; contentDescription = "${n.titel} von ${n.kuenstler}, $wann"
+        addView(bild, lp(VOLL, SOVIEL)); addView(a.text(n.titel, 14f, F.TEXT, MITTEL, 1), lp(VOLL, SOVIEL, o = a.dp(9))); addView(a.text(n.kuenstler, 12.5f, F.MATT, zeilen = 1), lp(VOLL, SOVIEL, o = a.dp(4))); addView(a.text(wann, 12f, F.GOLD, zeilen = 1), lp(VOLL, SOVIEL, o = a.dp(3)))
+        setOnClickListener { bcOeffnen(a, n.seite) }
+        setOnLongClickListener { Blatt(a, n.titel, n.kuenstler).zeile(R.drawable.i_play, "Bei Bandcamp anhören") { bcOeffnen(a, n.seite) }.zeile(R.drawable.i_person, "Künstler in meiner Sammlung") { a.auf(KuenstlerSeite(a, n.kuenstler)) }.zeile(R.drawable.i_teilen, "Teilen") { teilen(a, n.titel, n.seite) }
+            .zeile(R.drawable.i_zu, "Ausblenden") { App.quellen.neuesWeg(n, true); a.sp.hinweis("Ausgeblendet") { App.quellen.neuesWeg(n, false) } }.zeigen(); true } } }
+private fun bcOeffnen(a: MainActivity, seite: String) { try { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(seite))) } catch (_: Exception) { a.sp.hinweis("Kein Browser gefunden") } }
+
+/** Reihen auf „Start“ verschieben und ausblenden. Beim Tippen wandert nur die eine Zeile. */
+class StartOrdnenSeite(a: MainActivity) : Seite(a) {
+    private val s = a.senkrecht(); private val zeilen = HashMap<String, Pair<View, TextView>>(); private var folge = listOf<String>()
+    override fun bauen(): View { fuellen(); return a.senkrecht(kopfzeile(a, "Startseite ordnen", true, a.bild(R.drawable.i_neu, "Wieder wie am Anfang") { val f = a.e.startFolge; val w = a.e.startWeg; a.e.startFolge = ""; a.e.startWeg = ""; fuellen(); a.sp.hinweis("Wieder wie am Anfang") { a.e.startFolge = f; a.e.startWeg = w; fuellen() } }), a.text("Pfeile verschieben eine Reihe, tippen blendet sie aus oder wieder ein. Leere Reihen erscheinen ohnehin nicht.", 13f, F.MATT).apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(12)); setLineSpacing(0f, 1.2f) }).apply { addView(android.widget.ScrollView(a).apply { addView(s); isVerticalScrollBarEnabled = false }, lp(VOLL, 0, 1f)) } }
+    private fun fuellen() { s.removeAllViews(); folge = reihenOrdnen(START_REIHEN.map { it.first }, a.e.startFolge.split(',')); val namen = START_REIHEN.toMap()
+        for (n in folge) { val name = namen[n]!!; val t = a.text(name, 16f, zeilen = 1); val z = a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(56); setPadding(a.dp(20), 0, a.dp(8), 0); background = tippbar(null, 0f); isFocusable = true
+            addView(t, lp(0, SOVIEL, 1f)); addView(a.bild(R.drawable.i_ab, "$name nach oben") { schieben(n, -1) }.apply { rotation = 180f }); addView(a.bild(R.drawable.i_ab, "$name nach unten") { schieben(n, 1) }); setOnClickListener { val w = weg(); a.e.startWeg = (if (n in w) w - n else w + n).joinToString(","); zeigen(n) } }
+            zeilen[n] = Pair(z, t); s.addView(z); zeigen(n) } }
+    private fun weg() = a.e.startWeg.split(',').filter { it.isNotEmpty() }.toSet()
+    private fun zeigen(n: String) { val (z, t) = zeilen[n]!!; val aus = n in weg(); t.setTextColor(if (aus) 0xFF6E6656.toInt() else F.TEXT); val name = START_REIHEN.toMap()[n]; t.text = if (aus) "$name · ausgeblendet" else name; z.contentDescription = "$name, ${if (aus) "ausgeblendet" else "sichtbar"}" }
+    private fun schieben(n: String, um: Int) { val i = folge.indexOf(n); val j = i + um; if (j !in folge.indices) return; folge = folge.toMutableList().apply { add(j, removeAt(i)) }; a.e.startFolge = folge.joinToString(","); val z = zeilen[n]!!.first; s.removeView(z); s.addView(z, j); z.translationY = -um * z.height.toFloat(); z.animate().translationY(0f).setDuration(140).start() }
 }
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }

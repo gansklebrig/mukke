@@ -24,7 +24,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private val links = a.text("0:00", 12.5f, F.MATT); private val rechts = a.text("0:00", 12.5f, F.MATT); private val mitte = a.text("", 12.5f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER }
     private val play = ImageView(a).apply { setImageResource(R.drawable.i_play); farbe(F.GRUND); val p = a.dp(20); setPadding(p, p, p, p); background = tippbar(flaeche(F.GOLD, a.dp(38).toFloat()), a.dp(38).toFloat()); contentDescription = "Abspielen"; setOnClickListener { sp.umschalten() } }
     private val zufall = a.bild(R.drawable.i_zufall, "Zufall", F.MATT, 52, 14) { sp.mischen(!sp.schlange.zufall) }; private val wieder = a.bild(R.drawable.i_schleife, "Wiederholen", F.MATT, 52, 14) { sp.wiederholen() }
-    private val angaben = a.text("", 13f, F.GOLD).apply { setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7)); background = tippbar(flaeche(F.FLAECHE2, a.dp(14).toFloat()), a.dp(14).toFloat()); setOnClickListener { passendBlatt() } }
+    private val angaben = a.text("", 13f, F.GOLD).apply { setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7)); background = tippbar(flaeche(F.FLAECHE2, a.dp(14).toFloat()), a.dp(14).toFloat()); isFocusable = true; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setOnClickListener { if (sp.kapitel.isNotEmpty()) kapitelBlatt(a) else passendBlatt() } }
     private val ausgang = a.text("", 12.5f, F.MATT, zeilen = 1).apply { gravity = Gravity.CENTER }
     private val timer = a.werkzeug(R.drawable.i_mond, "Schlafen") { schlafBlatt(a) }; private val blende = a.werkzeug(R.drawable.i_blende, "Übergang") { uebergangBlatt(a) }; private val anlage = a.werkzeug(R.drawable.i_box, "Anlage") { boxBlatt(a) }
     private val textFeld = FrameLayout(a).apply { visibility = View.GONE }; private var textVon = ""; private var songtext: Songtext? = null; private val zeilen = ArrayList<TextView>(); private var zeileJetzt = -2
@@ -77,7 +77,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
                 override fun onScroll(x: MotionEvent?, y: MotionEvent, dx: Float, dy: Float): Boolean { gleich.translationX -= dx; gleich.alpha = (1f - abs(gleich.translationX) / (gleich.width * 0.5f)).coerceIn(0.2f, 1f); return true } })
             gleich.setOnTouchListener { _, e -> gw.onTouchEvent(e); if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { val x = gleich.translationX; gleich.animate().translationX(0f).alpha(1f).setDuration(160).start(); if (abs(x) > gleich.width * 0.22f && e.actionMasked == MotionEvent.ACTION_UP) gleichWeg() }; true }
             addView(gleich, lp(VOLL, SOVIEL))
-            addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_eq, "Equalizer") { a.equalizer() }, blende, timer, anlage, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() })) addView(w, lp(0, a.dp(62), 1f)) }) }
+            addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_eq, "Equalizer") { klangBlatt(a) }.apply { setOnLongClickListener { a.equalizer(); true } }, blende, timer, anlage, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() })) addView(w, lp(0, a.dp(62), 1f)) }) }
         val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
         val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle) else listOf(kopf, z, unten)
         val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(rolle.apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
@@ -95,6 +95,7 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
         val zl = zeitText(p); val zr = if (d > 0) "-" + zeitText((d - p).coerceAtLeast(0)) else ""; if (links.text.toString() != zl) links.text = zl; if (rechts.text.toString() != zr) rechts.text = zr
         welle.setzen(t?.let { a.bib.angaben(it.id)?.welle }, if (d > 0) (sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f)
         welle.schleife = if (sp.motor.schleifeB != -1L && d > 0) Pair(sp.motor.schleifeA / d.toFloat(), abs(sp.motor.schleifeB) / d.toFloat()) else null
+        welle.kapitel(sp.kapitel, d)
         val s = sp.schlafBis; val txt = when { s > 0 -> "Pause in ${zeitText(s - System.currentTimeMillis())}"; sp.schlafNachTitel -> "Pause nach diesem Titel"; sp.uebergang.isNotEmpty() && d - p < 40_000 -> "gleich: ${sp.schlange.kommt?.name ?: ""}"; else -> "" }; if (mitte.text.toString() != txt) mitte.text = txt
         songtext?.takeIf { it.mitZeiten && textFeld.visibility == View.VISIBLE }?.let { x -> val z = x.zeileBei(p + 250); if (z != zeileJetzt) { zeilen.getOrNull(zeileJetzt)?.let { it.setTextColor(F.MATT) }; zeileJetzt = z; zeilen.getOrNull(z)?.let { w -> w.setTextColor(F.HELL); (textFeld.getChildAt(0) as? ScrollView)?.smoothScrollTo(0, w.top - textFeld.height / 3) } } }
     }
@@ -107,7 +108,8 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
         play.setImageResource(if (sp.spielt) R.drawable.i_pause else R.drawable.i_play); play.contentDescription = if (sp.spielt) "Pause" else "Abspielen"; play.alpha = if (sp.laedt) 0.6f else 1f
         val gl = sp.schlange.kommt?.takeIf { it !== sp.schlange.jetzt }?.let { "Als Nächstes: ${it.name} · ${it.kuenstler}" } ?: "Danach ist Schluss"; if (gleich.text.toString() != gl) { gleich.text = gl; gleich.contentDescription = "$gl. Tippen öffnet die Warteschlange." }
         zufall.farbe(if (sp.schlange.zufall) F.GOLD else F.MATT); wieder.farbe(if (sp.schlange.wiederholung != Wiederholung.AUS) F.GOLD else F.MATT); wieder.setImageResource(if (sp.schlange.wiederholung == Wiederholung.EINS) R.drawable.i_schleife1 else R.drawable.i_schleife)
-        val x = a.bib.angaben(t.id); val s = listOfNotNull(x?.bpm?.takeIf { it > 0 }?.let { "${Math.round(it)} BPM" }, x?.tonart?.ifEmpty { null }?.let { "${tonartText(it)} · ${camelot(it)}" }).joinToString("   "); angaben.text = if (s.isEmpty()) (if (x == null) "wird angehört …" else "ohne festen Beat") else s
+        val x = a.bib.angaben(t.id); val s = listOfNotNull(x?.bpm?.takeIf { it > 0 }?.let { "${Math.round(it)} BPM" }, x?.tonart?.ifEmpty { null }?.let { "${tonartText(it)} · ${camelot(it)}" }).joinToString("   "); val kap = sp.kapitel.isNotEmpty(); val ang = if (kap) sp.kapitelJetzt?.name ?: "${sp.kapitel.size} Kapitel" else if (s.isEmpty()) (if (x == null) "wird angehört …" else "ohne festen Beat") else s
+        if (angaben.text.toString() != ang) angaben.text = ang; angaben.contentDescription = if (kap) "Kapitel: $ang" else null; angaben.visibility = if (t.quelle == Quelle.PODCAST && !kap) View.INVISIBLE else View.VISIBLE
         ausgang.text = if (sp.laedt) "lädt …" else if (sp.motor.puffert) "wartet aufs Netz …" else "über ${sp.ausgangName()}"; ausgang.setTextColor(if (sp.box != null) F.GOLD else F.MATT)
         werkzeugAn(timer, sp.schlafBis > 0 || sp.schlafNachTitel); werkzeugAn(anlage, sp.box != null); werkzeugAn(blende, a.e.blende.art != BlendArt.AUS); werkzeugAn(textKnopf, textFeld.visibility == View.VISIBLE)
         if (textFeld.visibility == View.VISIBLE && textVon != t.id) textHolen(t)
@@ -160,6 +162,19 @@ fun schalter(a: MainActivity, s: String, info: String, an: Boolean, dann: (Boole
         addView(a.senkrecht(a.text(s, 16f)).apply { if (info.isNotEmpty()) addView(a.text(info, 13f, F.MATT).apply { setLineSpacing(0f, 1.1f) }, lp(VOLL, SOVIEL, o = a.dp(3))) }, lp(0, SOVIEL, 1f, r = a.dp(14))); addView(bahn, lp(a.dp(46), a.dp(26)))
         setOnClickListener { ist = !ist; zeigen(true); contentDescription = "$s, ${if (ist) "an" else "aus"}"; dann(ist) } } }
 
+/** Alle Kapitel: tippen springt hin. */
+fun kapitelBlatt(a: MainActivity) { val l = a.sp.kapitel; val nr = Kapitelwerk.bei(l, a.sp.positionMs); val b = Blatt(a, "Kapitel", a.sp.titel?.name ?: "")
+    b.inhalt.addView(werbungSchalter(a)); l.forEachIndexed { i, k -> b.zeile(0, k.name, zeitText(k.ms) + (if (k.werbung) " · Werbung" else ""), i == nr) { a.sp.springe(k.ms) } }; b.zeigen()
+    b.inhalt.getChildAt(nr + 1)?.let { v -> v.post { v.requestRectangleOnScreen(android.graphics.Rect(0, 0, v.width, v.height), true) } } }
+fun werbungSchalter(a: MainActivity) = schalter(a, "Werbung überspringen", "geht, wenn der Podcast sie als eigenes Kapitel kennzeichnet", a.e.werbungWeg) { a.e.werbungWeg = it }
+
+/** Bass, Mitten, Höhen – gemerkt je Kopfhörer, Box und Anlage. */
+fun klangBlatt(a: MainActivity) { val k = a.sp.klang; val w = intArrayOf(k.bass, k.mitte, k.hoehen)
+    val b = Blatt(a, "Equalizer", if (a.e.ausgangMerken) "Gilt für: ${a.sp.box?.name ?: a.sp.lokalName()}. Mukke merkt sich den Klang für jedes Gerät." else "Gilt überall. Wirkt auch auf WLAN-Anlagen.")
+    listOf("Bass", "Mitten", "Höhen").forEachIndexed { i, n -> val t = a.text("", 14f, F.GOLD); b.dazu(a.waagrecht().apply { addView(a.text(n, 15f), lp(0, SOVIEL, 1f)); addView(t) })
+        b.dazu(Regler(a, -12, 12, w[i], 0, { w[i] = it; t.text = (if (it > 0) "+$it" else if (it < 0) "−${-it}" else "0") + " dB"; a.sp.klangSetzen(w[0], w[1], w[2], false) }) { a.sp.klangSetzen(w[0], w[1], w[2]) }.apply { was = n }) }
+    b.zeile(R.drawable.i_eq, "Equalizer-App öffnen", "wirkt zusätzlich, nur auf dem Handy. Schneller: Equalizer-Taste gedrückt halten") { a.equalizer() }.zeigen() }
+
 fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wird in der letzten Dreiviertelminute langsam leiser."); var m = 30; val t = a.text("", 24f, F.HELL, LICHT).apply { gravity = Gravity.CENTER }
     b.dazu(t); b.dazu(Regler(a, 1, 24, 6, 6, { m = it * 5; t.text = if (m >= 60) "${m / 60} Std ${m % 60} Min" else "$m Minuten" }) { }); b.dazu(a.knopf("Los", true, R.drawable.i_mond) { b.zu(); a.sp.schlafen(m) }); b.zeile(R.drawable.i_note, "Nach diesem Titel anhalten", an = a.sp.schlafNachTitel) { a.sp.schlafen(-1) }; if (a.sp.schlafBis > 0 || a.sp.schlafNachTitel) b.zeile(R.drawable.i_zu, "Timer ausschalten") { a.sp.schlafen(0) }; b.zeigen() }
 
@@ -190,7 +205,7 @@ fun boxBlatt(a: MainActivity) {
         // je Lautsprecher, der gerade spielt, ein eigener Regler
         val halter = a.senkrecht().apply { setPadding(a.dp(12), a.dp(4), a.dp(12), 0) }; b.inhalt.addView(halter)
         val alle = listOf(x) + listOfNotNull(a.sp.zweitBox) + a.sp.mitspieler
-        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v) { n -> Dlna.lautstaerkeSetzen(y, n) }) } } catch (_: Exception) { } } }
+        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v) { n -> a.sp.boxLaut(y, n) }) } } catch (_: Exception) { } } }
         if (a.sp.motor.lokalAn) { val am = a.getSystemService(android.media.AudioManager::class.java); val art = android.media.AudioManager.STREAM_MUSIC; halter.addView(lautRegler(a, a.sp.lokalName(), am.getStreamMaxVolume(art), am.getStreamVolume(art)) { n -> am.setStreamVolume(art, n, 0) }) } }
     b.zeigen()
     // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort

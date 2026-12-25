@@ -27,6 +27,8 @@ fun folgenMenue(a: MainActivity, t: Titel, mitPodcast: Boolean = true) {
     if (a.bib.istOffline(t)) b.zeile(R.drawable.i_eimer, "Vom Handy löschen", "die Folge bleibt in der Liste") { if (a.sp.titel?.id == t.id) a.sp.hinweis("Die Folge läuft gerade") else { pc.vomHandy(t); a.sp.hinweis("Vom Handy gelöscht") } } else b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { folgeLaden(a, t) }
     if (mitPodcast) b.zeile(R.drawable.i_podcast, "Podcast öffnen") { pc.abos.firstOrNull { it.id == t.albumId }?.let { a.auf(PodcastSeite(a, it)) } ?: a.sp.hinweis("Diesen Podcast hast du nicht abonniert") }
     b.zeile(R.drawable.i_uhr, "Tempo", "${App.einst.podTempo} %, gilt für alle Podcasts") { tempoBlatt(a) }
+    if (a.sp.titel?.id == t.id && a.sp.kapitel.isNotEmpty()) b.zeile(R.drawable.i_listen, "Kapitel", "${a.sp.kapitel.size}, tippen zum Springen") { kapitelBlatt(a) }
+    b.inhalt.addView(werbungSchalter(a))
     if (t.beschreibung.isNotEmpty()) b.dazu(a.text(t.beschreibung, 14f, F.MATT).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(10), 0, a.dp(10)) })
     b.zeigen()
 }

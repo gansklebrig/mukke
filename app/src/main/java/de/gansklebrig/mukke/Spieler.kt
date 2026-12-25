@@ -78,13 +78,49 @@ class Spieler(private val ctx: Context) {
         box?.let { b -> motor.netzStill = true; boxPause = android.os.SystemClock.elapsedRealtime(); App.im { try { Dlna.pause(b); zweitBox?.let { Dlna.pause(it) } } catch (_: Exception) { motor.netzStill = false } } } }
     fun naechster() = langerSprung { if (schlange.weiter(true)) starten(null, spielt || laedt) else hinweis("Das war der letzte Titel") }
     fun zurueck() = langerSprung { if (positionMs > 4000 || !schlange.zurueck()) springe(0) else starten(null, spielt || laedt) }
-    fun springe(ms: Long) {
+    fun springe(ms: Long, vonHand: Boolean = true) {
         val z = ms.coerceIn(0, (dauerMs - 500).coerceAtLeast(0))
         if (titel == null) return
+        if (vonHand) werbungLassen(z)
         starten(z, spielt || laedt, nurSprung = true)
     }
     /** Ein Stück vor oder zurück im laufenden Titel. */
     fun spule(ms: Long) { if (titel != null) springe(positionMs + ms) }
+    // ---- Kapitel ----
+    var kapitel: List<Kapitel> = emptyList(); private set
+    private var kapitelVon = ""; private var kapitelNr = -1; private val lassen = HashSet<Long>()
+    val kapitelJetzt: Kapitel? get() = kapitel.getOrNull(Kapitelwerk.bei(kapitel, positionMs))
+    private fun kapitelHolen(t: Titel) { if (kapitelVon == t.id) return; kapitelVon = t.id; kapitel = emptyList(); kapitelNr = -1; lassen.clear()
+        if (t.quelle != Quelle.PODCAST && t.quelle != Quelle.LOKAL) return
+        App.im { val l = App.podcasts.kapitel(t); if (l.size > 1) App.haupt.post { if (kapitelVon == t.id) { kapitel = l; App.echo("Kapitel ${t.name}: ${l.size}"); melden() } } } }
+    /** Wer von Hand in eine Werbung springt, will sie hören. */
+    private fun werbungLassen(ms: Long) { var i = Kapitelwerk.bei(kapitel, ms); while (i >= 0 && kapitel.getOrNull(i)?.werbung == true) lassen += kapitel[i++].ms }
+    private fun kapitelPruefen() { if (kapitel.isEmpty()) return; val p = positionMs
+        if (e.werbungWeg) Kapitelwerk.nachWerbung(kapitel, p, lassen)?.let { z -> springe(z, false); hinweis("Werbung übersprungen") { springe(p) }; return }
+        val n = Kapitelwerk.bei(kapitel, p); if (n != kapitelNr) { kapitelNr = n; melden() } }
+
+    // ---- Je Ausgang merken: Lautstärke und Klang ----
+    private var ausgangJetzt = ""; private var ausgangSeit = 0L; private var ausgangOffen = false; private var lautZuletzt = -1; private var lautSeit = 0L
+    private fun ausgangWer(): String = box?.let { Ausgaenge.schluessel("box", it.name) } ?: geraet().let { g -> when (g?.type) { null -> "handy:Lautsprecher"; AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26 -> Ausgaenge.schluessel("bt", "${g.productName}"); AudioDeviceInfo.TYPE_USB_HEADSET -> Ausgaenge.schluessel("usb", "${g.productName}"); else -> "kabel:Kopfhörer" } }
+    private fun klangWer() = if (e.ausgangMerken) ausgangWer() else "alle:Alle"
+    @Synchronized private fun ausgangSichern(wer: String, f: (Ausgang) -> Ausgang) { val alt = Ausgaenge.lesen(e.ausgaenge)[wer] ?: Ausgang(); val neu = f(alt); if (neu != alt) e.ausgaenge = Ausgaenge.setzen(e.ausgaenge, wer, neu) }
+    val klang: Ausgang get() = Ausgaenge.lesen(e.ausgaenge)[klangWer()] ?: Ausgang()
+    fun klangSetzen(bass: Int, mitte: Int, hoehen: Int, merken: Boolean = true) { motor.klang(bass, mitte, hoehen); if (merken) { ausgangSichern(klangWer()) { it.copy(bass = bass, mitte = mitte, hoehen = hoehen) }; App.echo("Klang ${klangWer()} $bass $mitte $hoehen"); melden() } }
+    fun klangLaden() { klang.let { motor.klang(it.bass, it.mitte, it.hoehen) } }
+    /** Lautstärke einer Anlage stellen und merken (Hintergrund). */
+    fun boxLaut(b: Box, v: Int) { Dlna.lautstaerkeSetzen(b, v); boxLautMerken(b, v) }
+    private fun boxLautMerken(b: Box, v: Int) { if (e.ausgangMerken && v in 1..100) ausgangSichern(Ausgaenge.schluessel("box", b.name)) { it.copy(laut = v) } }
+    private fun ausgangPruefen(jetzt: Long) {
+        val k = ausgangWer()
+        if (k != ausgangJetzt) { val war = ausgangJetzt.ifEmpty { e.ausgangZuletzt }; ausgangJetzt = k; ausgangSeit = jetzt; lautZuletzt = -1; ausgangOffen = k != war && box == null && !k.startsWith("handy:"); if (k != war) e.ausgangZuletzt = k; klangLaden(); melden() }
+        // Android braucht nach dem Verbinden einen Augenblick, bis seine eigene Lautstärke steht
+        if (!e.ausgangMerken || !spielt || box != null || jetzt - ausgangSeit < 1500) return
+        val v = handyLaut()
+        if (ausgangOffen) { ausgangOffen = false; val g = Ausgaenge.lesen(e.ausgaenge)[k]?.laut ?: -1
+            if (g > 0 && kotlin.math.abs(g - v) >= 2) { handyLautSetzen(g); hinweis("${lokalName()}: Lautstärke ${g / 2} % wie beim letzten Mal") { handyLautSetzen(v) } }; return }
+        if (v != lautZuletzt) { lautZuletzt = v; lautSeit = jetzt } else if (lautSeit > 0 && jetzt - lautSeit > 2500) { lautSeit = 0; if (v > 0) ausgangSichern(k) { it.copy(laut = v) } }
+    }
+
     fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
     private var dazuWas = ""; private var dazuZeit = 0L
@@ -146,7 +182,7 @@ class Spieler(private val ctx: Context) {
         if (!nurSprung) { if (!laedt && spur?.titel?.id == titel?.id) titel?.let { stelleMerken(it) }; abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
         var pos = ab
         if (pos == null && merkt(t)) App.bib.stelle(t.id).let { if (it > merkenVon(t)) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
-        titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
+        kapitelHolen(t); titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
         naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
         if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter() }
         melden()
@@ -217,7 +253,7 @@ class Spieler(private val ctx: Context) {
                 titel?.takeIf { it.quelle == Quelle.PODCAST }?.let { fertigGehoert(it) }          // von allein zu Ende gelaufen
                 abschliessen()
                 if (schlange.kommt?.id == s.titel.id) schlange.weiter(false)
-                spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0; tempoPassend()
+                kapitelHolen(s.titel); spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0; tempoPassend()
                 App.echo("Wechsel ${s.titel.name} ($uebergang)"); uebergang = ""
                 if (schlafNachTitel) { schlafNachTitel = false; pause(); hinweis("Gute Nacht") }
                 merken(); melden()
@@ -244,7 +280,7 @@ class Spieler(private val ctx: Context) {
     }
     private fun tick() {
         val t = titel; val jetzt = android.os.SystemClock.elapsedRealtime(); val d = jetzt - tickAlt; tickAlt = jetzt
-        feinPruefen()
+        feinPruefen(); ausgangPruefen(jetzt)
         if (!spielt || laedt || t == null) return
         if (d in 1..2000 && !motor.puffert) gehoertMs += d
         if (!gezaehlt && gehoertMs > 30_000) { gezaehlt = true; if (t.quelle == Quelle.SERVER) App.im { App.quellen.server()?.gehoert(t.ort) } }
@@ -254,7 +290,7 @@ class Spieler(private val ctx: Context) {
             motor.daempfung = if (rest < 45_000) (rest / 45_000f).coerceIn(0f, 1f).let { it * it } else 1f
             if (rest <= 0) { schlafBis = 0; pause(); App.haupt.postDelayed({ motor.daempfung = 1f }, 1500); App.echo("Einschlaf-Pause") ; melden() }
         }
-        boxMessen(); vorbereiten()
+        boxMessen(); vorbereiten(); kapitelPruefen()
     }
     private fun abschliessen() {
         val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); gehoertMs = 0
@@ -282,7 +318,7 @@ class Spieler(private val ctx: Context) {
         val ids = e.schlange.split('\n'); val l = App.bib.finden(ids); val j = ids.getOrNull(e.schlangeOrt)
         if (l.isEmpty()) return
         schlange.setzen(l, l.indexOfFirst { it.id == j }.coerceAtLeast(0), false); schlange.wiederholung = Wiederholung.entries.firstOrNull { it.name == e.wiederholung } ?: Wiederholung.AUS
-        titel = schlange.jetzt; wartetPos = if (titel?.id == j) e.schlangeMs.toLong() else 0; melden()
+        titel = schlange.jetzt; wartetPos = if (titel?.id == j) e.schlangeMs.toLong() else 0; titel?.let { kapitelHolen(it) }; melden()
     }
 
     var schlafBis = 0L; private set
@@ -351,7 +387,7 @@ class Spieler(private val ctx: Context) {
     /** Misst, wie weit die Anlage hinter dem Handy ist, damit Anzeige und Klangbild zum Gehörten passen. */
     private fun boxMessen() {
         val b = box ?: return; val jetzt = android.os.SystemClock.elapsedRealtime(); if (jetzt - boxFrage < 4000) return; boxFrage = jetzt
-        if (++boxZaehler % 5 == 0) App.im { gruppePruefen(b) }
+        if (++boxZaehler % 5 == 0) App.im { gruppePruefen(b); if (b.lautstaerke.isNotEmpty()) try { boxLautMerken(b, Dlna.lautstaerke(b)) } catch (_: Exception) { } }
         App.im { try { val s = Dlna.stelle(b); val g = motor.sender?.gesendet ?: return@im; if (s > 3) { val v = g * 1000 / RATE - s * 1000L - 500; if (v in 300..12000) motor.netzVerzugMs = ((motor.netzVerzugMs * 3 + v) / 4).toInt() } } catch (_: Exception) { } }
     }
 
@@ -367,8 +403,11 @@ class Spieler(private val ctx: Context) {
             try {
                 val ip = App.quellen.eigeneIp() ?: throw java.io.IOException("Kein WLAN")
                 if (mit.any { it.ort == b.ort }) { try { Wiim.befehl(Wiim.ip(b), "multiroom:Ungroup") } catch (_: Exception) { }; Thread.sleep(1500) }          // war bisher Mitspieler: erst eigenständig werden lassen
+                // erst leiser oder lauter stellen, dann spielen
+                val soll = if (e.ausgangMerken && !gleich && b.lautstaerke.isNotEmpty()) Ausgaenge.lesen(e.ausgaenge)[Ausgaenge.schluessel("box", b.name)]?.laut ?: -1 else -1; var war = -1
+                if (soll > 0) try { war = Dlna.lautstaerke(b); if (war == soll) war = -1 else Dlna.lautstaerkeSetzen(b, soll) } catch (_: Exception) { war = -1 }
                 val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); if (gleich) App.haupt.post { if (zweit != null) zweitDazu(zweit); if (lokalWar) { motor.lokal(true); motor.lokalVerzug(lokalMs) } }
-                App.haupt.post { hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
+                App.haupt.post { if (war >= 0) hinweis("Spielt auf ${b.name} · Lautstärke $soll wie beim letzten Mal") { App.im { try { boxLaut(b, war) } catch (_: Exception) { } } } else hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
             } catch (x: Exception) { App.haupt.post { box = null; zweitBox = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
         }
         melden()

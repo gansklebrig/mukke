@@ -39,10 +39,14 @@ class Einstellungen(ctx: Context) {
     val blende: BlendWunsch get() = BlendWunsch(BlendArt.entries.firstOrNull { it.name == blendArt } ?: BlendArt.KLUG, blendSekunden, albumLassen, tempoZiehen)
     var stelleMerken by an(true)
     var merkenAbMin by zahl(15)
+    var werbungWeg by an(true)                 // Kapitel überspringen, die als Werbung benannt sind
+    var ausgangMerken by an(true)              // Lautstärke und Klang je Kopfhörer, Box und Anlage
+    var ausgaenge by text(""); var ausgangZuletzt by text("")
     var podTempo by zahl(100)                  // Tempo für Podcasts in Prozent
 
     // Ansichten
     var ansicht by text("start")
+    var startFolge by text(""); var startWeg by text("")      // Reihen auf „Start“: eigene Folge und Ausgeblendetes, mit Komma
     var quellenAus by text("")                 // ausgeblendete Quellen, mit Komma
     var albumSort by text("neu")
     var titelSort by text("name")
@@ -57,6 +61,7 @@ class Einstellungen(ctx: Context) {
     var aufSd by an(false)
     var pufferMb by zahl(1500)
     var bcIndex by an(true)                    // Titel aller Bandcamp-Alben nach und nach holen (für die Suche)
+    var bcNeues by an(true); var bcNeuesStand by zahl(0)      // nach neuen Veröffentlichungen der Künstler aus der Sammlung sehen
     var allesAnalysieren by an(true)
     var analyseMobil by an(false)              // Gewünschtes auch über mobile Daten holen
     var analyseWunsch by text("")              // ausdrücklich gewünschte Titel (Kennungen, je Zeile)

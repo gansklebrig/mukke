@@ -104,8 +104,9 @@ class Server(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; w = u.path.rsplit("/", 1)[-1]; Server.log.append(w)
         def song(i): return {"id": f"s{i}", "title": ["Serverlied", "Zweitlied"][i - 1], "artist": "Netzdachs", "album": "Aus dem Netz", "albumId": "a1", "track": i, "duration": 45, "suffix": "mp3", "coverArt": "a1", "genre": "Downtempo", "created": "2026-12-01T10:00:00Z"}
         if w == "feed.xml":
-            def item(n, name, tage): return f'<item><title>{name}</title><guid>gf{n}</guid><pubDate>{time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(time.time() - tage * 86400))}</pubDate><itunes:duration>3:00</itunes:duration><description>&lt;p&gt;Worum es geht: Gans {n}&lt;/p&gt;</description><enclosure url="http://10.0.2.2:4533/weiter/{n}.mp3" type="audio/mpeg" length="1"/></item>'
-            return self.aus(f'<?xml version="1.0" encoding="UTF-8"?><rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel><title>Gänsefunk</title><itunes:author>Gans und Ente</itunes:author><description>Alles rund um Gänse.</description><itunes:image href="http://10.0.2.2:4533/rest/getCoverArt"/>{item(3, "Folge drei", 1)}{item(2, "Folge zwei", 3)}{item(1, "Folge eins", 60)}</channel></rss>'.encode(), "text/xml")
+            kap = '<psc:chapters version="1.2"><psc:chapter start="00:00:00.000" title="Begrüßung"/><psc:chapter start="00:00:08" title="Werbung"/><psc:chapter start="00:00:40" title="Das Thema"/><psc:chapter start="00:02:00" title="Verabschiedung"/></psc:chapters>'
+            def item(n, name, tage): return f'<item><title>{name}</title>{kap if n == 1 else ""}<guid>gf{n}</guid><pubDate>{time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(time.time() - tage * 86400))}</pubDate><itunes:duration>3:00</itunes:duration><description>&lt;p&gt;Worum es geht: Gans {n}&lt;/p&gt;</description><enclosure url="http://10.0.2.2:4533/weiter/{n}.mp3" type="audio/mpeg" length="1"/></item>'
+            return self.aus(f'<?xml version="1.0" encoding="UTF-8"?><rss xmlns:psc="http://podlove.org/simple-chapters" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel><title>Gänsefunk</title><itunes:author>Gans und Ente</itunes:author><description>Alles rund um Gänse.</description><itunes:image href="http://10.0.2.2:4533/rest/getCoverArt"/>{item(3, "Folge drei", 1)}{item(2, "Folge zwei", 3)}{item(1, "Folge eins", 60)}</channel></rss>'.encode(), "text/xml")
         if u.path.startswith("/weiter/"): self.send_response(302); self.send_header("Location", "/ton/" + w); self.send_header("Content-Length", "0"); self.end_headers(); return
         if u.path.startswith("/ton/"): return self.aus(open(OUT + "/_musik/pod.mp3", "rb").read(), "audio/mpeg")
         r = {"ping": {}, "getAlbumList2": {"albumList2": {"album": [{"id": "a1", "name": "Aus dem Netz", "artist": "Netzdachs", "coverArt": "a1", "created": "2026-12-01T10:00:00Z", "genre": "Downtempo"}]}}, "search3": {"searchResult3": {"song": [song(1), song(2)]}},
@@ -215,6 +216,17 @@ def podcasts():
     pruefe("Bei Podcasts ist Spulen groß", an >= 14 and bool(finde("Nächster Titel", x)), f"{an:.1f} %"); pruefe("Cover liegt hinter den Tasten", bool(warte("Sperrbild Cover", 3, n)))
     klick("20 Sekunden vor", 2, rollen=False); pruefe("Großes Spulen wirkt", bool(warte("Spielt Folge zwei ab [1-9]", 5, n)))
     lautstaerke(); zurueck(); n = len(echos()); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 3); foto("sperr_danach"); pruefe("Der nächste Titel steht unter dem Balken", 'content-desc="Danach: ' in baum()); zurueck(); heil("Podcasts insgesamt", n)
+def neues():
+    """Kapitel mit Werbung, Klangregler je Ausgang, eigene Startseite."""
+    frisch(); start(); klick("Podcasts"); klick("Gänsefunk"); time.sleep(1); n = len(echos()); klick("Folge eins"); pruefe("Kapitel gefunden", bool(warte("Kapitel Folge eins: 4", 15, n)))
+    pruefe("Werbung wird übersprungen", bool(warte("Hinweis Werbung übersprungen", 25, n)) and bool(warte("Spielt Folge eins ab 40000", 8, n)), " | ".join(echos()[n:][-4:])); klick("Laufender Titel"); time.sleep(1.5); foto("kapitel"); x = baum(); pruefe("Laufendes Kapitel steht im Spieler", bool(finde("Kapitel: Das Thema", x)) or bool(finde("Das Thema", x)))
+    klick("Das Thema", letzte=True); time.sleep(1); foto("kapitel_blatt"); n = len(echos()); klick("Verabschiedung", letzte=True); pruefe("Tippen springt ins Kapitel", bool(warte("Spielt Folge eins ab 120000", 8, n)))
+    time.sleep(2); klick("Verabschiedung", letzte=True); time.sleep(1); n = len(echos()); klick("Werbung", letzte=True); time.sleep(6); e = echos()[n:]; pruefe("Von Hand angetippte Werbung bleibt", any("Spielt Folge eins ab 8000" in z for z in e) and not any("übersprungen" in z for z in e), " | ".join(e[-4:]))
+    klick("Equalizer", letzte=True); time.sleep(1); foto("klang"); n = len(echos()); m = teil("Bass, ")
+    if pruefe("Klangregler da", bool(m)): a, b, c, d = map(int, m.groups()); y = (b + d) // 2; adb(f"input swipe {(a + c) // 2} {y} {a + (c - a) * 3 // 4} {y} 500"); w = warte("Klang ", 5, n); pruefe("Klang wird für diesen Ausgang gemerkt", w.startswith("Klang handy:Lautsprecher ") and int(w.split()[2]) >= 4, w)
+    zurueck(); frisch(); klick("Laufender Titel"); klick("Equalizer", letzte=True); time.sleep(1); m = re.search(r"Bass, (-?\d+)", baum()); pruefe("Klang ist nach dem Neustart noch da", bool(m) and int(m.group(1)) >= 4, m and m.group(0)); zurueck(2)
+    start(); klick("Einstellungen"); klick("Bedienung"); klick("Startseite ordnen"); klick("Für jetzt nach unten"); klick("Zuletzt gehört, sichtbar"); time.sleep(0.5); foto("start_ordnen"); pruefe("Reihe ausgeblendet", bool(finde("Zuletzt gehört, ausgeblendet"))); zurueck(2); start(); time.sleep(1); foto("start_eigen"); x = baum(); p, q = finde("Playlists", x), finde("Für jetzt", x)
+    pruefe("Startseite folgt der eigenen Ordnung", bool(p) and (not q or int(q.groups()[-3]) > int(p.groups()[-3])) and not finde("Zuletzt gehört", x)); klick("Einstellungen"); klick("Bedienung"); klick("Startseite ordnen"); klick("Wieder wie am Anfang"); pruefe("Zurück zur üblichen Ordnung", bool(finde("Zuletzt gehört, sichtbar"))); zurueck(2); start(); heil("Neues insgesamt", n)
 def lautstaerke():
     def zieh(ys):
         n = len(echos()); adb(f"input motionevent DOWN 1040 {ys[0]}"); [adb(f"input motionevent MOVE 1040 {y}") for y in ys[1:]]; foto("sperr_laut"); adb(f"input motionevent UP 1040 {ys[-1]}"); time.sleep(1)
@@ -237,7 +249,7 @@ class Anlage(http.server.BaseHTTPRequestHandler):
         if was == "Play" and "Pause" not in Anlage.log[-2:-1]: threading.Thread(target=Anlage.holen, daemon=True).start()
         if was == "Play": Anlage.an = True
         if was in ("Stop", "Pause"): Anlage.an = False
-        self.aus(f"<ok><CurrentVolume>30</CurrentVolume><CurrentTransportState>{'PLAYING' if Anlage.an else 'STOPPED'}</CurrentTransportState></ok>")
+        self.aus(f"<ok><CurrentVolume>{Anlage.laut}</CurrentVolume><CurrentTransportState>{'PLAYING' if Anlage.an else 'STOPPED'}</CurrentTransportState></ok>")
     def aus(self, s): b = s.encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     @staticmethod
     def holen():
@@ -274,7 +286,7 @@ def anlagen():
     klick("Pause", letzte=True); time.sleep(4); v = len(Anlage.daten); time.sleep(3); pruefe("Pause hält auch die Anlage an", "Pause" in Anlage.log and len(Anlage.daten) - v < 200000, f"{len(Anlage.daten) - v} Bytes in 3 s"); klick("Abspielen", letzte=True); time.sleep(4); c = Anlage.vorrat() + 0
     # Verbindung verloren: App weg, die Anlage spielt weiter – sie muss sich danach trotzdem abschalten lassen
     frisch(); Anlage.an = True; time.sleep(1); klick("Laufender Titel"); klick("Anlage"); time.sleep(3); foto("verwaist"); n = len(echos()); klick("Testbox ausschalten"); w = warte("Testbox ist aus", 20, n); pruefe("Verlorene Anlage lässt sich abschalten", bool(w) and not Anlage.an, str(Anlage.log[-4:]))
-    klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig"); time.sleep(5); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
+    klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); Anlage.laut = 55; n = len(echos()); klick("Fertig"); w = warte("Hinweis Spielt auf Testbox", 12, n); pruefe("Anlage bekommt ihre gemerkte Lautstärke zurück", Anlage.laut == 32, f"{Anlage.laut} {w}"); time.sleep(3); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
     klick("Anlage"); klick("Dieses Handy"); time.sleep(2); time.sleep(4); pruefe("Zurück aufs Handy", not Anlage.an, str(Anlage.log[-4:])); heil("Anlagen insgesamt", n); zurueck()
 
 def wlan():
@@ -404,6 +416,7 @@ def main():
     sperrbild(); adb("locksettings clear --old 1234"); adb("locksettings set-disabled true"); adb("input keyevent 224"); adb("wm dismiss-keyguard")
     langes_set()
     podcasts()
+    neues()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

@@ -210,4 +210,30 @@ class Bandcamp(private val netz: BcNetz, private val basis: String = "https://ba
         }
         return adresse
     }
+
+    /** Alles, was ein Künstler oder Label auf seiner Seite [haus] („https://name.bandcamp.com“) anbietet, neuestes meist vorn. */
+    fun angebot(haus: String): List<BcNeu> {
+        val html = hol("$haus/music"); val l = LinkedHashMap<String, BcNeu>()
+        val band = Regex("<meta[^>]*property=\"og:site_name\"[^>]*content=\"([^\"]*)\"").find(html)?.groupValues?.get(1)?.let { htmlText(it) } ?: ""
+        fun voll(u: String) = if (u.startsWith("http")) u else haus + (if (u.startsWith("/")) u else "/$u")
+        for (m in Regex("<li[^>]*\\bdata-item-id=\"(album|track)-(\\d+)\"[^>]*>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html)) { val (art, nr, x) = m.destructured
+            val u = Regex("href=\"([^\"]+)\"").find(x)?.groupValues?.get(1) ?: continue; val t = Regex("<p class=\"title\">(.*?)</p>", RegexOption.DOT_MATCHES_ALL).find(x)?.groupValues?.get(1) ?: continue
+            val wer = Regex("<span class=\"artist-override\">(.*?)</span>", RegexOption.DOT_MATCHES_ALL).find(t)?.groupValues?.get(1); val bild = Regex("https://f4\\.bcbits\\.com/img/a(\\d+)_").find(x)?.groupValues?.get(1)
+            l["$art-$nr"] = BcNeu("$art-$nr", rein(t.substringBefore("<span class=\"artist-override\"")), rein(wer ?: "").ifEmpty { band }, bild?.let { "https://f4.bcbits.com/img/a${it}_16.jpg" } ?: "", htmlText(voll(u)).substringBefore('?')) }
+        // der Rest einer langen Liste steckt als Daten im Gitter
+        Regex("\\bdata-client-items=([\"'])(.*?)\\1", RegexOption.DOT_MATCHES_ALL).find(html)?.let { m -> try { (Json.lesen(htmlText(m.groupValues[2])) as? List<*>).orEmpty().forEach { x -> val d = x as? Map<*, *> ?: return@forEach; val nr = (d["id"] as? Double)?.toLong() ?: return@forEach; val art = d["type"] as? String ?: "album"
+            l.getOrPut("$art-$nr") { BcNeu("$art-$nr", d["title"] as? String ?: "", (d["artist"] as? String)?.ifEmpty { null } ?: band, bildAdresse(d["art_id"]), voll(d["page_url"] as? String ?: "").substringBefore('?')) } } } catch (_: Exception) { } }
+        // nur eine Veröffentlichung: Bandcamp zeigt gleich deren Seite
+        if (l.isEmpty()) tralbum(html)?.let { d -> val nr = (d["id"] as? Double)?.toLong(); val u = d["url"] as? String; if (nr != null && u != null) { val art = d["item_type"] as? String ?: "album"; l["$art-$nr"] = BcNeu("$art-$nr", (d["current"] as? Map<*, *>)?.get("title") as? String ?: "", d["artist"] as? String ?: band, bildAdresse(d["art_id"]), voll(u)) } }
+        return l.values.filter { it.titel.isNotEmpty() }
+    }
+    private fun rein(s: String) = htmlText(s.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
+    private fun bildAdresse(a: Any?) = (a as? Double)?.toLong()?.takeIf { it > 0 }?.let { "https://f4.bcbits.com/img/a%010d_16.jpg".format(it) } ?: ""
+    private fun tralbum(html: String) = Regex("data-tralbum=([\"'])(.*?)\\1", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(2)?.let { try { Json.lesen(htmlText(it)) as? Map<*, *> } catch (_: Exception) { null } }
+    /** Wann eine Veröffentlichung erschienen ist (auch in der Zukunft: Vorbestellung), 0 = steht nicht da. */
+    fun erschienen(seite: String): Long = tralbum(hol(seite))?.let { d -> datum(d["album_release_date"] as? String).takeIf { it > 0 } ?: datum((d["current"] as? Map<*, *>)?.get("release_date") as? String) } ?: 0
 }
+/** Eine Veröffentlichung, die (noch) nicht in der Sammlung ist. [datum] = Sekunden seit 1970. */
+data class BcNeu(val id: String, val titel: String, val kuenstler: String, val cover: String, val seite: String, val datum: Long = 0)
+/** „https://name.bandcamp.com/album/x“ → „https://name.bandcamp.com“. */
+fun bcHaus(seite: String): String? = Regex("^https://[^/]+").find(seite)?.value?.takeIf { it != "https://bandcamp.com" && it != "https://www.bandcamp.com" }

@@ -84,7 +84,8 @@ class Regler(ctx: Context, private val von: Int, private val bis: Int, wert: Int
     private val tippen = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() { override fun onDown(e: MotionEvent) = true
         override fun onDoubleTap(e: MotionEvent): Boolean { setzen(grund); performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); fertig(this@Regler.wert); return true } })
     init { isFocusable = true; zeigen(wert); sagen() }
-    private fun sagen() { contentDescription = "Regler, $wert von $bis" }
+    var was = "Regler"; set(v) { field = v; sagen() }
+    private fun sagen() { contentDescription = "$was, $wert von $bis" }
     fun setzen(w: Int) { val n = w.coerceIn(von, bis); if (n != wert) { wert = n; zeigen(n); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); sagen(); invalidate() } }
     override fun onMeasure(b: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(b), context.dp(48))
     override fun onDraw(c: Canvas) {
@@ -110,6 +111,9 @@ class Welle(ctx: Context, private val springen: (Float) -> Unit) : View(ctx) {
     private var daten = ByteArray(0); private var ort = 0f; private var zieht = -1f
     var schleife: Pair<Float, Float>? = null; set(v) { if (field != v) { field = v; invalidate() } }
     var ziehen: ((Float) -> Unit)? = null
+    private var kap = emptyList<Kapitel>(); private var kapLang = 0L
+    /** Kapitel als kleine Kerben am unteren Rand, Werbung als blasser Streifen. */
+    fun kapitel(l: List<Kapitel>, dauer: Long) { if (l !== kap || dauer != kapLang) { kap = l; kapLang = dauer; invalidate() } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     init { contentDescription = "Stelle im Titel"; isFocusable = true }
     fun setzen(d: ByteArray?, o: Float) { val n = d ?: ByteArray(0); if (n !== daten || Math.abs(o - ort) * width > 0.4f) { daten = n; ort = o; invalidate() } }
@@ -119,6 +123,8 @@ class Welle(ctx: Context, private val springen: (Float) -> Unit) : View(ctx) {
         schleife?.let { (a, b) -> p.color = 0x22C9A961; c.drawRect(a * width, 0f, b * width, height.toFloat(), p) }
         for (i in 0 until n) { val x = (i + 0.5f) * abstand; val h = if (daten.isEmpty()) context.dp(1.5f).toFloat() else daten[i * daten.size / n] / 127f * (m - context.dp(4))
             p.color = if (x <= o * width) F.GOLD else 0xFF3B3326.toInt(); c.drawLine(x, m - h, x, m + h, p) }
+        if (kapLang > 0) for ((i, k) in kap.withIndex()) { val x = k.ms / kapLang.toFloat() * width; if (k.werbung) { p.color = 0x30EFE6D2; c.drawRect(x, 0f, (kap.getOrNull(i + 1)?.ms ?: kapLang) / kapLang.toFloat() * width, height.toFloat(), p) }
+            if (k.ms > 0) { p.color = F.MATT; c.drawLine(x, height - context.dp(9).toFloat(), x, height - context.dp(2).toFloat(), p) } }
         p.color = F.HELL; p.strokeWidth = context.dp(if (zieht >= 0) 3 else 2).toFloat(); c.drawLine(o * width, context.dp(4).toFloat(), o * width, height - context.dp(4).toFloat(), p)
     }
     override fun onTouchEvent(e: MotionEvent): Boolean { val x = (e.x / width).coerceIn(0f, 1f)

@@ -11,7 +11,9 @@ import javax.xml.parsers.SAXParserFactory
 /** Ein Podcast. [adresse] = sein RSS-Verzeichnis, [stand] = zuletzt nachgesehen (Sekunden seit 1970). */
 data class Podcast(val id: String, val name: String, val autor: String, val adresse: String, val cover: String = "", val info: String = "", val stand: Long = 0)
 /** Ein gelesenes Verzeichnis: der Podcast und seine Folgen als Titel, neueste zuerst. */
-class Verzeichnis(val podcast: Podcast, val folgen: List<Titel>)
+class Verzeichnis(val podcast: Podcast, val folgen: List<Titel>,
+    /** Folge → Kapitel als Zeilen; „@Adresse“ = liegen dort; „~“ davor = nur aus der Beschreibung erraten. */
+    val kapitel: Map<String, String> = emptyMap())
 
 /** Gesprochenes (Podcast, Hörbuch): Hier zählt vor- und zurückspulen mehr als der Titelwechsel. */
 fun gesprochen(t: Titel): Boolean = t.quelle == Quelle.PODCAST || t.genre.lowercase().let { g -> listOf("podcast", "hörbuch", "hoerbuch", "audiobook", "hörspiel", "speech", "spoken").any { it in g } }
@@ -26,7 +28,7 @@ object Rss {
     /** Ist die Datei mittendrin kaputt, zählt, was bis dahin zu lesen war. */
     fun lesen(ein: InputStream, adresse: String): Verzeichnis {
         val pid = kennung(adresse); var name = ""; var autor = ""; var bild = ""; var info = ""
-        val folgen = ArrayList<Titel>(); var fehler: Exception? = null
+        val folgen = ArrayList<Titel>(); val kapitel = HashMap<String, String>(); var fehler: Exception? = null
         try {
             SAXParserFactory.newInstance().newSAXParser().parse(InputSource(ein), object : DefaultHandler() {
                 val pfad = ArrayList<String>(); val text = StringBuilder(); var f: HashMap<String, String>? = null
@@ -36,6 +38,8 @@ object Rss {
                     if (n == "item") f = HashMap()
                     val x = f
                     if (n == "itunes:image") (a.getValue("href") ?: "").let { if (x != null) x["bild"] = it else if (it.isNotEmpty()) bild = it }
+                    if (n == "psc:chapter" && x != null) x["psc"] = (x["psc"] ?: "") + "${Kapitelwerk.zeit(a.getValue("start") ?: "")}\t${(a.getValue("title") ?: "").replace('\n', ' ').replace('\t', ' ')}\n"
+                    if (n == "podcast:chapters" && x != null) (a.getValue("url") ?: "").trim().let { if (it.startsWith("http://") || it.startsWith("https://")) x["kapiteldatei"] = it }
                     if (n == "enclosure" && x != null && "url" !in x) { val art = (a.getValue("type") ?: "").lowercase(); if (!art.startsWith("video") && !art.startsWith("image")) { x["url"] = (a.getValue("url") ?: "").trim(); x["art"] = art } }
                 }
                 override fun characters(c: CharArray, ab: Int, n: Int) { if (text.length < 60_000) text.append(c, ab, n) }
@@ -49,13 +53,15 @@ object Rss {
                     val url = x["url"] ?: return null; if (!url.startsWith("http://") && !url.startsWith("https://")) return null
                     val endung = url.substringBefore('?').substringAfterLast('.').lowercase().takeIf { it in AUDIO_ENDUNGEN } ?: if ("mp4" in (x["art"] ?: "") || "m4a" in (x["art"] ?: "")) "m4a" else "mp3"
                     val text = ohneHtml(x["description"] ?: x["itunes:summary"] ?: x["content:encoded"] ?: "").take(700)
-                    return Titel("$pid:" + kurz(x["guid"] ?: url), Quelle.PODCAST, ohneHtml(x["title"] ?: "").ifEmpty { "Ohne Namen" }, name, name, pid, 0, dauer(x["itunes:duration"] ?: ""), "", 0, zeit(x["pubdate"] ?: ""), url, x["bild"] ?: "", endung + "\n" + text)
+                    val id = "$pid:" + kurz(x["guid"] ?: url); val lang = listOf("content:encoded", "description", "itunes:summary").mapNotNull { x[it] }.maxByOrNull { it.length } ?: ""
+                    (x["psc"] ?: x["kapiteldatei"]?.let { "@$it" } ?: Kapitelwerk.ausText(ohneHtml(lang), dauer(x["itunes:duration"] ?: "")).takeIf { it.isNotEmpty() }?.let { "~" + Kapitelwerk.schreiben(it) })?.let { kapitel[id] = it }
+                    return Titel(id, Quelle.PODCAST, ohneHtml(x["title"] ?: "").ifEmpty { "Ohne Namen" }, name, name, pid, 0, dauer(x["itunes:duration"] ?: ""), "", 0, zeit(x["pubdate"] ?: ""), url, x["bild"] ?: "", endung + "\n" + text)
                 }
             })
         } catch (_: Genug) { } catch (e: java.io.IOException) { throw e } catch (e: Exception) { fehler = e }
         if (name.isEmpty() || folgen.isEmpty() && fehler != null) throw QuellFehler("Unter dieser Adresse liegt kein Podcast")
         // Name und Bild des Podcasts stehen manchmal erst hinter den Folgen
-        return Verzeichnis(Podcast(pid, ohneHtml(name), autor, adresse.trim(), bild, info.take(1500)), folgen.distinctBy { it.id }.map { it.copy(kuenstler = ohneHtml(name), album = ohneHtml(name), cover = it.cover.ifEmpty { bild }) }.sortedByDescending { it.hinzu })
+        return Verzeichnis(Podcast(pid, ohneHtml(name), autor, adresse.trim(), bild, info.take(1500)), folgen.distinctBy { it.id }.map { it.copy(kuenstler = ohneHtml(name), album = ohneHtml(name), cover = it.cover.ifEmpty { bild }) }.sortedByDescending { it.hinzu }, kapitel)
     }
 
     /** „1:02:03“, „62:03“ oder Sekunden → Millisekunden. */

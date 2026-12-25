@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Alles, was sich die App über Musik merkt. */
-class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 3) {
+class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 4) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(d: SQLiteDatabase) {
@@ -29,8 +29,9 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 3) {
         d.execSQL("CREATE TABLE albumherz(id TEXT PRIMARY KEY, zeit INTEGER)")
         podcastTabellen(d)
     }
-    private fun podcastTabellen(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS podcast(id TEXT PRIMARY KEY, name TEXT, autor TEXT, adresse TEXT, cover TEXT, info TEXT, stand INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS podgehoert(id TEXT PRIMARY KEY, zeit INTEGER)") }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) { d.execSQL("CREATE TABLE IF NOT EXISTS listenlauf(liste INTEGER, zeit INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS albumherz(id TEXT PRIMARY KEY, zeit INTEGER)"); d.execSQL("ALTER TABLE stelle ADD COLUMN zeit INTEGER DEFAULT 0"); d.execSQL("UPDATE stelle SET zeit=${System.currentTimeMillis() / 1000}") }; if (alt < 3) podcastTabellen(d) }
+    private fun podcastTabellen(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS podcast(id TEXT PRIMARY KEY, name TEXT, autor TEXT, adresse TEXT, cover TEXT, info TEXT, stand INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS podgehoert(id TEXT PRIMARY KEY, zeit INTEGER)"); ab4(d) }
+    private fun ab4(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS kapitel(id TEXT PRIMARY KEY, daten TEXT)"); d.execSQL("CREATE TABLE IF NOT EXISTS bchaus(haus TEXT PRIMARY KEY, zeit INTEGER, ids TEXT)"); d.execSQL("CREATE TABLE IF NOT EXISTS bcneu(id TEXT PRIMARY KEY, titel TEXT, kuenstler TEXT, cover TEXT, seite TEXT, datum INTEGER, weg INTEGER DEFAULT 0)") }
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) { d.execSQL("CREATE TABLE IF NOT EXISTS listenlauf(liste INTEGER, zeit INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS albumherz(id TEXT PRIMARY KEY, zeit INTEGER)"); d.execSQL("ALTER TABLE stelle ADD COLUMN zeit INTEGER DEFAULT 0"); d.execSQL("UPDATE stelle SET zeit=${System.currentTimeMillis() / 1000}") }; if (alt < 3) podcastTabellen(d); if (alt < 4) ab4(d) }
 
     private fun <T> alle(sql: String, vararg a: String, f: (Cursor) -> T): List<T> = readableDatabase.rawQuery(sql, a).use { c -> val l = ArrayList<T>(c.count); while (c.moveToNext()) l += f(c); l }
     private fun inEinem(f: (SQLiteDatabase) -> Unit) { val d = writableDatabase; d.beginTransaction(); try { f(d); d.setTransactionSuccessful() } finally { d.endTransaction() } }
@@ -60,6 +61,15 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 3) {
     fun podcast(p: Podcast) { writableDatabase.insertWithOnConflict("podcast", null, ContentValues().apply { put("id", p.id); put("name", p.name); put("autor", p.autor); put("adresse", p.adresse); put("cover", p.cover); put("info", p.info); put("stand", p.stand) }, SQLiteDatabase.CONFLICT_REPLACE) }
     fun podcastWeg(id: String) { writableDatabase.delete("podcast", "id=?", arrayOf(id)) }
     fun folgen(neu: List<Titel>, weg: List<String>) = inEinem { d -> for (i in weg) d.delete("titel", "id=?", arrayOf(i)); for (t in neu) d.insertWithOnConflict("titel", null, werte(t), SQLiteDatabase.CONFLICT_REPLACE) }
+    fun kapitel(id: String): String? = alle("SELECT daten FROM kapitel WHERE id='${id.replace("'", "''")}'") { it.getString(0) }.firstOrNull()
+    /** [nurNeu]: schon bekannte (genauere) Kapitel nicht überschreiben. */
+    fun kapitelSetzen(m: Map<String, String>, nurNeu: Boolean) = inEinem { d -> for ((i, x) in m) d.insertWithOnConflict("kapitel", null, ContentValues().apply { put("id", i); put("daten", x) }, if (nurNeu) SQLiteDatabase.CONFLICT_IGNORE else SQLiteDatabase.CONFLICT_REPLACE) }
+    // Neues auf Bandcamp
+    fun bcHaeuser(): Map<String, Pair<Long, Set<String>>> = alle("SELECT haus, zeit, ids FROM bchaus") { Pair(it.getString(0), Pair(it.getLong(1), it.getString(2).split(',').filter { x -> x.isNotEmpty() }.toSet())) }.toMap()
+    fun bcHaus(haus: String, ids: Set<String>) { writableDatabase.insertWithOnConflict("bchaus", null, ContentValues().apply { put("haus", haus); put("zeit", System.currentTimeMillis() / 1000); put("ids", ids.joinToString(",")) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun bcNeu(n: BcNeu) { writableDatabase.insertWithOnConflict("bcneu", null, ContentValues().apply { put("id", n.id); put("titel", n.titel); put("kuenstler", n.kuenstler); put("cover", n.cover); put("seite", n.seite); put("datum", n.datum) }, SQLiteDatabase.CONFLICT_IGNORE) }
+    fun bcNeues(ab: Long) = alle("SELECT id, titel, kuenstler, cover, seite, datum FROM bcneu WHERE weg=0 AND datum>$ab ORDER BY datum DESC") { BcNeu(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getLong(5)) }
+    fun bcNeuWeg(id: String, weg: Boolean) { writableDatabase.update("bcneu", ContentValues().apply { put("weg", if (weg) 1 else 0) }, "id=?", arrayOf(id)) }
     fun gehoerteFolgen(): Set<String> = alle("SELECT id FROM podgehoert") { it.getString(0) }.toHashSet()
     fun folgeGehoert(id: String, an: Boolean) { if (an) writableDatabase.insertWithOnConflict("podgehoert", null, ContentValues().apply { put("id", id); put("zeit", System.currentTimeMillis() / 1000) }, SQLiteDatabase.CONFLICT_REPLACE) else writableDatabase.delete("podgehoert", "id=?", arrayOf(id)) }
     /** Folgen ohne Abo, die nirgends mehr gebraucht werden (Schlange, Favorit, Playlist, angefangen, offline). */

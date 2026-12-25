@@ -261,7 +261,32 @@ class Begrenzer(private val decke: Float = 0.97f) {
 enum class Ereignis { NICHTS, UEBERGANG_BEGINNT, WECHSEL, UEBERGANG_FERTIG, ENDE, PUFFERT }
 
 /** Hält das laufende und das nächste Stück und mischt den Übergang framegenau. */
+/** Klangregelung: Bass, Mitten, Höhen in dB. Wirkt auf alles, was Mukke ausgibt, auch auf WLAN-Anlagen. Im Ton-Faden: legt nichts an. */
+class Klangregler {
+    @Volatile var bass = 0f; @Volatile var mitte = 0f; @Volatile var hoehen = 0f
+    private val ist = FloatArray(3); private val k = DoubleArray(15); private val z = DoubleArray(12)
+    fun lauf(aus: FloatArray, n: Int) {
+        if (bass == 0f && mitte == 0f && hoehen == 0f && ist[0] == 0f && ist[1] == 0f && ist[2] == 0f) return
+        var ab = 0
+        while (ab < n) { val stueck = min(240, n - ab)
+            // in kleinen Schritten zum neuen Wert: kein Knacken beim Ziehen
+            for (b in 0..2) { val ziel = if (b == 0) bass else if (b == 1) mitte else hoehen; if (ist[b] != ziel || k[b * 5] == 0.0) { ist[b] = if (abs(ziel - ist[b]) < 0.3f) ziel else ist[b] + (if (ziel > ist[b]) 0.3f else -0.3f); rechnen(b, ist[b].toDouble()) } }
+            for (c in 0..1) for (b in 0..2) { val q = b * 5; val y = (c * 3 + b) * 2; val b0 = k[q]; val b1 = k[q + 1]; val b2 = k[q + 2]; val a1 = k[q + 3]; val a2 = k[q + 4]; var z1 = z[y]; var z2 = z[y + 1]
+                var i = ab * 2 + c; val bis = (ab + stueck) * 2; while (i < bis) { val x = aus[i].toDouble(); val o = b0 * x + z1; z1 = b1 * x - a1 * o + z2; z2 = b2 * x - a2 * o; aus[i] = o.toFloat(); i += 2 }
+                z[y] = if (abs(z1) < 1e-15) 0.0 else z1; z[y + 1] = if (abs(z2) < 1e-15) 0.0 else z2 }
+            ab += stueck }
+    }
+    private fun rechnen(b: Int, db: Double) {
+        val a = Math.pow(10.0, db / 40); val w = 2 * PI * (if (b == 0) 120.0 else if (b == 1) 1000.0 else 6000.0) / RATE; val c = cos(w); val s = sin(w); val q = b * 5
+        if (b == 1) { val al = s / 1.4; val a0 = 1 + al / a; k[q] = (1 + al * a) / a0; k[q + 1] = -2 * c / a0; k[q + 2] = (1 - al * a) / a0; k[q + 3] = -2 * c / a0; k[q + 4] = (1 - al / a) / a0; return }
+        val v = if (b == 0) 1.0 else -1.0; val r = 2 * sqrt(a) * s / 2 * sqrt(2.0); val a0 = (a + 1) + v * (a - 1) * c + r
+        k[q] = a * ((a + 1) - v * (a - 1) * c + r) / a0; k[q + 1] = v * 2 * a * ((a - 1) - v * (a + 1) * c) / a0; k[q + 2] = a * ((a + 1) - v * (a - 1) * c - r) / a0
+        k[q + 3] = v * -2 * ((a - 1) + v * (a + 1) * c) / a0; k[q + 4] = ((a + 1) + v * (a - 1) * c - r) / a0
+    }
+}
+
 class Mischer {
+    val klang = Klangregler()
     var laufend: Stimme? = null; private set
     var naechste: Stimme? = null; private set
     var plan: Plan? = null
@@ -372,6 +397,7 @@ class Mischer {
         rest?.let { r -> var ab = 0
             while (ab < n) { val k = min(1024, n - ab); for (i in 0 until k) { kA[i] = restPegel; restPegel = max(0f, restPegel - restSchritt) }; r.mischen(aus, ab, k, zwischen, kA, null); ab += k }
             if (restPegel <= 0f) rest = null }
+        klang.lauf(aus, n)
         grenze.lauf(aus, n)
         return n
     }

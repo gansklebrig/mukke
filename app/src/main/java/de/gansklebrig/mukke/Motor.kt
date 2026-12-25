@@ -116,6 +116,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     @Volatile var daempfung = 1f
     /** Leiser innerhalb einer Lautstärke-Stufe des Handys. Wirkt sofort, ohne den Vorrat abzuwarten; für Anlagen gilt es nicht. */
     @Volatile var fein = 1f; set(v) { field = v; try { spur?.setVolume(v) } catch (_: Exception) { } }
+    fun klang(bass: Int, mitte: Int, hoehen: Int) { mischer.klang.let { it.bass = bass.toFloat(); it.mitte = mitte.toFloat(); it.hoehen = hoehen.toFloat() } }
     /** Übungs-Tempo (0,5–1,5) und Schleife A–B in ms (-1 = aus). */
     @Volatile var tempo = 1f; private set
     @Volatile var schleifeA = -1L

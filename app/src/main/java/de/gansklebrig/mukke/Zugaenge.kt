@@ -44,7 +44,7 @@ class Zugaenge {
                 }
             } catch (x: Exception) { f = if (x is BcFehler || x is QuellFehler) x.message else "Abgleich ging nicht: ${x.message ?: x.javaClass.simpleName}"; android.util.Log.w("Mukke", "Abgleich $q", x) }
             App.bib.laeuft.remove(q); App.bib.melden(); App.oben { fertig(f) }
-            if (q == Quelle.BANDCAMP && f == null) indexAnstossen()
+            if (q == Quelle.BANDCAMP && f == null) { indexAnstossen(); neuesSuchen() }
         }
     }
     private fun stand(q: Quelle, n: Int) { App.bib.laeuft[q] = "$n Titel …"; App.bib.melden() }
@@ -55,7 +55,7 @@ class Zugaenge {
         if (!netzDa()) return
         if (wlan()) App.podcasts.auffrischen()
         val alt = jetzt() - 12 * 3600
-        if (e.bcFan.isNotEmpty() && e.bcStand < alt) abgleichen(Quelle.BANDCAMP) else indexAnstossen()
+        if (e.bcFan.isNotEmpty() && e.bcStand < alt) abgleichen(Quelle.BANDCAMP) else { indexAnstossen(); neuesSuchen() }
         if (eingerichtet(Quelle.SERVER) && e.serverStand < alt) abgleichen(Quelle.SERVER)
         if (eingerichtet(Quelle.DRIVE) && e.driveStand < alt) abgleichen(Quelle.DRIVE)
     }
@@ -108,6 +108,38 @@ class Zugaenge {
         }, "mukke-index").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
 
+    // ---- Neues von Künstlern aus der Sammlung ----
+    @Volatile private var neuLaeuft = false
+    /** Ändert sich, wenn etwas Neues dazukam. */
+    @Volatile var neuStand = 0; private set
+    /** Höchstens einmal am halben Tag und schonend: je Lauf nur ein Teil der Künstler, die am längsten nicht angesehenen zuerst. */
+    fun neuesSuchen() {
+        if (neuLaeuft || !e.bcNeues || e.bcFan.isEmpty() || !wlan() || jetzt() - e.bcNeuesStand < 12 * 3600) return
+        neuLaeuft = true
+        Thread({
+            try {
+                val kennt = App.db.bcHaeuser(); val tag = jetzt() - 20 * 3600L; var pech = 0; var zahl = 0
+                for (h in App.bib.alben.values.filter { it.quelle == Quelle.BANDCAMP }.mapNotNull { bcHaus(it.seite) }.distinct().filter { (kennt[it]?.first ?: 0) < tag }.sortedBy { kennt[it]?.first ?: 0 }.take(60)) {
+                    if (!wlan() || !e.bcNeues || pech >= 3) break
+                    try {
+                        val l = bandcamp.angebot(h); if (l.isEmpty()) throw BcFehler("leer"); val war = kennt[h]?.second
+                        // beim ersten Mal ist alles „neu“: dann zählt nur das oberste, und nur wenn es wirklich frisch ist
+                        for (n in if (war == null) l.take(1) else l.filter { it.id !in war }.take(3)) { if (gekauft(n)) continue
+                            Thread.sleep(2500); val d = bandcamp.erschienen(n.seite).let { if (it == 0L && war != null) jetzt().toLong() else it }
+                            if (d > jetzt() - NEU_TAGE * 86400L) { App.db.bcNeu(n.copy(datum = d)); neuStand++; App.bib.melden() } }
+                        App.db.bcHaus(h, l.mapTo(LinkedHashSet()) { it.id } + (war ?: emptySet())); pech = 0; zahl++
+                    } catch (x: Exception) { pech++; android.util.Log.w("Mukke", "Neues bei $h", x) }
+                    Thread.sleep(5000L + pech * 15000)
+                }
+                if (pech < 3) e.bcNeuesStand = jetzt(); App.echo("Neues auf Bandcamp: $zahl Künstler angesehen")
+            } catch (_: InterruptedException) { } finally { neuLaeuft = false }
+        }, "mukke-neues").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
+    private fun gekauft(n: BcNeu): Boolean { if (App.bib.alben.containsKey("bc:${n.id.substringAfter('-')}")) return true; val s = normName(n.kuenstler) + "|" + normTitel(n.titel); return App.bib.alben.values.any { it.schluessel == s } }
+    /** Was auf „Start“ steht (Hintergrund). */
+    fun neues(): List<BcNeu> = if (!e.bcNeues || e.bcFan.isEmpty()) emptyList() else App.db.bcNeues(jetzt() - NEU_TAGE * 86400L).filter { !gekauft(it) }.take(20)
+    fun neuesWeg(n: BcNeu, weg: Boolean) { App.im { App.db.bcNeuWeg(n.id, weg); neuStand++; App.bib.melden() } }
+
     // ---- Netz ----
     private fun faehig(was: Int): Boolean { val c = App.ctx.getSystemService(ConnectivityManager::class.java); return c.getNetworkCapabilities(c.activeNetwork ?: return false)?.hasCapability(was) == true }
     fun netzDa() = faehig(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -143,3 +175,4 @@ class Zugaenge {
     fun eigeneIp(): String? = try { java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.sortedBy { if (it.name.startsWith("wlan")) 0 else 1 }
         .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address && it.isSiteLocalAddress }?.hostAddress } catch (_: Exception) { null }
 }
+private const val NEU_TAGE = 60

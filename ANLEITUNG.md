@@ -32,6 +32,16 @@
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
 
+### Startseite ordnen
+
+Eine Überschrift auf „Start“ gedrückt halten (oder Einstellungen › Bedienung › „Startseite ordnen“): Pfeile verschieben eine Reihe, tippen blendet sie aus oder wieder ein. Oben rechts geht es zurück zum Anfang. Kacheln oben und Sammlung unten bleiben an ihrem Platz.
+
+## Equalizer und Lautstärke je Gerät
+
+- Im Spieler auf **Equalizer**: Bass, Mitten und Höhen. Mukke merkt sich den Klang für jeden Kopfhörer, jede Box und jede Anlage; er wirkt auch auf WLAN-Anlagen. Taste gedrückt halten öffnet stattdessen deine Equalizer-App.
+- Auch die Lautstärke kommt beim Verbinden zurück, sobald Musik läuft. War das falsch, tippe auf „Rückgängig“. Den Lautsprecher des Handys lässt Mukke in Ruhe.
+- Ausschalten: Einstellungen › Übergänge und Ton › „Lautstärke und Klang je Gerät merken“.
+
 ## Sperrbildschirm
 
 - Beim Aufwecken erscheinen vier riesige Tasten: Play / Pause, Herz für Favorit, Titel zurück und vor. Oben stehen Titel und Balken (zum Spulen ziehen). Das gilt, solange Musik läuft, bis eine Stunde nach der Pause und immer, wenn Mukke beim Sperren offen war. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
@@ -69,6 +79,8 @@ Bandcamp hat keine offizielle Schnittstelle für solche Apps. Ändert Bandcamp e
 
 **Offline:** Knopf im Album oder im Menü einer Playlist. Die Dateien liegen in `Musik/Mukke` und bleiben auch ohne die App. Bandcamp gibt nur ganze Alben heraus; bei einzelnen Titeln lädt Mukke das Album und behält nur den Titel.
 
+**Neu auf Bandcamp** (auf „Start“): Mukke sieht im WLAN nach und nach bei den Künstlern deiner Sammlung nach. Veröffentlichungen der letzten 60 Tage und Vorbestellungen, die du noch nicht hast, erscheinen als Reihe. Tippen öffnet sie bei Bandcamp zum Anhören und Kaufen, gedrückt halten blendet sie aus. Die erste Runde dauert bei vielen Künstlern mehrere Tage. Ausschalten: Einstellungen › Offline und Daten.
+
 ## SoundCloud
 Likes und Playlists durchsuchen und hören. Ein Tipp öffnet unten den offiziellen SoundCloud-Player. Fragt SoundCloud nach, auf „Listen in browser“ tippen. So lange er spielt, macht deine andere Musik Pause. Verlässt du den Bereich, hält er an. Gemeinsame Warteschlange, Überblenden und Offline erlaubt SoundCloud nicht. Gibt SoundCloud einen Titel nicht frei, öffnet ihn der Pfeil im Player in der SoundCloud-App. „Link abspielen“ geht auch ohne Verbindung.
 1. Mit Artist Pro https://soundcloud.com/you/apps öffnen und eine App anlegen.
@@ -83,6 +95,8 @@ Kachel „Podcasts“ auf „Start“.
 - **Abonnieren:** Podcast öffnen, „Abonnieren“. Neue Folgen der letzten 30 Tage stehen dann in der Übersicht, Angefangenes zuerst.
 - **Hören:** antippen. Mukke merkt sich die Stelle in jeder Folge und spielt danach die später erschienenen weiter. Ein goldener Balken zeigt, wie weit du bist. Ganz oder fast ganz gehörte Folgen (höchstens die letzten 90 Sekunden fehlen) bekommen den Haken „Gehört“ und verschwinden aus den neuen Folgen; von Hand geht das über das Menü der Folge.
 - **Folge gedrückt halten:** offline laden, vom Handy löschen, als gehört markieren, Beschreibung lesen.
+- **Kapitel:** Hat eine Folge welche, steht das laufende Kapitel im Spieler über dem Titel. Antippen zeigt alle, ein Tipp springt hin. Im Balken sind sie als kleine Kerben zu sehen. Lange MP3-Sets mit Kapiteln können das auch.
+- **Werbung überspringen:** geht nur, wenn der Podcast die Werbung als eigenes Kapitel kennzeichnet („Werbung“, „Anzeige: …“, „Sponsor“). „Rückgängig“ holt sie zurück. Ohne solche Kapitel helfen die 20-Sekunden-Tasten. Schalter: im Kapitel-Blatt oder im Menü einer Folge.
 - **Tempo:** die Uhr oben rechts, 50 bis 200 %. Gilt nur für Podcasts und nicht auf WLAN-Anlagen.
 
 ## Heimserver

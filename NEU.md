@@ -1,2 +1,4 @@
-Lautstärke auf dem Sperrbildschirm: Langsam ziehen verstellt jetzt in kleinsten Schritten – beim Handy um 0,5 %, bei WLAN-Anlagen um 1. Schnell ziehen geht weiter in großen Schritten.
- Podcasts: Ganz oder fast ganz gehörte Folgen bekommen einen goldenen Haken „Gehört“, angefangene einen Balken, der zeigt, wie weit du bist. Die Stelle wird jetzt auch beim Wechseln genau gemerkt.
+Podcast-Kapitel: Das laufende Kapitel steht im Spieler, antippen zeigt alle. Als Werbung gekennzeichnete Kapitel überspringt Mukke, mit „Rückgängig“.
+Neu auf Bandcamp: Auf „Start“ siehst du neue Veröffentlichungen der Künstler aus deiner Sammlung.
+Je Gerät gemerkt: Jeder Kopfhörer, jede Box und jede Anlage bekommt ihre Lautstärke und ihren Klang zurück. Dafür hat Mukke jetzt Regler für Bass, Mitten und Höhen (Equalizer-Taste; gedrückt halten öffnet deine Equalizer-App).
+Startseite ordnen: Überschrift gedrückt halten, dann Reihen verschieben oder ausblenden.

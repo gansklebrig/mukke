@@ -13,6 +13,10 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`, `ScPlayer.kt`): stöbern, abspielen nur mit SoundClouds offiziellem Einbett-Player im eigenen Bereich, nie gleichzeitig mit Mukke. Nie selbst streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
 - Bedienung: `Liste` in `Seiten.kt` (Titelzeilen wischen), Mehrfachauswahl in `TitelListe` + `MainActivity.auswahlNeu`, Hinweise über `Spieler.hinweis(text, rueck)` (Leiste mit „Rückgängig“ in `MainActivity.meldung`).
 - **Podcasts:** `Podcast.kt` (RSS lesen, Apple-Suche; ohne Android, mit Tests), `Podcasts.kt` (Abos, neue Folgen, gehört, Umleitungen), `PodcastSeite.kt`. Folgen sind Titel mit `Quelle.PODCAST`, dürfen aber nie in Musiklisten, Analyse oder Mischungen auftauchen (`MUSIKQUELLEN`, `Bibliothek.sichtbar`). Offline-Dateien liegen im eigenen Bereich, nicht unter Musik.
+- **Kapitel** (`Kapitel.kt`, rein, Tests in `NeuesTest.kt`): Quellen in dieser Folge: Verzeichnis (psc, podcast:chapters), ID3 der MP3, Zeitangaben in der Beschreibung. `istWerbung` nur bei eindeutigen Namen; von Hand Angesprungenes nie überspringen (`Spieler.lassen`).
+- **Je Ausgang** (`Ausgang`/`Ausgaenge` in `Modell.kt`, `Spieler.ausgangPruefen`): Lautstärke und Klang je Gerät; Anlagen immer über `Spieler.boxLaut()` stellen. `Klangregler` in `Klang.kt` sitzt vor dem Begrenzer.
+- **Neu auf Bandcamp:** `Bandcamp.angebot()` + `Zugaenge.neuesSuchen()`; inoffiziell, Fehler bleiben still. Nicht Gekauftes nie selbst streamen oder laden, nur bei Bandcamp öffnen.
+- Reihen auf „Start“ stehen in `START_REIHEN`; neue Reihen dort eintragen, sonst lassen sie sich nicht ordnen.
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern

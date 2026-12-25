@@ -187,7 +187,8 @@ class SperrActivity : Activity(), SensorEventListener {
         if (immer && j - stillSeit > 3 * 60_000) wirklichAus() }
 
     private fun zeigen() { val t = sp.titel ?: run { finish(); return }
-        if (name.text.toString() != t.name) name.text = t.name; if (wer.text.toString() != t.kuenstler) wer.text = t.kuenstler
+        if (name.text.toString() != t.name) name.text = t.name; val w = sp.kapitelJetzt?.name ?: t.kuenstler; if (wer.text.toString() != w) wer.text = w
+        welle.kapitel(sp.kapitel, sp.dauerMs)
         balken(); val wort = gesprochen(t); fun sicht(v: View, an: Boolean) { val s = if (an) View.VISIBLE else View.GONE; if (v.visibility != s) v.visibility = s }
         sicht(spulen, !wort && sp.dauerMs >= 10 * 60_000L); sicht(wechselKlein, wort); sicht(wechsel, !wort); sicht(spulenGross, wort)
         zeiten.naechster(sp.schlange.kommt?.takeIf { it.id != t.id }?.name ?: ""); coverZeigen(t)
@@ -215,7 +216,7 @@ class SperrActivity : Activity(), SensorEventListener {
         if (n == lautJetzt) return; lautJetzt = n; window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lautMalen()
         if (boxen.isEmpty()) { sp.handyLautSetzen(n); App.echo("Lautstärke Handy ${n / 2f} fein ${sp.motor.fein}") } else { lautSoll.set(n - lautStart); lautSenden() } }
     private fun lautSenden() { if (!lautLaeuft.compareAndSet(false, true)) return; val l = boxen
-        App.im { try { while (true) { val d = lautSoll.getAndSet(NICHTS); if (d == NICHTS) break; for ((x, v) in l) try { Dlna.lautstaerkeSetzen(x, v + d); App.echo("Lautstärke ${x.name} ${(v + d).coerceIn(0, 100)}") } catch (_: Exception) { }; Thread.sleep(80) } } finally { lautLaeuft.set(false); if (lautSoll.get() != NICHTS) lautSenden() } } }
+        App.im { try { while (true) { val d = lautSoll.getAndSet(NICHTS); if (d == NICHTS) break; for ((x, v) in l) try { sp.boxLaut(x, (v + d).coerceIn(0, 100)); App.echo("Lautstärke ${x.name} ${(v + d).coerceIn(0, 100)}") } catch (_: Exception) { }; Thread.sleep(80) } } finally { lautLaeuft.set(false); if (lautSoll.get() != NICHTS) lautSenden() } } }
     private fun lautMalen() { if (nacht.visibility != View.VISIBLE) lautBild.zeigen(lautJetzt, lautBis, lautWo) }
     private fun lautFertig() { laut = false; lautBild.removeCallbacks(lautWeg); lautBild.postDelayed(lautWeg, 700); letzte = SystemClock.elapsedRealtime() }
 

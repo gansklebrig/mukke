@@ -239,3 +239,14 @@ fun feinLaut(v: Int, stufen: Int, db: (Int) -> Float?): Pair<Int, Float> {
 }
 /** Wie weit ein Finger für einen Schritt wandert (in dp): langsam ziehen = fein, schnell = grob. [tempo] in dp je ms. */
 fun lautWeg(tempo: Float, fein: Float, grob: Float): Float = fein + (grob - fein) * ((tempo - 0.25f) / 0.9f).coerceIn(0f, 1f)
+
+/** Was sich Mukke zu einem Ausgang merkt. [laut] = halbe Prozent beim Handy, 0…100 bei Anlagen, -1 = noch nichts. Klang in dB. */
+data class Ausgang(val laut: Int = -1, val bass: Int = 0, val mitte: Int = 0, val hoehen: Int = 0)
+object Ausgaenge {
+    fun lesen(s: String): LinkedHashMap<String, Ausgang> { val m = LinkedHashMap<String, Ausgang>(); for (z in s.split('\n')) { val t = z.split('\t'); if (t.size == 5) { val n = t.drop(1).map { it.toIntOrNull() ?: 0 }; m[t[0]] = Ausgang(n[0], n[1], n[2], n[3]) } }; return m }
+    /** Der zuletzt geänderte steht vorn, mehr als 40 braucht niemand. */
+    fun setzen(s: String, wer: String, a: Ausgang): String { val m = lesen(s); m.remove(wer); return (listOf(wer to a) + m.entries.map { it.key to it.value }).take(40).joinToString("\n") { (k, x) -> "$k\t${x.laut}\t${x.bass}\t${x.mitte}\t${x.hoehen}" } }
+    fun schluessel(art: String, name: String) = "$art:${name.replace('\t', ' ').replace('\n', ' ').trim()}"
+}
+/** Reihen in der gewünschten Folge; was in [folge] nicht vorkommt, bleibt hinter seinem bisherigen Vorgänger. */
+fun reihenOrdnen(da: List<String>, folge: List<String>): List<String> { val o = folge.filter { it in da }.distinct().toMutableList(); for ((i, n) in da.withIndex()) if (n !in o) { val v = da.take(i).lastOrNull { it in o }; o.add(if (v == null) 0 else o.indexOf(v) + 1, n) }; return o }
