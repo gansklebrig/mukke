@@ -93,7 +93,8 @@ class SperrActivity : Activity(), SensorEventListener {
         offen?.takeIf { it !== this }?.finish(); offen = this
         window.statusBarColor = 0; window.navigationBarColor = 0
         name = text("", 22f, F.TEXT, MITTEL, 1).apply { ellipsize = TextUtils.TruncateAt.END }; wer = text("", 15f, F.HELL, zeilen = 1).apply { ellipsize = TextUtils.TruncateAt.END }
-        ist = text("0:00", 12.5f, F.HELL); rest = text("", 12.5f, F.HELL); welle = Welle(this) { x -> sp.springe((x * sp.dauerMs).toLong()) }
+        ist = text("0:00", 12.5f, F.HELL); rest = text("", 12.5f, F.HELL); for (v in listOf(ist, rest)) v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO          // jede Sekunde neu: soll Bedienhilfen nicht dauernd wecken
+        welle = Welle(this) { x -> sp.springe((x * sp.dauerMs).toLong()) }
         // vier Flächen, zusammen drei Viertel des Bildschirms: blind zu treffen
         val r = dp(30).toFloat(); val rand = dp(5)
         fun taste(b: Int, s: String, farbe: Int, grund: Int, linie: Int, tipp: () -> Unit) = bild(b, s, farbe, 48, 0) { tipp() }.apply { scaleType = ImageView.ScaleType.FIT_CENTER; val q = dp(38); setPadding(q, q, q, q); background = tippbar(flaeche(grund, r, linie, dp(1)), r) }
@@ -131,7 +132,9 @@ class SperrActivity : Activity(), SensorEventListener {
     private fun bleiben(an: Boolean) { if (an) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     private fun dunkel(an: Boolean) {
         // wirklich schwarz: auch Uhrzeit und Akku oben verschwinden
-        if (Build.VERSION.SDK_INT >= 30) window.decorView.windowInsetsController?.let { c -> if (an) { c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(android.view.WindowInsets.Type.systemBars()) } else c.show(android.view.WindowInsets.Type.systemBars()) }
+        // (nur die obere Leiste: Verschwände auch die untere, legte Android seinen Vollbild-Hinweis darüber; die untere wird nur gedimmt)
+        if (Build.VERSION.SDK_INT >= 30) window.decorView.windowInsetsController?.let { c -> if (an) c.hide(android.view.WindowInsets.Type.statusBars()) else c.show(android.view.WindowInsets.Type.statusBars()) }
+        @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = if (an) View.SYSTEM_UI_FLAG_LOW_PROFILE else 0 }
         nacht.visibility = if (an) View.VISIBLE else View.GONE; tasten.visibility = if (an) View.INVISIBLE else View.VISIBLE; window.attributes = window.attributes.apply { screenBrightness = if (an) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }; letzte = SystemClock.elapsedRealtime() }
     /** Der Bildschirm ging an: Tasten zeigen. */
     fun wecken() { if (immer && SystemClock.elapsedRealtime() - geboren < 4000) return; dunkel(false) }          // das erste Angehen löst die Fläche selbst aus
