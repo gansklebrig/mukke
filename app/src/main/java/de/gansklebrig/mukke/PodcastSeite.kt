@@ -42,14 +42,21 @@ private fun tagNr(ms: Long) = (ms + java.util.TimeZone.getDefault().getOffset(ms
 @SuppressLint("ViewConstructor")
 class FolgenZeile(private val a: MainActivity, private val mitName: Boolean) : LinearLayout(a) {
     private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; rund(8) }; private val name = a.text("", 15.5f, F.TEXT, zeilen = 2).apply { setLineSpacing(0f, 1.1f) }; private val info = a.text("", 13f, F.MATT, zeilen = 1)
-    private val da = ImageView(a).apply { setImageResource(R.drawable.i_handy); farbe(F.GOLD) }; private val laeuft = View(a); private var t: Titel? = null
+    private val da = ImageView(a).apply { setImageResource(R.drawable.i_handy); farbe(F.GOLD) }; private val laeuft = View(a); private var t: Titel? = null; private var anteil = 0f
+    /** Klares Zeichen für Gehörtes: goldener Haken mit Wort. */
+    private val gehoert = a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; background = flaeche(0x22C9A961, a.dp(12).toFloat(), 0x66C9A961, a.dp(1)); setPadding(a.dp(8), a.dp(4), a.dp(10), a.dp(4)); addView(ImageView(a).apply { setImageResource(R.drawable.i_haken); farbe(F.GOLD) }, lp(a.dp(14), a.dp(14), r = a.dp(5))); addView(a.text("Gehört", 12f, F.GOLD, MITTEL)); visibility = View.GONE }
+    /** Wie weit eine angefangene Folge schon gehört ist. */
+    private val balken = object : View(a) { private val p = android.graphics.Paint(); override fun onDraw(c: android.graphics.Canvas) { p.color = F.LINIE; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p); p.color = F.GOLD; c.drawRect(0f, 0f, width * anteil, height.toFloat(), p) } }.apply { visibility = View.GONE }
     init { gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(70); setPadding(0, a.dp(8), 0, a.dp(8)); descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         addView(laeuft, lp(a.dp(3), a.dp(40))); if (mitName) addView(cover, lp(a.dp(50), a.dp(50), l = a.dp(13)))
-        addView(a.senkrecht(name, a.waagrecht().apply { addView(da, lp(a.dp(13), a.dp(13), r = a.dp(5))); addView(info, lp(0, SOVIEL, 1f)) }.apply { setPadding(0, a.dp(5), 0, 0) }), lp(0, SOVIEL, 1f, l = a.dp(if (mitName) 13 else 17), r = a.dp(4)))
+        addView(a.senkrecht(name, a.waagrecht().apply { addView(da, lp(a.dp(13), a.dp(13), r = a.dp(5))); addView(info, lp(0, SOVIEL, 1f)) }.apply { setPadding(0, a.dp(5), 0, 0) }).apply { addView(balken, lp(VOLL, a.dp(3), o = a.dp(7))) }, lp(0, SOVIEL, 1f, l = a.dp(if (mitName) 13 else 17), r = a.dp(4)))
+        addView(gehoert)
         addView(a.bild(R.drawable.i_mehr, "Mehr", F.MATT, 48, 14) { t?.let { x -> folgenMenue(a, x, mitName) } }) }
     fun setzen(x: Titel) { t = x; val jetzt = a.sp.titel?.id == x.id; val fertig = x.id in App.podcasts.gehoert; val ms = a.bib.stelle(x.id)
         name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else if (fertig) F.MATT else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0); da.visibility = if (a.bib.istOffline(x)) View.VISIBLE else View.GONE
-        val rest = if (ms > 0 && x.dauerMs > ms) "noch ${dauerText(x.dauerMs - ms)}" else if (fertig) "gehört" else if (x.dauerMs > 0) dauerText(x.dauerMs) else ""
+        gehoert.visibility = if (fertig) View.VISIBLE else View.GONE; cover.alpha = if (fertig) 0.45f else 1f
+        anteil = if (x.dauerMs > 0) (ms / x.dauerMs.toFloat()).coerceIn(0f, 1f) else 0f; balken.visibility = if (ms > 0 && x.dauerMs > 0) View.VISIBLE else View.GONE; balken.invalidate()
+        val rest = if (ms > 0 && x.dauerMs > ms) "noch ${dauerText(x.dauerMs - ms)}" else if (x.dauerMs > 0) dauerText(x.dauerMs) else ""
         info.text = listOf(datum(x), rest, if (mitName) x.kuenstler else "").filter { it.isNotEmpty() }.joinToString(" · ")
         if (mitName) App.bilder.zeigen(cover, x.cover, x.kuenstler, a.dp(50)); contentDescription = x.name + if (fertig) ", gehört" else "" }
 }

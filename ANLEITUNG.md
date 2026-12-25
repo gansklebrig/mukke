@@ -81,7 +81,7 @@ Kachel „Podcasts“ auf „Start“.
 
 - **Finden:** oben auf + tippen und den Namen eingeben. Gesucht wird im Verzeichnis von Apple. Kennst du die Adresse (RSS), geht auch die. Was es nur bei Spotify oder anderen Diensten gibt, findet Mukke nicht.
 - **Abonnieren:** Podcast öffnen, „Abonnieren“. Neue Folgen der letzten 30 Tage stehen dann in der Übersicht, Angefangenes zuerst.
-- **Hören:** antippen. Mukke merkt sich die Stelle in jeder Folge und spielt danach die später erschienenen weiter.
+- **Hören:** antippen. Mukke merkt sich die Stelle in jeder Folge und spielt danach die später erschienenen weiter. Ein goldener Balken zeigt, wie weit du bist. Ganz oder fast ganz gehörte Folgen (höchstens die letzten 90 Sekunden fehlen) bekommen den Haken „Gehört“ und verschwinden aus den neuen Folgen; von Hand geht das über das Menü der Folge.
 - **Folge gedrückt halten:** offline laden, vom Handy löschen, als gehört markieren, Beschreibung lesen.
 - **Tempo:** die Uhr oben rechts, 50 bis 200 %. Gilt nur für Podcasts und nicht auf WLAN-Anlagen.
 

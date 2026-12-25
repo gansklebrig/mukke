@@ -143,7 +143,7 @@ class Spieler(private val ctx: Context) {
     private fun starten(ab: Long?, spielen: Boolean, nurSprung: Boolean = false) {
         val t = schlange.jetzt ?: return
         val m = ++marke
-        if (!nurSprung) { abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
+        if (!nurSprung) { if (!laedt && spur?.titel?.id == titel?.id) titel?.let { stelleMerken(it) }; abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
         var pos = ab
         if (pos == null && merkt(t)) App.bib.stelle(t.id).let { if (it > merkenVon(t)) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
         titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
@@ -214,6 +214,7 @@ class Spieler(private val ctx: Context) {
         when (e) {
             Ereignis.WECHSEL -> {
                 if (s == null || s !== naechste) return
+                titel?.takeIf { it.quelle == Quelle.PODCAST }?.let { fertigGehoert(it) }          // von allein zu Ende gelaufen
                 abschliessen()
                 if (schlange.kommt?.id == s.titel.id) schlange.weiter(false)
                 spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0; tempoPassend()
@@ -221,7 +222,7 @@ class Spieler(private val ctx: Context) {
                 if (schlafNachTitel) { schlafNachTitel = false; pause(); hinweis("Gute Nacht") }
                 merken(); melden()
             }
-            Ereignis.ENDE -> { abschliessen(); if (naechste == null) { if (schlange.kommt != null && spielt) { schlange.weiter(false); starten(null, true) } else { spielt = false; spur = null; wartetPos = 0; fokusLos(); App.echo("Ende"); melden() } } }
+            Ereignis.ENDE -> { titel?.takeIf { it.quelle == Quelle.PODCAST && !laedt }?.let { fertigGehoert(it) }; abschliessen(); if (naechste == null) { if (schlange.kommt != null && spielt) { schlange.weiter(false); starten(null, true) } else { spielt = false; spur = null; wartetPos = 0; fokusLos(); App.echo("Ende"); melden() } } }
             else -> melden()
         }
     }
@@ -267,10 +268,12 @@ class Spieler(private val ctx: Context) {
     /** Podcasts laufen im eingestellten Tempo, alles andere unverändert. Das Üben-Tempo bei Musik bleibt unangetastet. */
     private var podLief = false
     fun tempoPassend() { val t = titel ?: return; val pod = t.quelle == Quelle.PODCAST; if (pod) motor.tempoSetzen(e.podTempo / 100f) else if (podLief) motor.tempoSetzen(1f); podLief = pod }
+    private fun stelleMerken(t: Titel) { if (!merkt(t)) return; val p = positionMs
+        if (p > fertigAb(t)) fertigGehoert(t) else if (p > merkenVon(t)) App.bib.stelleSetzen(t.id, p) }
+    private fun fertigGehoert(t: Titel) { if (t.quelle == Quelle.PODCAST) App.podcasts.gehoertSetzen(t, true); App.bib.stelleSetzen(t.id, 0) }
     private fun merken() {
         val t = titel ?: return
-        if (merkt(t) && !laedt) { val p = positionMs; val bis = fertigAb(t)
-            if (p > bis) { if (t.quelle == Quelle.PODCAST) App.podcasts.gehoertSetzen(t, true); App.bib.stelleSetzen(t.id, 0) } else if (p > merkenVon(t)) App.bib.stelleSetzen(t.id, p) }
+        if (!laedt) stelleMerken(t)
         e.schlange = schlange.titel.take(3000).joinToString("\n") { it.id }; e.schlangeOrt = schlange.stelle; e.schlangeMs = positionMs.toInt()
     }
     /** Nach dem Start der App: wo war ich? */

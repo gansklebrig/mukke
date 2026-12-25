@@ -46,7 +46,7 @@ object Sperre {
     fun gemeldet() { val s = App.spieler.spielt; if (spielte && !s) pauseSeit = SystemClock.elapsedRealtime(); spielte = s }
 
     private val empfang = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) {
-        Intent.ACTION_SCREEN_ON -> { SperrActivity.offen?.wecken(); if (SperrActivity.offen == null && e.sperrbild && passt(c)) App.haupt.postDelayed({ if (gesperrt(c) && SperrActivity.offen == null) zeigen(c, false) }, 200) }       // kurz warten: Vielleicht entsperrt der Finger auf der Taste gerade
+        Intent.ACTION_SCREEN_ON -> { SperrActivity.offen?.wecken(); if (SperrActivity.offen == null && e.sperrbild && passt(c)) { anlauf(c, 200); anlauf(c, 2200) } }       // kurz warten: Vielleicht entsperrt der Finger auf der Taste gerade
         Intent.ACTION_SCREEN_OFF -> { val o = SperrActivity.offen; beimSperrenOffen = sichtbar || offenBis > 0 && SystemClock.elapsedRealtime() - offenBis < 3000
             if (o != null) o.wirklichAus() else if (e.sperrbild && (e.sperrSchwarz && App.spieler.spielt || beimSperrenOffen && App.spieler.titel != null)) wartenBisGesperrt(c, 0) }
         Intent.ACTION_USER_PRESENT -> SperrActivity.offen?.finish()
@@ -54,6 +54,8 @@ object Sperre {
     fun an(c: Context) { c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(KANAL, "Große Tasten auf dem Sperrbildschirm", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
         c.registerReceiver(empfang, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }) }
 
+    /** Zeigt die Tasten, wenn sie dann noch fehlen. Der zweite Anlauf fängt ab, dass Android den ersten verschluckt. */
+    private fun anlauf(c: Context, ms: Long) { App.haupt.postDelayed({ if (gesperrt(c) && SperrActivity.offen == null && c.getSystemService(PowerManager::class.java).isInteractive && passt(c)) zeigen(c, false) }, ms) }
     private fun gesperrt(c: Context) = c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     /** Es läuft Musik, oder sie wurde in der letzten Stunde angehalten, oder Mukke war beim Sperren offen – und keine andere App spielt. */
     private fun passt(c: Context): Boolean { val s = App.spieler; if (s.titel == null) return false; if (s.spielt) return true
