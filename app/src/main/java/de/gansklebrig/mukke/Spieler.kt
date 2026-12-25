@@ -156,7 +156,10 @@ class Spieler(private val ctx: Context) {
                 val s = Spur(t, e, maxOf(pos ?: 0, anfang) * RATE / 1000, gain(t), m) { sp, f -> App.haupt.post { gescheitert(sp, f) } }
                 App.haupt.post {
                     if (m != marke) { s.schliessen(); return@post }
-                    spur = s; laedt = false; motor.starten(s, startSpielen); App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.analyse.vorziehen(t); melden(); merken()
+                    spur = s; laedt = false
+                    if (startSpielen && !nurSprung && this.e.weichWechseln) motor.wechseln(s) { alt, ms -> planenUmschalten(this.e.blende, App.bib.angaben(alt.titel.id), App.bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) }
+                    else motor.starten(s, startSpielen)
+                    App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.analyse.vorziehen(t); melden(); merken()
                 }
             } catch (x: Exception) { App.haupt.post { if (m == marke) { laedt = false; fehler(t, x.message ?: "lässt sich nicht öffnen") } } }
         }
@@ -173,7 +176,7 @@ class Spieler(private val ctx: Context) {
 
     private fun vorbereiten() {
         val j = titel ?: return; val s = spur ?: return; val n = schlange.kommt ?: return
-        val rest = dauerMs - positionMs
+        if (motor.inBlende) return; val rest = dauerMs - positionMs
         if (vorladenId != n.id) {                                     // früh: Netz-Titel holen und beide ansehen
             if (positionMs < 3000 && rest > 40_000) return
             vorladenId = n.id

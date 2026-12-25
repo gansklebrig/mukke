@@ -210,20 +210,32 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     }
 
     /** Neues Stück sofort; [spielen] = gleich hörbar. */
-    fun starten(s: Spur, spielen: Boolean) = auftrag {
-        leise(80); val war = listOf(mischer.laufend, mischer.naechste)
+    fun starten(s: Spur, spielen: Boolean) = auftrag { startenJetzt(s, spielen) }
+    private fun startenJetzt(s: Spur, spielen: Boolean) {
+        leise(80); val war = listOf(mischer.laufend, mischer.naechste, mischer.rest); restSpur = null; blendAlt = null
         blendet = false; mischer.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? Spur)?.takeIf { x -> x !== s }?.schliessen() }
         spur?.let { it.pause(); it.flush(); geschrieben = 0; kopfAlt = 0; kopfPlus = 0 }
         hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); spielt = spielen
         if (spielen) spur?.let { it.setVolume(1f); it.play() }
     }
+    /** Von Hand umgeschaltet: aus dem Laufenden weich ins neue. Läuft gerade nichts Hörbares, wird einfach gestartet. */
+    fun wechseln(s: Spur, planen: (Spur, Long) -> Plan) { blendet = true; auftrag {
+        val hoerbar = mischer.laufend?.kennung as? Spur
+        if (!spielt || puffert || hoerbar == null || hoerbar.titel.id == s.titel.id || schleifeB != -1L) { startenJetzt(s, spielt || hoerbar == null || puffert); return@auftrag }
+        val altRest = mischer.rest?.kennung as? Spur; val offen = if (mischer.wartet) mischer.naechste?.kennung as? Spur else null
+        val a = mischer.platzMachen()!!; val von = a.kennung as Spur
+        if (altRest !== mischer.rest?.kennung) altRest?.schliessen(); offen?.schliessen(); mischer.rest?.let { restSpur = it.kennung as? Spur }; blendAlt = null
+        val p = planen(von, (a.pos * 1000 / RATE).toLong())
+        mischer.wechseln(s.stimme, p); hoerMs = (s.stimme.pos * 1000 / RATE).toLong(); App.echo("Umschalten ${p.grund} ${p.dauer * 1000L / RATE} ms")
+    } }
+    private var restSpur: Spur? = null
     fun vormerken(s: Spur?, p: Plan?) = auftrag {
         val alt = mischer.naechste?.kennung as? Spur
-        if (mischer.inBlende) s?.takeIf { it !== alt }?.schliessen() else { mischer.vormerken(s?.stimme, p); if (alt !== s) alt?.schliessen() }
+        if (mischer.inBlende || mischer.wartet) s?.takeIf { it !== alt }?.schliessen() else { mischer.vormerken(s?.stimme, p); if (alt !== s) alt?.schliessen() }
     }
     fun spielen() = auftrag { if (mischer.laufend != null) { spielt = true; spur?.let { it.setVolume(1f); it.play() } } }
-    fun pause() = auftrag { if (spielt) { leise(140); spielt = false; spur?.pause() } }
-    fun halt() = auftrag { spielt = false; leise(60); (mischer.laufend?.kennung as? Spur)?.schliessen(); (mischer.naechste?.kennung as? Spur)?.schliessen(); mischer.starten(null); spur?.let { it.pause(); it.flush() }; hoerMs = 0 }
+    fun pause() = auftrag { if (spielt) { leise(140); spielt = false; spur?.pause(); if (mischer.wartet) { val alt = mischer.laufend?.kennung as? Spur; mischer.abkuerzen(); alt?.schliessen() } } }
+    fun halt() = auftrag { spielt = false; leise(60); (mischer.laufend?.kennung as? Spur)?.schliessen(); (mischer.naechste?.kennung as? Spur)?.schliessen(); (mischer.rest?.kennung as? Spur)?.schliessen(); restSpur = null; blendet = false; mischer.starten(null); spur?.let { it.pause(); it.flush() }; hoerMs = 0 }
     fun gain(s: Spur, g: Float) = auftrag { s.stimme.gain = g }
     fun tempoSetzen(t: Float) = auftrag { tempo = t; try { spur?.let { val lief = it.playState == AudioTrack.PLAYSTATE_PLAYING; it.playbackParams = PlaybackParams().setSpeed(t).setPitch(1f); if (!lief) it.pause() } } catch (e: Exception) { Log.w("Mukke", "Tempo", e) } }
     /** null = wieder am Handy. */
@@ -249,14 +261,14 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                     else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(1000) }
                     continue
                 }
-                val s0 = mischer.gilt
+                val s0 = mischer.gilt; val alt = mischer.laufend; val wartete = mischer.wartet
                 if (schleifeB > 0 && s0 != null && s0.pos * 1000 / RATE >= schleifeB) { val a = schleifeA; schleifeB = -schleifeB; App.oben { schleifeSprung?.invoke(a) }; spielt = false; continue }
                 val n = mischer.rendern(b, 1920) { e ->
                     if (e != Ereignis.PUFFERT) ereignis(e, (when (e) { Ereignis.UEBERGANG_BEGINNT -> mischer.naechste; Ereignis.WECHSEL -> mischer.gilt; else -> mischer.laufend })?.kennung as? Spur)
-                    if (e == Ereignis.WECHSEL && !mischer.inBlende) (s0?.kennung as? Spur)?.schliessen()
+                    if (e == Ereignis.WECHSEL && !mischer.inBlende || e == Ereignis.UEBERGANG_FERTIG && wartete) (alt?.kennung as? Spur)?.takeIf { it !== mischer.laufend?.kennung }?.schliessen()
                     if (e == Ereignis.UEBERGANG_FERTIG) alteSchliessen()
                 }
-                blendeMerken(); blendet = mischer.inBlende
+                blendeMerken(); blendet = mischer.inBlende || mischer.wartet; if (restSpur != null && mischer.rest == null) { restSpur?.schliessen(); restSpur = null }
                 if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (netz != null && uhr.laeuft && uhr.vorausMs(System.nanoTime()) < -400) senden(netz, stillB, 960) else if (mischer.laufend != null) Thread.sleep(15); continue }
                 leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
                 for (i in 0 until n) { daempfIst += (daempfung - daempfIst) * 0.0004f; if (daempfIst != 1f) { b[2 * i] *= daempfIst; b[2 * i + 1] *= daempfIst } }

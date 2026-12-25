@@ -104,7 +104,7 @@ class Server(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; w = u.path.rsplit("/", 1)[-1]; Server.log.append(w)
         def song(i): return {"id": f"s{i}", "title": ["Serverlied", "Zweitlied"][i - 1], "artist": "Netzdachs", "album": "Aus dem Netz", "albumId": "a1", "track": i, "duration": 45, "suffix": "mp3", "coverArt": "a1", "genre": "Downtempo", "created": "2026-12-01T10:00:00Z"}
         r = {"ping": {}, "getAlbumList2": {"albumList2": {"album": [{"id": "a1", "name": "Aus dem Netz", "artist": "Netzdachs", "coverArt": "a1", "created": "2026-12-01T10:00:00Z", "genre": "Downtempo"}]}}, "search3": {"searchResult3": {"song": [song(1), song(2)]}},
-             "getPlaylists": {"playlists": {"playlist": [{"id": "p1", "name": "Serverliste"}]}}, "getPlaylist": {"playlist": {"entry": [song(2), song(1)]}}}.get(w)
+             "getPlaylists": {"playlists": {"playlist": [{"id": "p1", "name": "Serverliste"}]}}, "getPlaylist": {"playlist": {"entry": [song(2)]}}}.get(w)
         if r is not None: b = json.dumps({"subsonic-response": {"status": "ok", "version": "1.16.1", **r}}).encode(); return self.aus(b, "application/json")
         if w == "getCoverArt": return self.aus(open(OUT + "/_musik/c3.jpg", "rb").read(), "image/jpeg")
         if w in ("stream", "download"): return self.aus(open(OUT + ("/_musik/01.mp3" if q.get("id") == "s1" else "/_musik/02.mp3"), "rb").read(), "audio/mpeg")
@@ -134,7 +134,7 @@ def fehlbedienung():
     # Warteschlange von Hand gebaut, dann versehentlich anderen Titel gestartet
     for s in ("Abendnebel von Flächenreh", "Teil eins von Flächenreh"):
         m = finde(s); x, y = mitte(m); adb(f"input swipe 150 {y} 850 {y} 220"); time.sleep(1.2)
-    n = len(echos()); klick("Mittagslicht von Klickgans", 0.8); w = warte("Deine Warteschlange wurde ersetzt", 6, n); foto("ersetzt"); r = finde("Rückgängig"); r and tippe(r); time.sleep(2.5)
+    n = len(echos()); klick("Mittagslicht von Klickgans", 0.8); w = warte("Deine Warteschlange wurde ersetzt", 6, n); foto("ersetzt"); r = finde("Rückgängig"); r and tippe(r); time.sleep(2.5); g = [z for z in echos()[n:] if z.startswith("Umschalten ")]; pruefe("Anderes starten blendet weich über statt hart zu schneiden", bool(g), " | ".join(g))
     klick("Laufender Titel"); time.sleep(1); klick("Schlange"); time.sleep(1.5); x = baum(); foto("zurueckgeholt"); pruefe("Ersetzte Warteschlange kommt mit „Rückgängig“ zurück", bool(w) and all(finde(s, x) for s in ("Morgenrot von Klickgans", "Abendnebel von Flächenreh", "Teil eins von Flächenreh")), w); zurueck()
     # Tasten-Gewitter im Spieler
     klick("Laufender Titel"); time.sleep(1); n = len(echos())
@@ -310,11 +310,20 @@ def main():
     for f, t in (("Adresse, z. B. 192.168.0.42:4533", "10.0.2.2:4533"), ("Benutzername", "gans"), ("Passwort", "geheim")):
         klick(f, 0.6); adb(f"input text {t}"); time.sleep(0.5); adb("input keyevent 111"); time.sleep(0.6)
     foto("server"); klick("Verbinden"); w = warte("Bestand SERVER", 25); pruefe("Heimserver abgeglichen", "2 Titel, 1 Alben, 1 Listen" in w, w); zurueck(); start(); pruefe("Heimserver steht jetzt auf Start", bool(finde("Heimserver")))
+    # Anhören über mobile Daten: ohne Schalter wartet der Titel, mit Schalter wird er geholt
+    adb("svc data enable"); adb("svc wifi disable"); time.sleep(12); klick("Listen"); klick("Serverliste", lang=True); n = len(echos()); klick("Anhören lassen"); w = warte("sobald WLAN da ist", 5, n); time.sleep(8)
+    pruefe("Ohne Schalter wird mobil nichts geholt", bool(w) and not any("Analyse Zweitlied" in e for e in echos()[n:]), " | ".join(echos()[n:][-3:])); start(); klick("Einstellungen"); klick("Übergänge und Ton"); m = None
+    for _ in range(4):
+        m = teil("Auch über mobile Daten anhören")
+        if m: break
+        adb("input swipe 540 1500 540 1000 400"); time.sleep(1)
+    if pruefe("Schalter für mobile Daten da", bool(m)): tippe(m); time.sleep(1); foto("mobil_schalter"); pruefe("Mit Schalter wird auch mobil angehört", bool(warte("Analyse Zweitlied", 60, n)), " | ".join(echos()[n:][-3:]) + " " + adb("dumpsys connectivity | grep -m1 'Active default'").strip())
+    zurueck(); wlan(); start()
     klick("Musik"); klick("Alben"); time.sleep(1); n4 = len(echos()); klick("Aus dem Netz von Netzdachs"); time.sleep(1.5); foto("server_album"); klick("Abspielen"); pruefe("Streamen vom Heimserver", bool(warte("Spielt Serverlied", 15, n4)) and bool(warte("Analyse Serverlied", 30, n4)), " | ".join(echos()[-4:]))
     klick("Lieblingsalbum"); klick("Offline"); pruefe("Album heruntergeladen", bool(warte("Geladen Netzdachs", 30, n4))); time.sleep(4); pruefe("Dateien liegen im Musik-Ordner", adb("'ls /sdcard/Music/Mukke/Netzdachs/*/ | wc -l'").strip() == "2", adb("'ls -R /sdcard/Music/Mukke'").replace("\n", " ")); foto("offline"); zurueck()
     klick("Listen"); time.sleep(1.5); foto("listen"); pruefe("Lieblingsalbum gemerkt", bool(finde("1 Album"))); klick("Serverliste"); time.sleep(1); foto("playlist")
     # Wischen, Rückgängig und Mehrfachauswahl
-    m = finde("Serverlied von Netzdachs"); n5 = len(echos())
+    m = finde("Zweitlied von Netzdachs"); n5 = len(echos())
     if pruefe("Titelzeile in der Playlist da", bool(m)):
         y = (int(m.groups()[-3]) + int(m.groups()[-1])) // 2; adb(f"input swipe 150 {y} 850 {y} 220"); w = warte("ans Ende der Warteschlange", 6, n5); time.sleep(0.6); foto("gewischt")
         r = finde("Rückgängig"); pruefe("Wischen nach rechts stellt in die Schlange, mit Rückgängig", bool(w) and bool(r), w); r and tippe(r); time.sleep(1)

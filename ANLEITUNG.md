@@ -44,9 +44,13 @@
 
 Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Lautstärke treibt die Fahrt, der Bass lässt das Bild atmen, das Spektrum formt Ringe, Kämme und Vorhänge, Höhen funkeln. Tippen wechselt die Welt (Nebel, Tunnel, Mandala, Dünen, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.
 
+## Weich umschalten
+
+Startest du ein anderes Lied, Album oder eine Playlist, während schon Musik läuft, blendet Mukke weich hinüber. Passt das Tempo, treffen sich beide auf dem Schlag; vor ruhigen Anfängen bleibt das alte Lied etwas länger stehen; beißen sich die Tempi, geht es kurz. Das gilt auch für Vor und Zurück. Ausschalten: Einstellungen › Übergänge und Ton › Überblenden › „Auch beim Umschalten überblenden“.
+
 ## Anhören lassen (Tempo, Tonart, Übergänge)
 
-Musik auf dem Handy hört Mukke nebenbei von allein an. Gezielt geht es so: Album oder Playlist gedrückt halten › „Anhören lassen“. Oder Einstellungen › Übergänge und Ton › „Jetzt anhören lassen …“ für alles auf dem Handy oder für Favoriten und Playlists. Was nicht auf dem Handy liegt, wird dafür im WLAN geholt.
+Musik auf dem Handy hört Mukke nebenbei von allein an. Gezielt geht es so: Album oder Playlist gedrückt halten › „Anhören lassen“. Oder Einstellungen › Übergänge und Ton › „Jetzt anhören lassen …“ für alles auf dem Handy oder für Favoriten und Playlists. Was nicht auf dem Handy liegt, wird dafür im WLAN geholt. Soll das auch unterwegs gehen, schalte an derselben Stelle „Auch über mobile Daten anhören“ ein. Das kostet Datenvolumen, weil jeder Titel einmal ganz geladen wird.
 
 ## Übergänge
 Im Spieler auf **Übergang**: „Klug“, „Feste Zeit“ oder „Lückenlos“, dazu die Länge (2 bis 12 Sekunden, doppelt tippen = Grundwert).

@@ -33,6 +33,7 @@ class Einstellungen(ctx: Context) {
     var blendSekunden by zahl(6)
     var albumLassen by an(true)
     var tempoZiehen by an(true)
+    var weichWechseln by an(true)              // auch beim Umschalten von Hand überblenden
     var gleichLaut by an(true)
     var zielLaut by zahl(-14)
     val blende: BlendWunsch get() = BlendWunsch(BlendArt.entries.firstOrNull { it.name == blendArt } ?: BlendArt.KLUG, blendSekunden, albumLassen, tempoZiehen)
@@ -56,6 +57,7 @@ class Einstellungen(ctx: Context) {
     var pufferMb by zahl(1500)
     var bcIndex by an(true)                    // Titel aller Bandcamp-Alben nach und nach holen (für die Suche)
     var allesAnalysieren by an(true)
+    var analyseMobil by an(false)              // Gewünschtes auch über mobile Daten holen
     var analyseWunsch by text("")              // ausdrücklich gewünschte Titel (Kennungen, je Zeile)
     var boxen by text("")                    // bekannte Anlagen, je Zeile Name, Steuer-Adressen und Ort (Tab)
     var boxenAn by text("")                  // Orte der Anlagen, die Mukke eingeschaltet und noch nicht sicher ausgeschaltet hat

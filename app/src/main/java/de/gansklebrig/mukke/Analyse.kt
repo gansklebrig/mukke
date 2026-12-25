@@ -353,3 +353,29 @@ fun planen(w: BlendWunsch, a: Angaben?, b: Angaben?, dauerA: Long, gleichesAlbum
     val lang = max(1200, maxMs * 6 / 10)
     return Plan(f(a.ende - lang), f(lang).toInt(), f(startB), bassTausch = true, grund = "kurz und rund")
 }
+
+/**
+ * Plant das Umschalten von Hand, während [a] an der Stelle [hierMs] läuft: kürzer als am Titelende, aber passend zu beiden.
+ * Ähnliches Tempo → auf dem nächsten Schlag mit Bass-Tausch; ruhiges Intro → das alte bleibt länger stehen; Tempi, die sich
+ * beißen → kurz; sonst weich. [vonVorn] = das neue beginnt an seinem Anfang (nicht an einer gemerkten Stelle).
+ */
+fun planenUmschalten(w: BlendWunsch, a: Angaben?, b: Angaben?, hierMs: Long, startB: Long, vonVorn: Boolean): Plan {
+    fun f(ms: Number) = (ms.toDouble() * RATE / 1000).toInt()
+    val grenze = w.sekunden * 1000
+    if (a == null || b == null) return Plan(0, f(min(2500, grenze)), startB, bassTausch = true, grund = "weich")
+    val hinten = a.bpmHinten > 0 && hierMs > a.dauer / 2 || a.bpmVorn <= 0
+    val ba = if (hinten) a.bpmHinten else a.bpmVorn; val schlagA = if (hinten) a.beatHinten else a.beatVorn
+    var bb = b.bpmVorn
+    if (ba > 0 && bb > 0) { if (bb * 1.8 < ba) bb *= 2 else if (bb > ba * 1.8) bb /= 2 }
+    val ratio = if (ba > 0 && bb > 0) ba.toDouble() / bb else 0.0
+    if (vonVorn && ratio > 0 && abs(ratio - 1) < (if (w.tempoZiehen) 0.045 else 0.006) && b.einklang < 2500) {
+        val beatMs = 60000.0 / ba; val beats = if (8 * beatMs <= grenze) 8 else 4
+        val zieh = if (w.tempoZiehen) ratio else 1.0
+        // das neue ist schon ab [startB] geöffnet: so versetzt beginnen, dass sein erster Schlag auf einen des alten fällt
+        val beatB = 60000.0 / b.bpmVorn; val abB = startB * 1000.0 / RATE; val bisSchlag = b.beatVorn - abB - floor((b.beatVorn - abB) / beatB) * beatB
+        return Plan(((schlagA - bisSchlag / zieh) * RATE / 1000).toLong(), f(beats * beatMs), startB, zieh, bassTausch = true, grund = "auf dem Beat, $beats Schläge", takt = beatMs * RATE / 1000)
+    }
+    if (vonVorn && b.einklang >= 2500) return Plan(0, f(min(4500, max(3000, grenze))), startB, aKlingtSelbst = true, grund = "ruhiges Intro")
+    if (ratio > 0) return Plan(0, f(min(1800, grenze)), startB, bassTausch = true, grund = "kurz")
+    return Plan(0, f(min(3000, grenze)), startB, bassTausch = true, grund = "weich")
+}

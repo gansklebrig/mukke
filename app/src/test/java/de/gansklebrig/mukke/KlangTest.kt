@@ -122,6 +122,38 @@ class KlangTest {
         assertEquals(1.0, m.laufend?.tempo ?: 1.0, 0.0)
     }
 
+    @Test fun umschaltenTrifftDenSchlag() {
+        val a = analysiere(beat(124.0, 60.0, 0.1)); val bd = beat(120.0, 60.0, 0.37); val b = analysiere(bd)
+        for (hier in listOf(7.13, 23.4, 51.9)) {
+            val m = Mischer(); val ad = beat(124.0, 60.0, 0.1); val ab = (hier * RATE).toLong()
+            m.starten(Stimme(Fest(ad.copyOfRange((ab * 2).toInt(), ad.size)), ab, 1f))
+            val p = planenUmschalten(BlendWunsch(BlendArt.KLUG, 6), a, b, (hier * 1000).toLong(), 0, true); assertTrue(p.grund, p.takt > 0 && p.bassTausch)
+            val neu = Stimme(Fest(bd), 0, 1f); m.wechseln(neu, p); assertTrue("neues gilt sofort", m.gilt === neu)
+            val aus = FloatArray(480 * 2); var stelle = -1.0; val alt = m.laufend!!; var n = 0
+            while (n < 200 && stelle < 0) { m.rendern(aus, 480) { }; if (m.inBlende) stelle = alt.pos / RATE - neu.pos / RATE / p.tempoB; n++ }
+            assertTrue("wartet höchstens einen Schlag: $n", n in 0..52)
+            val s = (stelle + 0.37 / p.tempoB - 0.1) * 124 / 60; assertEquals("Schlag auf Schlag bei $hier", 0.0, abs(s - Math.rint(s)), 0.06)
+        }
+    }
+
+    @Test fun umschaltenImmerWiederOhneKnacken() {
+        // drei Mal mitten in der Blende umschalten: keine Sprünge, keine Lücke, am Ende spielt das letzte allein
+        val m = Mischer(); m.starten(Stimme(Fest(sinus(220.0, 20.0)), 0, 1f), 1); val aus = FloatArray(960); val l = ArrayList<Float>()
+        fun lauf(n: Int) = repeat(n) { val k = m.rendern(aus, 480) { }; for (i in 0 until k) l += aus[2 * i] }
+        lauf(100); var letzte: Stimme? = null
+        for (hz in listOf(222.0, 224.0, 226.0)) { m.platzMachen(); letzte = Stimme(Fest(sinus(hz, 20.0)), 0, 1f); m.wechseln(letzte, Plan(0, 2 * RATE, bassTausch = true)); lauf(if (hz < 226) 60 else 300) }
+        assertTrue(m.laufend === letzte && m.rest == null && !m.inBlende)
+        var sprung = 0f; for (i in 1000 until l.size) sprung = maxOf(sprung, abs(l[i] - l[i - 1])); assertTrue("Knacken $sprung", sprung < 0.03f)
+        for (s in 20 until l.size / 4800 - 1) { var e = 0.0; for (i in s * 4800 until (s + 1) * 4800) e += l[i] * l[i]; assertTrue("Loch bei $s: $e", e / 4800 > 0.0004) }
+    }
+
+    @Test fun umschaltenWartetNichtAufStockendes() {
+        val leer = RingStrom(RATE); val m = Mischer(); m.starten(Stimme(leer, 0, 1f)); val neu = Stimme(Fest(sinus(300.0, 5.0)), 0, 1f)
+        m.wechseln(neu, Plan(40L * RATE, RATE, takt = 0.0)); val aus = FloatArray(960); var fertig = false
+        repeat(3) { m.rendern(aus, 480) { e -> if (e == Ereignis.UEBERGANG_FERTIG) fertig = true } }
+        assertTrue(fertig && m.laufend === neu)
+    }
+
     @Test fun lautheitStimmt() {   // 1 kHz, −20 dBFS Spitze, beide Kanäle → −20 LUFS (BS.1770)
         val l = Lautheit(); val d = sinus(997.0, 5.0, a = 0.1f); l.dazu(d, d.size / 2); assertEquals(-20.0, l.lufs().toDouble(), 0.15)
     }

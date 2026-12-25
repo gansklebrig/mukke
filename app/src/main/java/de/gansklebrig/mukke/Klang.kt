@@ -149,11 +149,12 @@ private class Tiefpass(hz: Double) {
  * Wie von einem Stück ins nächste gegangen wird. Zeiten in Frames (48 kHz).
  * [startA] Stelle im laufenden Stück, [dauer] Länge der Blende (0 = lückenlos aneinander), [startB] Einstieg ins neue,
  * [tempoB] anfängliche Geschwindigkeit des neuen (1 = unverändert), [bassTausch] Tiefen gegeneinander tauschen,
- * [aKlingtSelbst] das alte Stück blendet schon von allein aus – dann kaum zusätzlich leiser machen.
+ * [aKlingtSelbst] das alte Stück blendet schon von allein aus – dann kaum zusätzlich leiser machen,
+ * [takt] Schlaglänge: ist [startA] schon vorbei (oder das neue noch nicht bereit), auf einen späteren Schlag warten.
  */
 data class Plan(
     val startA: Long, val dauer: Int, val startB: Long = 0, val tempoB: Double = 1.0,
-    val bassTausch: Boolean = false, val aKlingtSelbst: Boolean = false, val grund: String = "",
+    val bassTausch: Boolean = false, val aKlingtSelbst: Boolean = false, val grund: String = "", val takt: Double = 0.0,
 )
 
 /** Ein spielendes Stück: liest aus seinem Strom, kann die Geschwindigkeit leicht ziehen, kennt seine Stelle. */
@@ -165,7 +166,7 @@ class Stimme(val strom: PcmStrom, startFrame: Long, var gain: Float, val kennung
     private val tief = Tiefpass(170.0)
     private var puf = FloatArray(4096 * 2); private var pufN = 0
     private var bruch = 0.0
-    private var gainIst = gain
+    private var gainIst = gain; private var bassIst = 1f
 
     val fertig: Boolean get() = strom.fertig && pufN < 4
 
@@ -179,7 +180,8 @@ class Stimme(val strom: PcmStrom, startFrame: Long, var gain: Float, val kennung
             gainIst += (gain - gainIst) * 0.0005f
             var l = zwischen[2 * i]; var r = zwischen[2 * i + 1]
             val tl = tief.links(l); val tr = tief.rechts(r)
-            if (bass != null) { val b = 1 - bass[i]; l -= tl * b; r -= tr * b }
+            val bz = if (bass != null) bass[i] else 1f; bassIst += (bz - bassIst) * 0.004f          // auch bei abgebrochener Blende kein Sprung im Bass
+            if (bassIst < 0.9999f) { val b = 1 - bassIst; l -= tl * b; r -= tr * b }
             val g = gainIst * (if (kurve != null) kurve[i] else 1f)
             ziel[2 * (ab + i)] += l * g; ziel[2 * (ab + i) + 1] += r * g
         }
@@ -270,17 +272,42 @@ class Mischer {
     private val kA = FloatArray(1024); private val kB = FloatArray(1024); private val bA = FloatArray(1024); private val bB = FloatArray(1024)
     private val grenze = Begrenzer()
     private var einblenden = 0; private var einblendenLang = 1
+    // Umschalten von Hand: sofort = das neue gilt schon und wartet nur noch auf den passenden Schlag
+    private var sofort = false; private var startA = 0.0; private var pegelA = 1f
+    /** Beim Umschalten mitten in einer Blende: die leisere der beiden Stimmen verschwindet rasch und ohne Knacken. */
+    var rest: Stimme? = null; private set
+    private var restPegel = 0f; private var restSchritt = 0f
 
     val inBlende: Boolean get() = blende >= 0
     /** Stimme, die gerade als „das Stück“ gilt (ab der Mitte der Blende das neue). */
-    val gilt: Stimme? get() = if (blende >= 0 && gewechselt) naechste else laufend
+    val gilt: Stimme? get() = if (sofort || blende >= 0 && gewechselt) naechste else laufend
+    /** Es wurde von Hand umgeschaltet und das neue Stück hat noch nicht begonnen. */
+    val wartet: Boolean get() = sofort && blende < 0
+
+    private fun kurveA(x: Float) = cos((if (plan?.aKlingtSelbst == true) x * x * x else x) * PI.toFloat() / 2) * pegelA
+    /** Macht Platz fürs Umschalten. Rückgabe: das Stück, aus dem heraus geblendet wird. */
+    fun platzMachen(): Stimme? {
+        val a = laufend; val b = naechste
+        if (blende >= 0 && a != null && b != null) {
+            val x = (blende / blendeLang.toFloat()).coerceIn(0f, 1f); val pa = kurveA(x); val pb = sin(x * PI.toFloat() / 2)
+            if (pa >= pb) { rest = b; restPegel = pb; pegelA = pa } else { rest = a; restPegel = pa; laufend = b; pegelA = pb }
+            restSchritt = restPegel / (RATE * 0.15f)
+        }
+        naechste = null; plan = null; blende = -1; gewechselt = false; sofort = false
+        return laufend
+    }
+    /** Von Hand umgeschaltet: [s] gilt ab sofort, hörbar wird es mit [p] auf dem nächsten passenden Schlag. */
+    fun wechseln(s: Stimme, p: Plan) { naechste = s; plan = p; startA = p.startA.toDouble(); sofort = true
+        if (p.takt > 0) startA += ceil(((laufend?.pos ?: 0.0) - startA) / p.takt) * p.takt }          // der nächste Schlag ab hier
+    /** Nicht länger warten (z. B. Pause gedrückt): gleich zum neuen Stück. */
+    fun abkuerzen() { if (wartet) naechste?.let { weiter(it); einblenden = 0; einblendenLang = 1500 } }
 
     fun starten(s: Stimme?, einblendFrames: Int = 240) {
-        laufend = s; naechste = null; plan = null; blende = -1; gewechselt = false
+        laufend = s; naechste = null; plan = null; blende = -1; gewechselt = false; sofort = false; pegelA = 1f; rest = null
         einblenden = 0; einblendenLang = max(1, einblendFrames)
     }
 
-    fun vormerken(s: Stimme?, p: Plan?) { if (blende < 0) { naechste = s; plan = p } }
+    fun vormerken(s: Stimme?, p: Plan?) { if (blende < 0 && !sofort) { naechste = s; plan = p } }
 
     /** Füllt [aus] (wird überschrieben). Rückgabe: erzeugte Frames; [melden] bekommt die Ereignisse. */
     fun rendern(aus: FloatArray, frames: Int, melden: (Ereignis) -> Unit): Int {
@@ -293,9 +320,11 @@ class Mischer {
                 val p = plan; val b = naechste
                 var stueck = min(rest, 1024)
                 if (p != null && b != null) {
-                    val bis = p.startA - a.pos.toLong()
-                    if (bis <= 0 && p.dauer > 0 && (b.strom.bereit > RATE / 2 || b.strom.fertig || b.strom.gesamt >= 0)) {
-                        blende = 0; gewechselt = false
+                    val da = b.strom.bereit > RATE / 2 || b.strom.fertig || b.strom.gesamt >= 0
+                    if (sofort && p.takt > 0) { val zurueck = a.pos - startA - 48; if (zurueck > 0) startA += ceil(zurueck / p.takt) * p.takt; if (!da && startA - a.pos < 48) startA += p.takt }
+                    val bis = (if (sofort) startA.toLong() else p.startA) - a.pos.toLong()
+                    if (bis <= 0 && p.dauer > 0 && da) {
+                        blende = 0; gewechselt = sofort
                         blendeLang = p.dauer
                         val ge = a.strom.gesamt                      // nie über das echte Ende hinaus blenden
                         if (ge > 0) blendeLang = min(blendeLang.toLong(), max(2400L, ge - a.pos.toLong())).toInt()
@@ -308,7 +337,7 @@ class Mischer {
                         weiter(b); melden(Ereignis.WECHSEL); melden(Ereignis.UEBERGANG_FERTIG); continue
                     }
                 }
-                val kurve = if (einblenden < einblendenLang) kA.also { for (i in 0 until stueck) it[i] = min(1f, (einblenden + i).toFloat() / einblendenLang) } else null
+                val kurve = if (einblenden < einblendenLang || pegelA != 1f) kA.also { for (i in 0 until stueck) it[i] = min(1f, (einblenden + i).toFloat() / einblendenLang) * pegelA } else null
                 val m = a.mischen(aus, n, stueck, zwischen, kurve, null)
                 einblenden += m
                 n += m
@@ -316,15 +345,17 @@ class Mischer {
                     if (a.fertig) {
                         if (b != null) { weiter(b); melden(Ereignis.WECHSEL); melden(Ereignis.UEBERGANG_FERTIG) }
                         else { laufend = null; melden(Ereignis.ENDE) }
-                    } else { melden(Ereignis.PUFFERT); break }
+                    } else if (sofort && b != null && (b.strom.bereit > RATE / 2 || b.strom.gesamt >= 0)) { weiter(b); einblenden = 0; einblendenLang = 1500; melden(Ereignis.UEBERGANG_FERTIG) }          // das alte stockt: nicht darauf warten
+                    else { melden(Ereignis.PUFFERT); break }
                 }
             } else {
                 val p = plan!!; val b = naechste!!
                 val stueck = min(min(rest, 1024), blendeLang - blende)
                 val halb = PI.toFloat() / 2
+                if (einblenden < einblendenLang) einblenden = einblendenLang
                 for (i in 0 until stueck) {
                     val x = ((blende + i) / blendeLang.toFloat()).coerceIn(0f, 1f)
-                    kA[i] = cos((if (p.aKlingtSelbst) x * x * x else x) * halb); kB[i] = sin(x * halb)
+                    kA[i] = kurveA(x); kB[i] = sin(x * halb)
                     if (p.bassTausch) { val t = weich((x - 0.42f) / 0.16f); bA[i] = 1f - t; bB[i] = t }
                 }
                 b.mischen(aus, n, stueck, zwischen, kB, if (p.bassTausch) bB else null)
@@ -338,11 +369,14 @@ class Mischer {
                 }
             }
         }
+        rest?.let { r -> var ab = 0
+            while (ab < n) { val k = min(1024, n - ab); for (i in 0 until k) { kA[i] = restPegel; restPegel = max(0f, restPegel - restSchritt) }; r.mischen(aus, ab, k, zwischen, kA, null); ab += k }
+            if (restPegel <= 0f) rest = null }
         grenze.lauf(aus, n)
         return n
     }
 
-    private fun weiter(b: Stimme) { laufend = b; naechste = null; plan = null; blende = -1; gewechselt = false; einblenden = einblendenLang }
+    private fun weiter(b: Stimme) { laufend = b; naechste = null; plan = null; blende = -1; gewechselt = false; sofort = false; pegelA = 1f; einblenden = einblendenLang }
     private fun weich(x: Float): Float { val y = x.coerceIn(0f, 1f); return y * y * (3 - 2 * y) }
 }
 

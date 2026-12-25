@@ -1,6 +1,9 @@
 package de.gansklebrig.mukke
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import java.io.File
@@ -8,14 +11,14 @@ import java.util.ArrayDeque
 
 /**
  * Hört sich Titel im Hintergrund an (Tempo, Tonart, Lautheit, Anfang und Ende). Reihenfolge: erst Dringendes (das
- * Laufende und das Nächste), dann ausdrücklich Gewünschtes (Alben, Playlists – Netz-Titel werden dafür im WLAN geholt),
+ * Laufende und das Nächste), dann ausdrücklich Gewünschtes (Alben, Playlists – Netz-Titel werden dafür geholt, auf Wunsch auch mobil),
  * dann nebenbei alles, was auf dem Handy liegt.
  */
 class Analysierer {
     private class Auftrag(val t: Titel, val eilt: Boolean, val wunsch: Boolean)
     private val dringend = ArrayDeque<Titel>()
     private val wunsch = ArrayDeque<Titel>()
-    private val wartet = ArrayList<Titel>()               // gewünscht, braucht aber WLAN
+    private val wartet = ArrayList<Titel>()               // gewünscht, braucht aber WLAN (oder überhaupt Netz)
     private val pech = HashSet<String>()
     private val riegel = Object()
     private var faden: Thread? = null
@@ -57,14 +60,24 @@ class Analysierer {
 
     private fun quelle(t: Titel): Eingabe? = App.bib.offlineDatei(t)?.let { Eingabe.Datei(it) } ?: App.bib.zwilling(t)?.let { Eingabe.Inhalt(Uri.parse(it.ort)) } ?: Puffer.vorhanden(t.id)?.let { Eingabe.Datei(it) }
 
-    /** Netz-Titel für die Analyse in den Zwischenspeicher holen. Nur im WLAN, und gemächlich. */
+    /** Darf gerade etwas nur fürs Anhören geladen werden? Im WLAN immer, mobil nur mit dem Schalter. */
+    fun darfHolen() = App.quellen.wlan() || App.einst.analyseMobil && App.quellen.netzDa()
+    /** Kommt passendes Netz, geht es mit den Wartenden von allein weiter. */
+    fun beobachten(c: Context) { try { c.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(n: Network, f: NetworkCapabilities) { if (synchronized(riegel) { wartet.isNotEmpty() } && darfHolen()) anstossen() } }) } catch (e: Exception) { android.util.Log.w("Mukke", "Netz beobachten", e) } }
+
+    /** Netz-Titel für die Analyse in den Zwischenspeicher holen, gemächlich. */
     private fun holen(t: Titel): Eingabe? {
-        if (!App.quellen.wlan()) { synchronized(riegel) { wartet += t; merken() }; return null }
+        if (!darfHolen()) { zurueckstellen(t); return null }
         val z = Puffer.datei(t.id); val teil = File(z.path + ".analyse"); z.parentFile?.mkdirs()
-        if (!Netz.laden(App.quellen.strom(t), teil)) { teil.delete(); throw java.io.IOException("Download brach ab") }
+        // Funkloch oder WLAN weg: aufheben statt aufgeben
+        val da = try { Netz.laden(App.quellen.strom(t), teil, { darfHolen() }) } catch (e: java.io.IOException) { if (darfHolen()) throw e; false }
+        if (!da) { teil.delete(); if (!darfHolen()) { zurueckstellen(t); return null }; throw java.io.IOException("Download brach ab") }
         teil.renameTo(z); Puffer.aufraeumen(); Thread.sleep(1200)
         return Eingabe.Datei(z)
     }
+
+    private fun zurueckstellen(t: Titel) = synchronized(riegel) { wartet += t; merken() }
 
     private fun lauf() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)

@@ -150,6 +150,7 @@ fun uebergangBlatt(a: MainActivity) {
     zeilen.addView(Regler(a, 2, 12, e.blendSekunden, 6, { sek.text = if (e.blende.art == BlendArt.KLUG) "bis zu $it Sekunden" else "$it Sekunden" }) { e.blendSekunden = it; a.sp.naechstesNeu() })
     b.dazu(zeilen); b.inhalt.addView(schalter(a, "Alben am Stück lassen", "Übergänge, die der Künstler so gewollt hat, bleiben", e.albumLassen) { e.albumLassen = it; a.sp.naechstesNeu() })
     b.inhalt.addView(schalter(a, "Tempo leicht anpassen", "Der neue Titel startet im Tempo des alten und kehrt unhörbar langsam zurück", e.tempoZiehen) { e.tempoZiehen = it; a.sp.naechstesNeu() })
+    b.inhalt.addView(schalter(a, "Auch beim Umschalten überblenden", "Startest du etwas anderes, geht die laufende Musik weich darin über", e.weichWechseln) { e.weichWechseln = it })
     b.inhalt.addView(schalter(a, "Gleiche Lautstärke", "alle Titel klingen gleich laut", e.gleichLaut) { e.gleichLaut = it; a.sp.lautstaerkeNeu() }); zeigen(); b.zeigen()
 }
 fun schalter(a: MainActivity, s: String, info: String, an: Boolean, dann: (Boolean) -> Unit): View { var ist = an; val punkt = View(a); val bahn = FrameLayout(a).apply { addView(punkt, FrameLayout.LayoutParams(a.dp(20), a.dp(20)).apply { gravity = Gravity.CENTER_VERTICAL; leftMargin = a.dp(3) }) }
