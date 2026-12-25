@@ -85,6 +85,7 @@ class Einstellungen(ctx: Context) {
     // Bedienung (frei belegbar)
     var tippDoppelt by text("favorit"); var tippLang by text("menue"); var widgetTaste by text("favorit")
     var widgetListen by text("")               // angeheftete Playlists (Nummern, mit Komma)
+    var leisteEigen by an(true)                // eigene Anzeige in der Benachrichtigungsleiste statt der von Android
     var updateAuto by an(true)
 
     // Zustand

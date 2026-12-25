@@ -55,6 +55,10 @@ Eine Überschrift auf „Start“ gedrückt halten (oder Einstellungen › Bedie
 - **Einmal tippen genügt** (Einstellungen › Sperrbildschirm): Beim Sperren bleibt der Bildschirm schwarz an, ein Tipp zeigt die Tasten. Braucht etwas mehr Akku. In der Hosentasche geht der Bildschirm von allein aus; ein zweiter Druck auf die Einschalttaste schaltet ihn ganz aus, ebenso drei Minuten Pause.
 - Erscheint nichts, fehlt die Erlaubnis für Benachrichtigungen: den Schalter in den Einstellungen aus- und wieder einschalten, Mukke führt dich hin.
 
+## Player in der Handy-Leiste
+
+Ziehst du die Leiste von oben herunter, zeigt Mukke dort eine eigene Anzeige mit großen Tasten: Favorit, zurück, Play / Pause, weiter. Bei Podcasts stehen dort −20 und +20. Ist sie klein, zieh sie auf. Der Balken zeigt die Stelle nur an. Willst du ihn ziehen können, schalte unter Einstellungen › Bedienung den „Eigenen Player in der Handy-Leiste“ aus; dann erscheint wieder der von Android.
+
 ## Klangbild
 
 Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet. Lautstärke treibt die Fahrt, der Bass lässt das Bild atmen, das Spektrum formt Ringe, Kämme und Vorhänge, Höhen funkeln. Tippen wechselt die Welt (Nebel, Tunnel, Mandala, Dünen, Polarlicht), doppelt tippen schaltet auf Vollbild und zurück. Der Bildschirm bleibt dabei an; das kostet Akku. Nochmal aufs Zeichen tippen schaltet es aus.

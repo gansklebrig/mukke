@@ -35,6 +35,29 @@
         <item name="android:tint">@color/hell</item>
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
     </style>
+    <style name="NTaste">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:tint">@color/hell</item>
+        <item name="android:background">@drawable/n_taste</item>
+    </style>
+    <style name="NSpule">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/gold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:background">@drawable/n_taste</item>
+        <item name="android:visibility">gone</item>
+    </style>
     <style name="WListe">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">40dp</item>

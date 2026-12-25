@@ -56,7 +56,7 @@ object Widgets {
         } catch (e: Exception) { android.util.Log.w("Mukke", "Widget", e) }
     }
 
-    private fun rund(b: Bitmap, n: Int): Bitmap {
+    fun rund(b: Bitmap, n: Int): Bitmap {
         val aus = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val k = minOf(b.width, b.height)
         val q = Bitmap.createScaledBitmap(Bitmap.createBitmap(b, (b.width - k) / 2, (b.height - k) / 2, k, k), n, n, true).let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
         Canvas(aus).drawRoundRect(0f, 0f, n.toFloat(), n.toFloat(), n * 0.13f, n * 0.13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(q, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }); return aus

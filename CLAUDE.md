@@ -17,6 +17,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Je Ausgang** (`Ausgang`/`Ausgaenge` in `Modell.kt`, `Spieler.ausgangPruefen`): Lautstärke und Klang je Gerät; Anlagen immer über `Spieler.boxLaut()` stellen. `Klangregler` in `Klang.kt` sitzt vor dem Begrenzer.
 - **Neu auf Bandcamp:** `Bandcamp.angebot()` + `Zugaenge.neuesSuchen()`; inoffiziell, Fehler bleiben still. Nicht Gekauftes nie selbst streamen oder laden, nur bei Bandcamp öffnen.
 - Reihen auf „Start“ stehen in `START_REIHEN`; neue Reihen dort eintragen, sonst lassen sie sich nicht ordnen.
+- **Leiste** (`Dienst.eigene()`, `n_gross.xml`/`n_klein.xml`): eigene Anzeige ohne MediaStyle, Vordergrunddienst + `setColorized` hält sie oben. Höchstens 256 dp hoch samt Kopfzeile. Schalter `leisteEigen`.
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern

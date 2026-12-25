@@ -77,13 +77,41 @@ class Dienst : MediaBrowserService() {
         val laeuft = sp.spielt
         if (laeuft) { App.haupt.removeCallbacks(ruhe); vorne(); wach?.acquire(6 * 3600_000L); if (sp.box != null || t?.let { !App.bib.istOffline(it) } == true) wlan?.acquire() else wlan?.release() }
         else { wach?.release(); wlan?.release(); App.haupt.removeCallbacks(ruhe); App.haupt.postDelayed(ruhe, 10 * 60_000L); if (t != null) getSystemService(NotificationManager::class.java).notify(1, nachricht()) }
+        App.haupt.removeCallbacks(nachziehen); if (laeuft && App.einst.leisteEigen) App.haupt.postDelayed(nachziehen, 5000)
         Widgets.zeichnen(this)
     }
 
     /** Erst zehn Minuten nach der Pause in den Hintergrund: so geht es nach einem Anruf oder per Kopfhörer sicher weiter. */
     private val ruhe = Runnable { if (!sp.spielt) { stopForeground(STOP_FOREGROUND_DETACH) } }
 
+    /** Balken und Uhr der eigenen Anzeige nachziehen, solange jemand hinsehen kann. */
+    private val nachziehen = object : Runnable { override fun run() { if (!sp.spielt || !App.einst.leisteEigen) return; if (getSystemService(PowerManager::class.java).isInteractive) getSystemService(NotificationManager::class.java).notify(1, nachricht()); App.haupt.postDelayed(this, 5000) } }
+
+    private var rund: Bitmap? = null; private var rundVon: Any? = null
+    /**
+     * Eigene Anzeige in der Leiste. Größe und Farben des üblichen Players legt Android fest; darum hier ohne MediaStyle.
+     * Kopfhörer-Tasten, Uhr und Auto laufen über die Sitzung und merken davon nichts.
+     */
+    private fun eigene(): Notification {
+        val t = sp.titel; val wort = t != null && gesprochen(t); val fav = t != null && App.bib.istFavorit(t); val d = sp.dauerMs; val p = sp.positionMs.coerceAtLeast(0)
+        val b = bild ?: App.bilder.ersatz(t?.album ?: "Mukke"); if (rundVon !== b || rund == null) { rundVon = b; rund = Widgets.rund(b, 180) }
+        fun ansicht(l: Int) = android.widget.RemoteViews(packageName, l).apply {
+            setTextViewText(R.id.w_titel, t?.name ?: "Mukke"); setTextViewText(R.id.w_kuenstler, sp.kapitelJetzt?.name ?: t?.kuenstler ?: "")
+            setImageViewResource(R.id.w_play, if (sp.spielt) R.drawable.i_pause else R.drawable.i_play); setContentDescription(R.id.w_play, if (sp.spielt) "Pause" else "Abspielen")
+            setOnClickPendingIntent(R.id.w_play, absicht(this@Dienst, "playpause")); setOnClickPendingIntent(R.id.w_weiter, absicht(this@Dienst, "next")) }
+        val gross = ansicht(R.layout.n_gross).apply {
+            setImageViewBitmap(R.id.w_cover, rund); setImageViewResource(R.id.w_extra, if (fav) R.drawable.i_herz_voll else R.drawable.i_herz); setContentDescription(R.id.w_extra, if (fav) "Kein Favorit mehr" else "Favorit")
+            for ((i, was) in listOf(R.id.w_extra to "favorit", R.id.w_zurueck to "prev", R.id.n_rueck to "rueck20", R.id.n_vor to "vor20")) setOnClickPendingIntent(i, absicht(this@Dienst, was))
+            // bei Podcasts und Hörbüchern spulen statt Favorit und zurück
+            for ((i, da) in listOf(R.id.w_extra to !wort, R.id.w_zurueck to !wort, R.id.n_rueck to wort, R.id.n_vor to wort)) setViewVisibility(i, if (da) android.view.View.VISIBLE else android.view.View.GONE)
+            setChronometer(R.id.n_zeit, android.os.SystemClock.elapsedRealtime() - p, null, sp.spielt && !sp.laedt); setTextViewText(R.id.n_dauer, if (d > 0) zeitText(d) else ""); setProgressBar(R.id.n_balken, 1000, if (d > 0) (p * 1000 / d).toInt().coerceIn(0, 1000) else 0, false) }
+        return Notification.Builder(this, KANAL).setSmallIcon(R.drawable.i_note).setContentTitle(t?.name ?: "Mukke").setContentText(t?.kuenstler ?: "").setCategory(Notification.CATEGORY_TRANSPORT)
+            .setColor(0xFF15120D.toInt()).setColorized(true).setCustomContentView(ansicht(R.layout.n_klein)).setCustomBigContentView(gross).setOnlyAlertOnce(true)
+            .setContentIntent(oeffnen(this)).setDeleteIntent(absicht(this, "stop")).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(sp.spielt).setShowWhen(false).build()
+    }
+
     private fun nachricht(): Notification {
+        if (App.einst.leisteEigen) return eigene()
         val t = sp.titel
         fun knopf(bild: Int, text: String, was: String) = Notification.Action.Builder(Icon.createWithResource(this, bild), text, absicht(this, was)).build()
         return Notification.Builder(this, KANAL).setSmallIcon(R.drawable.i_note).setContentTitle(t?.name ?: "Mukke").setContentText(t?.kuenstler ?: "").setSubText(t?.album)
@@ -150,7 +178,7 @@ class Dienst : MediaBrowserService() {
     }
 
     override fun onTaskRemoved(i: Intent?) { if (!sp.spielt) { sp.pause(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
-    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
+    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); App.haupt.removeCallbacks(nachziehen); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
 
     companion object {
         private const val KANAL = "spielt"
@@ -167,6 +195,8 @@ class Dienst : MediaBrowserService() {
                 was == "next" -> s.naechster()
                 was == "vor15" -> s.spule(15_000)
                 was == "rueck15" -> s.spule(-15_000)
+                was == "vor20" -> s.spule(20_000)
+                was == "rueck20" -> s.spule(-20_000)
                 was == "prev" -> s.zurueck()
                 was == "stop" -> { s.pause(); c.stopService(Intent(c, Dienst::class.java)) }
                 was == "favorit" -> s.titel?.let { App.bib.favorit(it) }

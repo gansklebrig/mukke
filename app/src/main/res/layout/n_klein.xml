@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/w_texte" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="0dp" android:orientation="vertical">
+            <TextView android:id="@+id/w_titel" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/text" android:textSize="15sp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_kuenstler" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/matt" android:textSize="13sp" />
+        </LinearLayout>
+    <LinearLayout android:layout_width="116dp" android:layout_height="48dp">
+        <ImageView android:id="@+id/w_play" style="@style/NTaste" android:layout_weight="1" android:padding="10dp" android:background="@drawable/w_play" android:tint="@color/grund" android:src="@drawable/i_play" android:contentDescription="Abspielen" />
+        <ImageView android:id="@+id/w_weiter" style="@style/NTaste" android:padding="10dp" android:src="@drawable/i_weiter" android:contentDescription="Nächster Titel" />
+    </LinearLayout>
+</LinearLayout>
