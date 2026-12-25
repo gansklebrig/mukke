@@ -11,7 +11,7 @@ class Zugaenge {
     fun server(): Subsonic? = if (e.serverAdresse.isBlank()) null else Subsonic(e.serverAdresse, e.serverName, e.serverWort)
     fun dav(): WebDav? = if (e.davAdresse.isBlank()) null else WebDav(e.davAdresse, e.davName, e.davWort)
     val odAktiv: Boolean get() = e.odKennung.isNotBlank() && e.odErneuern.isNotEmpty()
-    fun eingerichtet(q: Quelle) = when (q) { Quelle.LOKAL -> true; Quelle.BANDCAMP -> e.bcFan.isNotEmpty(); Quelle.SERVER -> e.serverAdresse.isNotBlank(); Quelle.DRIVE -> e.davAdresse.isNotBlank() || odAktiv }
+    fun eingerichtet(q: Quelle) = when (q) { Quelle.LOKAL, Quelle.PODCAST -> true; Quelle.BANDCAMP -> e.bcFan.isNotEmpty(); Quelle.SERVER -> e.serverAdresse.isNotBlank(); Quelle.DRIVE -> e.davAdresse.isNotBlank() || odAktiv }
 
     private var odZugang: OneDrive.Schluessel? = null
     @Synchronized fun odSchluessel(): String {
@@ -30,6 +30,7 @@ class Zugaenge {
             try {
                 when (q) {
                     Quelle.LOKAL -> App.bib.lokalLesen()
+                    Quelle.PODCAST -> App.podcasts.auffrischen(true)
                     Quelle.SERVER -> { App.bib.ersetzen(q, server()!!.alles { stand(q, it) }, "srv:"); e.serverStand = jetzt() }
                     Quelle.DRIVE -> {
                         val a = dav()?.alles { stand(q, it) }; val b = if (odAktiv) OneDrive(e.odKennung).alles(e.odOrdner, { odSchluessel() }) { stand(q, it) } else null
@@ -52,6 +53,7 @@ class Zugaenge {
     /** Beim Öffnen der App: was länger als 12 Stunden her ist, leise auffrischen. */
     fun auffrischen() {
         if (!netzDa()) return
+        if (wlan()) App.podcasts.auffrischen()
         val alt = jetzt() - 12 * 3600
         if (e.bcFan.isNotEmpty() && e.bcStand < alt) abgleichen(Quelle.BANDCAMP) else indexAnstossen()
         if (eingerichtet(Quelle.SERVER) && e.serverStand < alt) abgleichen(Quelle.SERVER)
@@ -75,6 +77,7 @@ class Zugaenge {
     /** Stream-Adresse (Hintergrund). [neu] = die alte ging nicht mehr. */
     fun strom(t: Titel, neu: Boolean = false): Adresse = when (t.quelle) {
         Quelle.LOKAL -> throw QuellFehler("Datei fehlt")
+        Quelle.PODCAST -> App.podcasts.strom(t, neu)
         Quelle.SERVER -> (server() ?: throw QuellFehler("Heimserver ist nicht eingerichtet")).strom(t.ort, if (wlan()) 0 else e.serverKbit)
         Quelle.DRIVE -> if (t.id.startsWith("od:")) OneDrive(e.odKennung).datei(t.ort, odSchluessel()) else Adresse(t.ort, (dav() ?: throw QuellFehler("Das Laufwerk ist nicht eingerichtet")).kopf)
         Quelle.BANDCAMP -> {
@@ -112,6 +115,7 @@ class Zugaenge {
 
     // ---- Songtext: eigene Datei, eingebettet, Server, dann das Netz ----
     fun songtext(t: Titel): Songtext? {
+        if (t.quelle == Quelle.PODCAST) return null
         App.db.songtext(t.id)?.let { return it }
         val l = App.bib.zwilling(t)
         val datei = App.bib.offlineDatei(t)?.path ?: l?.pfad ?: ""

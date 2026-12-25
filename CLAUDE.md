@@ -12,7 +12,8 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - Im Emulator-Test sind die zwei SoundCloud-Player-Prüfungen nur `merke()` (fremde Seite, dort nicht verlässlich); alles andere bleibt `pruefe()`.
 - **SoundCloud** (`SoundCloud.kt`, `SoundCloudSeite.kt`, `ScPlayer.kt`): stöbern, abspielen nur mit SoundClouds offiziellem Einbett-Player im eigenen Bereich, nie gleichzeitig mit Mukke. Nie selbst streamen, mischen oder auf dem Handy ablegen – das verbieten die API-Regeln.
 - Bedienung: `Liste` in `Seiten.kt` (Titelzeilen wischen), Mehrfachauswahl in `TitelListe` + `MainActivity.auswahlNeu`, Hinweise über `Spieler.hinweis(text, rueck)` (Leiste mit „Rückgängig“ in `MainActivity.meldung`).
-- Kennungen: `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
+- **Podcasts:** `Podcast.kt` (RSS lesen, Apple-Suche; ohne Android, mit Tests), `Podcasts.kt` (Abos, neue Folgen, gehört, Umleitungen), `PodcastSeite.kt`. Folgen sind Titel mit `Quelle.PODCAST`, dürfen aber nie in Musiklisten, Analyse oder Mischungen auftauchen (`MUSIKQUELLEN`, `Bibliothek.sichtbar`). Offline-Dateien liegen im eigenen Bereich, nicht unter Musik.
+- Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern
 

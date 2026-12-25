@@ -159,7 +159,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
     private val saeule = a.senkrecht()
     private val hinweis = a.senkrecht(); private val kacheln = a.senkrecht().apply { setPadding(a.dp(14), a.dp(4), a.dp(14), 0) }; private val rest = a.senkrecht()
     private val staende = HashMap<Quelle, Pair<TextView, ImageView>>()
-    private var stand = ""; private var holt = false; private var gezeigt: List<Quelle>? = null; private var alle = listOf<Platte>()
+    private var podStand: TextView? = null; private var stand = ""; private var holt = false; private var gezeigt: List<Quelle>? = null; private var alle = listOf<Platte>()
     /** Unter den Reihen geht es mit der ganzen Sammlung weiter – zwei Cover je Zeile, erst beim Blättern gebaut. */
     private val raster = object : BaseAdapter() {
         override fun getCount() = (alle.size + 1) / 2; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong()
@@ -227,16 +227,18 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (q == gezeigt) return; gezeigt = q; kacheln.removeAllViews(); staende.clear(); val m = a.dp(6)
         val l = ArrayList<View>()
         for (x in q) { val (v, z, b) = kachel(quellenBild(x), x.text, { if (x == Quelle.LOKAL && !a.bib.darf()) a.darfFragen() else if (App.quellen.eingerichtet(x)) { a.zuTab("musik"); (a.oben() as? MusikSeite)?.nurQuelle(x) } else einrichten(a, x) }) { if (App.quellen.eingerichtet(x)) App.quellen.abgleichen(x) { f -> a.sp.hinweis(f ?: "${x.text} ist auf dem neuesten Stand") } }; staende[x] = Pair(z, b); l += v }
+        val (pv, pz, pb) = kachel(R.drawable.i_podcast, "Podcasts", { a.auf(PodcastsSeite(a)) }); pb.farbe(F.GOLD); podStand = pz; l += pv
         val sc: () -> Unit = { a.auf(SoundCloudSeite(a)) }
         if (l.size % 2 == 1) { val (v, z, b) = kachel(R.drawable.i_wolke, "SoundCloud", sc); z.text = "Likes und Playlists"; b.farbe(F.GOLD); l += v }
         for (paar in l.chunked(2)) kacheln.addView(LinearLayout(a).apply { for (v in paar) addView(v, lp(0, a.dp(88), 1f, m, m, m, m)) })
-        if (q.size % 2 == 0) { val r = a.dp(16).toFloat(); kacheln.addView(a.menueZeile(R.drawable.i_wolke, "SoundCloud", "Likes und Playlists mit dem SoundCloud-Player", false, sc).apply { background = tippbar(flaeche(F.FLAECHE, r, F.LINIE, a.dp(1)), r); setPadding(a.dp(15), a.dp(10), a.dp(12), a.dp(10)) }, lp(VOLL, SOVIEL, l = m, o = m, r = m, u = m)) }
+        if (q.size % 2 == 1) { val r = a.dp(16).toFloat(); kacheln.addView(a.menueZeile(R.drawable.i_wolke, "SoundCloud", "Likes und Playlists mit dem SoundCloud-Player", false, sc).apply { background = tippbar(flaeche(F.FLAECHE, r, F.LINIE, a.dp(1)), r); setPadding(a.dp(15), a.dp(10), a.dp(12), a.dp(10)) }, lp(VOLL, SOVIEL, l = m, o = m, r = m, u = m)) }
     }
 
     override fun auffrischen() {
         kachelnBauen()
         for ((q, x) in staende) { val n = a.bib.alben.values.count { it.quelle == q }; val l = a.bib.laeuft[q]; val da = App.quellen.eingerichtet(q) && (q != Quelle.LOKAL || a.bib.darf())
             x.first.text = l ?: if (!da) (if (q == Quelle.LOKAL) "Zugriff erlauben" else "einrichten") else albenText(n); x.first.setTextColor(if (!da && q == Quelle.LOKAL) F.GOLD else F.MATT); x.second.farbe(if (da) F.GOLD else 0xFF6E6656.toInt()) }
+        podStand?.text = App.podcasts.let { p -> val n = p.neue().size; if (p.abos.isEmpty()) "suchen und hören" else if (n == 0) "alles gehört" else if (n == 1) "1 neue Folge" else "$n neue Folgen" }
         val h = listOf(a.updateDa?.versionName, Absturz.lesen(a) != null, App.lader.stand?.name).joinToString()
         if (hinweis.tag != h) { hinweis.tag = h; if (saeule.top < 0) ruhig { hinweisBauen() } else hinweisBauen() }
         val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}"
@@ -320,14 +322,14 @@ class MusikSeite(a: MainActivity) : Seite(a), TitelSicht {
 
     override fun bauen(): View {
         val r = a.reihe(arten.map { (k, n) -> a.text(n, 16f, F.MATT, MITTEL).apply { setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12)); background = tippbar(null, a.dp(20).toFloat()); reiter[k] = this; setOnClickListener { was = k; neu() } } }, 10)
-        val q = a.reihe(listOf(alle) + Quelle.entries.map { x -> a.chip(x.text, false) { nurOderDazu(x) }.also { c -> quellen[x] = c; c.setOnLongClickListener { nurQuelle(x); true } } }, 20)
+        val q = a.reihe(listOf(alle) + MUSIKQUELLEN.map { x -> a.chip(x.text, false) { nurOderDazu(x) }.also { c -> quellen[x] = c; c.setOnLongClickListener { nurQuelle(x); true } } }, 20)
         val k = kopfzeile(a, "Musik", false, a.bild(R.drawable.i_suche, "Suchen") { a.auf(SuchSeite(a)) }, a.bild(R.drawable.i_balken, "Sortieren") { sortieren() }, a.bild(R.drawable.i_zufall, "Alles gemischt abspielen") { mischen() })
         return a.senkrecht(k, r, q.apply { layoutParams = lp(VOLL, SOVIEL, o = a.dp(6)) }, zahl.apply { setPadding(a.dp(20), a.dp(10), a.dp(20), a.dp(8)) }).apply { addView(feld, lp(VOLL, 0, 1f)) }
     }
-    private fun aus(): Set<Quelle> = a.e.quellenAus.split(',').mapNotNull { n -> Quelle.entries.firstOrNull { it.name == n } }.toSet()
-    fun nurQuelle(q: Quelle) { a.e.quellenAus = Quelle.entries.filter { it != q }.joinToString(",") { it.name }; neu() }
+    private fun aus(): Set<Quelle> = a.e.quellenAus.split(',').mapNotNull { n -> MUSIKQUELLEN.firstOrNull { it.name == n } }.toSet()
+    fun nurQuelle(q: Quelle) { a.e.quellenAus = MUSIKQUELLEN.filter { it != q }.joinToString(",") { it.name }; neu() }
     /** Von „Alles“ aus: nur diese Quelle. Sonst dazu- oder wegschalten. */
-    private fun nurOderDazu(q: Quelle) { val x = aus(); if (x.isEmpty()) { nurQuelle(q); return }; val n = if (q in x) x - q else x + q; a.e.quellenAus = if (n.size == Quelle.entries.size) "" else n.joinToString(",") { it.name }; neu() }
+    private fun nurOderDazu(q: Quelle) { val x = aus(); if (x.isEmpty()) { nurQuelle(q); return }; val n = if (q in x) x - q else x + q; a.e.quellenAus = if (n.size == MUSIKQUELLEN.size) "" else n.joinToString(",") { it.name }; neu() }
     private var stand = ""; private var herzStand = listOf<String>()
     private fun neu() { stand = ""; auffrischen() }
     override fun spielerNeu() { if (was == "titel") titel.notifyDataSetChanged() }

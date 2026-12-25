@@ -39,6 +39,7 @@ class Einstellungen(ctx: Context) {
     val blende: BlendWunsch get() = BlendWunsch(BlendArt.entries.firstOrNull { it.name == blendArt } ?: BlendArt.KLUG, blendSekunden, albumLassen, tempoZiehen)
     var stelleMerken by an(true)
     var merkenAbMin by zahl(15)
+    var podTempo by zahl(100)                  // Tempo für Podcasts in Prozent
 
     // Ansichten
     var ansicht by text("start")
@@ -63,6 +64,7 @@ class Einstellungen(ctx: Context) {
     var boxenAn by text("")                  // Orte der Anlagen, die Mukke eingeschaltet und noch nicht sicher ausgeschaltet hat
     var gleichlauf by text("")               // gemerkte Versätze: „Weg|Anlage|Gerät=ms“, je Zeile einer
     var sperrbild by an(true); var sperrSchwarz by an(false)      // große Tasten auf dem Sperrbildschirm; Bildschirm dabei schwarz anlassen
+    var sperrCover by an(true)                 // Cover statt Hintergrundbild
     var klangbild by an(false); var klangArt by zahl(0)
     var textNetz by an(true)
 

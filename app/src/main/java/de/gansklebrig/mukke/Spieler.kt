@@ -145,7 +145,7 @@ class Spieler(private val ctx: Context) {
         val m = ++marke
         if (!nurSprung) { abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
         var pos = ab
-        if (pos == null && e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L) App.bib.stelle(t.id).let { if (it > 60_000) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
+        if (pos == null && merkt(t)) App.bib.stelle(t.id).let { if (it > merkenVon(t)) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
         titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
         naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
         if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter() }
@@ -156,8 +156,8 @@ class Spieler(private val ctx: Context) {
                 val s = Spur(t, e, maxOf(pos ?: 0, anfang) * RATE / 1000, gain(t), m) { sp, f -> App.haupt.post { gescheitert(sp, f) } }
                 App.haupt.post {
                     if (m != marke) { s.schliessen(); return@post }
-                    spur = s; laedt = false
-                    if (startSpielen && !nurSprung && this.e.weichWechseln) motor.wechseln(s) { alt, ms -> planenUmschalten(this.e.blende, App.bib.angaben(alt.titel.id), App.bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) }
+                    spur = s; laedt = false; tempoPassend()
+                    if (startSpielen && !nurSprung && this.e.weichWechseln) motor.wechseln(s) { alt, ms -> if (t.quelle == Quelle.PODCAST || alt.titel.quelle == Quelle.PODCAST) Plan(0, RATE * 3 / 4, s.stimme.pos.toLong(), grund = "Gesprochenes") else planenUmschalten(this.e.blende, App.bib.angaben(alt.titel.id), App.bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) }
                     else motor.starten(s, startSpielen)
                     App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.analyse.vorziehen(t); melden(); merken()
                 }
@@ -188,7 +188,7 @@ class Spieler(private val ctx: Context) {
         naechsteId = n.id; val m = marke
         val a = App.bib.angaben(j.id); val b = App.bib.angaben(n.id)
         val folge = j.albumId == n.albumId && n.nr == j.nr + 1
-        var p = planen(e.blende, a, b, dauerMs, folge)
+        var p = if (j.quelle == Quelle.PODCAST || n.quelle == Quelle.PODCAST) null else planen(e.blende, a, b, dauerMs, folge)
         // der Dekoder zählt vom Sprungpunkt aus: liegt das echte Ende woanders als in der Analyse, mitziehen
         if (p != null && p.dauer > 0 && a != null && s.gesamt > 0) { val d = s.gesamt - a.dauer.toLong() * RATE / 1000; if (kotlin.math.abs(d) > RATE / 20) p = p.copy(startA = p.startA + d) }
         // zu spät dran (z. B. kurz vor Schluss gesprungen): sofort und kürzer blenden statt am Beat vorbei
@@ -216,7 +216,7 @@ class Spieler(private val ctx: Context) {
                 if (s == null || s !== naechste) return
                 abschliessen()
                 if (schlange.kommt?.id == s.titel.id) schlange.weiter(false)
-                spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0
+                spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0; tempoPassend()
                 App.echo("Wechsel ${s.titel.name} ($uebergang)"); uebergang = ""
                 if (schlafNachTitel) { schlafNachTitel = false; pause(); hinweis("Gute Nacht") }
                 merken(); melden()
@@ -243,11 +243,19 @@ class Spieler(private val ctx: Context) {
     private fun abschliessen() {
         val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); gehoertMs = 0
         if (s >= 20) App.im { App.db.gehoert(t, s); App.bib.melden() }
-        if (e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L && spur?.titel?.id == t.id) { val p = motor.positionMs; if (p > t.dauerMs * 95 / 100) App.bib.stelleSetzen(t.id, 0) }
+        if (merkt(t) && t.quelle != Quelle.PODCAST && spur?.titel?.id == t.id) { val p = motor.positionMs; if (p > t.dauerMs * 95 / 100) App.bib.stelleSetzen(t.id, 0) }
     }
+    // Musik erst ab der eingestellten Länge, Podcasts immer
+    private fun merkt(t: Titel) = t.quelle == Quelle.PODCAST || e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L
+    private fun merkenVon(t: Titel) = if (t.quelle == Quelle.PODCAST) 10_000L else 60_000L
+    private fun fertigAb(t: Titel) = if (t.quelle == Quelle.PODCAST) folgeFertigAb(dauerMs) else t.dauerMs * 95 / 100
+    /** Podcasts laufen im eingestellten Tempo, alles andere unverändert. Das Üben-Tempo bei Musik bleibt unangetastet. */
+    private var podLief = false
+    fun tempoPassend() { val t = titel ?: return; val pod = t.quelle == Quelle.PODCAST; if (pod) motor.tempoSetzen(e.podTempo / 100f) else if (podLief) motor.tempoSetzen(1f); podLief = pod }
     private fun merken() {
         val t = titel ?: return
-        if (e.stelleMerken && t.dauerMs >= e.merkenAbMin * 60_000L) { val p = positionMs; App.bib.stelleSetzen(t.id, if (p in 60_000..(t.dauerMs * 95 / 100)) p else if (p > t.dauerMs * 95 / 100) 0 else App.bib.stelle(t.id)) }
+        if (merkt(t) && !laedt) { val p = positionMs; val bis = fertigAb(t)
+            if (p > bis) { if (t.quelle == Quelle.PODCAST) App.podcasts.gehoertSetzen(t, true); App.bib.stelleSetzen(t.id, 0) } else if (p > merkenVon(t)) App.bib.stelleSetzen(t.id, p) }
         e.schlange = schlange.titel.take(3000).joinToString("\n") { it.id }; e.schlangeOrt = schlange.stelle; e.schlangeMs = positionMs.toInt()
     }
     /** Nach dem Start der App: wo war ich? */

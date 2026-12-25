@@ -103,6 +103,11 @@ class Server(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; w = u.path.rsplit("/", 1)[-1]; Server.log.append(w)
         def song(i): return {"id": f"s{i}", "title": ["Serverlied", "Zweitlied"][i - 1], "artist": "Netzdachs", "album": "Aus dem Netz", "albumId": "a1", "track": i, "duration": 45, "suffix": "mp3", "coverArt": "a1", "genre": "Downtempo", "created": "2026-12-01T10:00:00Z"}
+        if w == "feed.xml":
+            def item(n, name, tage): return f'<item><title>{name}</title><guid>gf{n}</guid><pubDate>{time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(time.time() - tage * 86400))}</pubDate><itunes:duration>3:00</itunes:duration><description>&lt;p&gt;Worum es geht: Gans {n}&lt;/p&gt;</description><enclosure url="http://10.0.2.2:4533/weiter/{n}.mp3" type="audio/mpeg" length="1"/></item>'
+            return self.aus(f'<?xml version="1.0" encoding="UTF-8"?><rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel><title>Gänsefunk</title><itunes:author>Gans und Ente</itunes:author><description>Alles rund um Gänse.</description><itunes:image href="http://10.0.2.2:4533/rest/getCoverArt"/>{item(3, "Folge drei", 1)}{item(2, "Folge zwei", 3)}{item(1, "Folge eins", 60)}</channel></rss>'.encode(), "text/xml")
+        if u.path.startswith("/weiter/"): self.send_response(302); self.send_header("Location", "/ton/" + w); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if u.path.startswith("/ton/"): return self.aus(open(OUT + "/_musik/pod.mp3", "rb").read(), "audio/mpeg")
         r = {"ping": {}, "getAlbumList2": {"albumList2": {"album": [{"id": "a1", "name": "Aus dem Netz", "artist": "Netzdachs", "coverArt": "a1", "created": "2026-12-01T10:00:00Z", "genre": "Downtempo"}]}}, "search3": {"searchResult3": {"song": [song(1), song(2)]}},
              "getPlaylists": {"playlists": {"playlist": [{"id": "p1", "name": "Serverliste"}]}}, "getPlaylist": {"playlist": {"entry": [song(2)]}}}.get(w)
         if r is not None: b = json.dumps({"subsonic-response": {"status": "ok", "version": "1.16.1", **r}}).encode(); return self.aus(b, "application/json")
@@ -191,6 +196,24 @@ def langes_set():
     start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 2); foto("sperr_lang"); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden vor", 1.5, rollen=False); klick("20 Sekunden zurück", 1.5, rollen=False)
     ab = [int(m.group(1)) for z in echos()[n:] if (m := re.search(r"Spielt Langes Set ab (\d+)", z))]; pruefe("20 Sekunden vor und zurück auf dem Sperrbildschirm", len(ab) >= 4 and 19000 < ab[2] - ab[1] < 32000 and -20500 < ab[3] - ab[2] < -8000, str(ab)); heil("Langes Set", n)
     adb("rm /sdcard/Music/Test/lang.mp3"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(3); frisch()
+def podcasts():
+    """Podcast über seine Adresse öffnen, abonnieren, hören, weiterhören, offline – und der Sperrbildschirm dazu."""
+    run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=300:duration=180' -b:a 64k '{OUT}/_musik/pod.mp3'")
+    frisch(); start(); klick("Podcasts"); foto("podcasts_leer"); klick("Podcast suchen"); time.sleep(1); adb("input text http://10.0.2.2:4533/feed.xml"); n = len(echos()); adb("input keyevent 66"); w = warte("Verzeichnis Gänsefunk", 15, n); time.sleep(1.5); foto("podcast"); pruefe("Podcast über die Adresse gefunden", w.endswith(" 3"), w)
+    klick("Abonnieren"); pruefe("Podcast abonniert", bool(warte("Podcast Gänsefunk 3 Folgen", 8, n))); zurueck(2); time.sleep(1); foto("podcasts"); x = baum(); pruefe("Neue Folgen stehen in der Übersicht, alte nicht", bool(finde("Folge drei", x)) and bool(finde("Folge zwei", x)) and not finde("Folge eins", x))
+    klick("Folge zwei"); pruefe("Folge spielt", bool(warte("Spielt Folge zwei ab 0", 15, n))); time.sleep(28); foto("podcasts_spielt"); n = len(echos()); klick("Folge drei"); warte("Spielt Folge drei", 15, n); time.sleep(3); klick("Folge zwei"); w = warte("Spielt Folge zwei ab", 15, n); pruefe("Folge geht dort weiter, wo sie war", bool(w) and int(w.split()[-1]) > 10000, w)
+    klick("Folge drei", lang=True); time.sleep(1); foto("folge_menue"); n = len(echos()); klick("Offline verfügbar machen"); pruefe("Folge heruntergeladen", bool(warte("Geladen Gänsefunk", 25, n))); pruefe("Folgen liegen nicht bei der Musik", "nsefunk" not in adb("'ls -R /sdcard/Music'"))
+    klick("Folge drei", lang=True); klick("Als gehört markieren"); time.sleep(1); pruefe("Gehörtes verschwindet aus den neuen Folgen", not finde("Folge drei"))
+    klick("Musik"); klick("Titel"); time.sleep(1); x = baum(); pruefe("Folgen tauchen nicht zwischen der Musik auf", "nsefunk" not in x.split("Laufender Titel")[0] or x.count("nsefunk") <= 2, str(x.count("nsefunk"))); start(); foto("start_podcast")
+    # Sperrbildschirm: Spulen groß, was kommt, Cover, Lautstärke am Rand
+    klick("Einstellungen"); klick("Sperrbildschirm"); n = len(echos()); klick("Ansehen", 3); foto("sperr_podcast"); x = baum(); m = finde("20 Sekunden vor", x); an = (int(m.groups()[-2]) - int(m.groups()[-4])) * (int(m.groups()[-1]) - int(m.groups()[-3])) / (1080 * 24) if m else 0
+    pruefe("Bei Podcasts ist Spulen groß", an >= 14 and bool(finde("Nächster Titel", x)), f"{an:.1f} %"); pruefe("Cover liegt hinter den Tasten", bool(warte("Sperrbild Cover", 3, n)))
+    klick("20 Sekunden vor", 2, rollen=False); pruefe("Großes Spulen wirkt", bool(warte("Spielt Folge zwei ab [1-9]", 5, n)))
+    lautstaerke(); zurueck(); n = len(echos()); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 3); foto("sperr_danach"); pruefe("Der nächste Titel steht unter dem Balken", 'content-desc="Danach: ' in baum()); zurueck(); heil("Podcasts insgesamt", n)
+def lautstaerke():
+    n = len(echos()); adb("input motionevent DOWN 1040 1500"); [adb(f"input motionevent MOVE 1040 {y}") for y in (1440, 1380, 1300, 1200)]; foto("sperr_laut"); adb("input motionevent UP 1040 1200"); time.sleep(1); a = [z for z in echos()[n:] if z.startswith("Lautstärke Handy")]
+    m = len(echos()); adb("input motionevent DOWN 1040 1200"); [adb(f"input motionevent MOVE 1040 {y}") for y in (1260, 1340, 1440, 1560)]; adb("input motionevent UP 1040 1560"); time.sleep(1); b = [z for z in echos()[m:] if z.startswith("Lautstärke Handy")]
+    pruefe("Lautstärke am rechten Rand hoch und runter", bool(a or b) and bool(b) and int(b[-1].split()[-1]) < int((a or b)[0].split()[-1]) + 1 and not [z for z in echos()[n:] if z.startswith("Spielt")], f"{a} {b}")
 class Anlage(http.server.BaseHTTPRequestHandler):
     """Nachgebaute WLAN-Anlage: holt sich den Strom von Mukke wie ein echter Lautsprecher und schreibt mit, was wann ankommt."""
     log = []; daten = bytearray(); erste = 0.0; laut = 30; an = False
@@ -371,6 +394,7 @@ def main():
 
     sperrbild(); adb("locksettings clear --old 1234"); adb("locksettings set-disabled true"); adb("input keyevent 224"); adb("wm dismiss-keyguard")
     langes_set()
+    podcasts()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

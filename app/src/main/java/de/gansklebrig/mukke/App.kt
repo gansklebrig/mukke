@@ -30,6 +30,7 @@ class App : Application() {
         val einst by lazy { Einstellungen(ctx) }
         val db by lazy { Datenbank(ctx) }
         val bib by lazy { Bibliothek(ctx, db) }
+        val podcasts by lazy { Podcasts() }
         val quellen by lazy { Zugaenge() }
         val spieler by lazy { Spieler(ctx) }
         val bcWeb by lazy { BcWeb(ctx) }

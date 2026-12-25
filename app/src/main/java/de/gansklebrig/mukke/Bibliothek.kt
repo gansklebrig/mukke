@@ -36,7 +36,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         if (geladen) return
         angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
         favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
-        neuAufbauen()
+        App.podcasts.laden(); neuAufbauen()
         geladen = true; melden()
         App.oben { beobachten() }
     }
@@ -62,9 +62,10 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
-    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
+    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else if (t.quelle == Quelle.PODCAST) null else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
     fun offlineDatei(t: Titel): File? = offline[t.id]?.let { p -> File(p).takeIf { it.isFile } ?: run { offline.remove(t.id); App.im { db.offline(t.id, null) }; null } }
     fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || offline.containsKey(t.id) || zwilling(t) != null
+    fun offlineWeg(id: String) { offline.remove(id); db.offline(id, null) }
     fun offlineSetzen(id: String, pfad: String) { offline[id] = pfad; db.offline(id, pfad) }
 
     fun titelVon(a: Album): List<Titel> = jeAlbum[a.id] ?: emptyList()
@@ -74,7 +75,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 
     /** Titel für die gemeinsame Liste; [aus] = ausgeblendete Quellen. */
-    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus })
+    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus && it.quelle != Quelle.PODCAST })
 
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
@@ -132,6 +133,15 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         App.echo("Bibliothek ${t.size} Titel, ${a.size} Alben auf dem Handy")
         App.analyse.anstossen()
     }
+
+    // ---- Podcasts ----
+    /** Neuer Stand eines Podcasts. Was aus seinem Verzeichnis gefallen ist, bleibt nur, wenn es angefangen oder offline ist. */
+    @Synchronized fun folgen(podcast: String, neu: List<Titel>) {
+        val da = neu.mapTo(HashSet()) { it.id }; val weg = titel.values.filter { it.albumId == podcast && it.id !in da && stelle(it.id) <= 0 && !offline.containsKey(it.id) && !favoriten.contains(it.id) && it.id != App.spieler.titel?.id }.map { it.id }
+        db.folgen(neu, weg); titel = titel - weg.toSet() + neu.associateBy { it.id }; melden()
+    }
+    /** Folgen ohne Abo müssen bekannt sein, sobald sie spielen oder geladen werden: sonst findet sie nach einem Neustart niemand. */
+    fun folgenMerken(l: List<Titel>) { val neu = l.filter { it.quelle == Quelle.PODCAST && it.id !in titel }; if (neu.isEmpty()) return; synchronized(this) { titel = titel + neu.associateBy { it.id } }; App.im { db.titelDazu(neu) } }
 
     // ---- Online-Quellen ----
     fun ersetzen(q: Quelle, b: Bestand, vorsatz: String) {

@@ -175,4 +175,4 @@ fun Activity.eingabeFeld(titel: String, wert: String, hinweis: String, dann: (St
 /** Quadratisches Bild (Cover im Raster). */
 class Quadrat(ctx: Context) : ImageView(ctx) { init { scaleType = ScaleType.CENTER_CROP; setBackgroundColor(F.FLAECHE2) }; override fun onMeasure(b: Int, h: Int) = super.onMeasure(b, b) }
 
-fun quellenBild(q: Quelle) = when (q) { Quelle.LOKAL -> R.drawable.i_handy; Quelle.BANDCAMP -> R.drawable.i_platte; Quelle.DRIVE -> R.drawable.i_wolke; Quelle.SERVER -> R.drawable.i_server }
+fun quellenBild(q: Quelle) = when (q) { Quelle.LOKAL -> R.drawable.i_handy; Quelle.BANDCAMP -> R.drawable.i_platte; Quelle.DRIVE -> R.drawable.i_wolke; Quelle.SERVER -> R.drawable.i_server; Quelle.PODCAST -> R.drawable.i_podcast }

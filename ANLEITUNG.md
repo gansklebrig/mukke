@@ -36,6 +36,10 @@
 
 - Beim Aufwecken erscheinen vier riesige Tasten: Play / Pause, Herz für Favorit, Titel zurück und vor. Oben stehen Titel und Balken (zum Spulen ziehen). Das gilt, solange Musik läuft, bis eine Stunde nach der Pause und immer, wenn Mukke beim Sperren offen war. Das Handy bleibt gesperrt; nach oben wischen entsperrt.
 - Bei Titeln ab 10 Minuten kommen zwei Tasten dazu: 20 Sekunden zurück und vor.
+- **Danach** steht klein zwischen den beiden Zeiten: der nächste Titel.
+- **Lautstärke:** am rechten Rand mit einem Finger auf oder ab ziehen. Spielt eine Anlage, gilt es für sie und alle, die mitspielen.
+- **Podcasts und Hörbücher:** 20 Sekunden zurück und vor sind hier die großen Tasten, der Titelwechsel ist klein.
+- Hinter den Tasten liegt das Cover. Lieber dein Hintergrundbild? Einstellungen › Sperrbildschirm › „Cover als Hintergrund“ ausschalten.
 - Ausprobieren ohne Sperren: Einstellungen › Sperrbildschirm › „Ansehen“.
 - Gesten auf der Fläche: zwei Finger nach unten = Play / Pause, > zeichnen = nächster Titel, < zeichnen = voriger Titel.
 - **Einmal tippen genügt** (Einstellungen › Sperrbildschirm): Beim Sperren bleibt der Bildschirm schwarz an, ein Tipp zeigt die Tasten. Braucht etwas mehr Akku. In der Hosentasche geht der Bildschirm von allein aus; ein zweiter Druck auf die Einschalttaste schaltet ihn ganz aus, ebenso drei Minuten Pause.
@@ -70,6 +74,16 @@ Likes und Playlists durchsuchen und hören. Ein Tipp öffnet unten den offiziell
 1. Mit Artist Pro https://soundcloud.com/you/apps öffnen und eine App anlegen.
 2. Als Redirect URI genau `mukke://soundcloud` eintragen.
 3. In Mukke: **Start › SoundCloud › Verbinden**, Client ID und Client Secret eintragen, im Browser zustimmen.
+
+## Podcasts
+
+Kachel „Podcasts“ auf „Start“.
+
+- **Finden:** oben auf + tippen und den Namen eingeben. Gesucht wird im Verzeichnis von Apple. Kennst du die Adresse (RSS), geht auch die. Was es nur bei Spotify oder anderen Diensten gibt, findet Mukke nicht.
+- **Abonnieren:** Podcast öffnen, „Abonnieren“. Neue Folgen der letzten 30 Tage stehen dann in der Übersicht, Angefangenes zuerst.
+- **Hören:** antippen. Mukke merkt sich die Stelle in jeder Folge und spielt danach die später erschienenen weiter.
+- **Folge gedrückt halten:** offline laden, vom Handy löschen, als gehört markieren, Beschreibung lesen.
+- **Tempo:** die Uhr oben rechts, 50 bis 200 %. Gilt nur für Podcasts und nicht auf WLAN-Anlagen.
 
 ## Heimserver
 Auf dem Server läuft am einfachsten [Navidrome](https://www.navidrome.org/docs/installation/). In Mukke: **Start › Heimserver**, Adresse (z. B. `192.168.0.42:4533`), Name, Passwort. Unterwegs geht es über Tailscale mit der Tailscale-Adresse des Servers.

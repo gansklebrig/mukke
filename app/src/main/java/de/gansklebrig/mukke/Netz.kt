@@ -38,6 +38,18 @@ object Netz : Web {
         } finally { c.disconnect() }
     }
 
+    /** Verbindung, die auch Umleitungen zwischen http und https folgt (das macht Java von sich aus nicht). */
+    fun oeffnen(url: String, kopf: Map<String, String> = emptyMap()): HttpURLConnection {
+        var u = URL(url)
+        repeat(12) {
+            if (u.protocol != "http" && u.protocol != "https") throw IOException("Unbekannte Adresse")
+            val c = u.openConnection() as HttpURLConnection; c.connectTimeout = 12_000; c.readTimeout = 25_000; c.useCaches = false; c.instanceFollowRedirects = false; c.setRequestProperty("User-Agent", AGENT); for ((k, v) in kopf) c.setRequestProperty(k, v)
+            val code = c.responseCode; val z = if (code in 300..399) c.getHeaderField("Location") else null; if (z == null) return c
+            c.disconnect(); u = URL(u, z)
+        }
+        throw IOException("Zu viele Umleitungen")
+    }
+
     private fun methodeSetzen(c: HttpURLConnection, m: String) {
         try { c.requestMethod = m; return } catch (_: java.net.ProtocolException) { }
         var k: Class<*>? = c.javaClass

@@ -71,6 +71,14 @@ class Lader(private val ctx: Context) {
     fun belegt(): Long = try { wurzel().walkTopDown().filter { it.isFile }.sumOf { it.length() } } catch (_: Exception) { 0L }
 
     private fun eins(a: Datenbank.Auftrag, f: (Long, Long) -> Unit) {
+        if (a.album.startsWith("pod:")) {                      // Folgen: eigener Ordner, nicht bei der Musik
+            val l = App.bib.finden(a.titel.toList()); if (l.isEmpty()) throw QuellFehler("Die Folge gibt es nicht mehr")
+            for ((i, t) in l.withIndex()) { if (App.bib.istOffline(t)) continue; val o = File(App.podcasts.ordner(), Puffer.datei(t.id).name + "." + sichereEndung(t.pfad.substringBefore('\n'))); platz(App.podcasts.ordner(), 300_000_000)
+                val da = Puffer.vorhanden(t.id)          // schon ganz gestreamt: nicht nochmal laden
+                if (da != null) da.copyTo(o, true) else { val teil = File(o.path + ".teil"); if (!Netz.laden(App.quellen.strom(t), teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }; if (!teil.renameTo(o)) throw QuellFehler("Ablegen ging nicht") }
+                App.bib.offlineSetzen(t.id, o.path) }
+            App.bib.melden(); return
+        }
         val alb = App.bib.alben[a.album] ?: throw QuellFehler("Das Album gibt es nicht mehr in der Sammlung")
         val ziel = File(File(wurzel(), sauberName(alb.kuenstler)), sauberName(alb.name)); ziel.mkdirs()
         val zwischen = File(ctx.cacheDir, "laden").apply { mkdirs() }
