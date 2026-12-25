@@ -148,8 +148,9 @@ class Blatt(private val a: Activity, titel: String, info: String = "") {
     }
     fun zu() { if (d.isShowing) d.dismiss() }
     private val name = titel
-    fun zeigen(): Blatt { val j = android.os.SystemClock.elapsedRealtime(); if (a.isFinishing || a.isDestroyed || name == letztes && j - wann < 450) return this; letztes = name; wann = j; d.show(); return this }
-    private companion object { var letztes = ""; var wann = 0L }          // ein Doppeltipp soll nicht zwei Blätter übereinander öffnen
+    fun zeigen(): Blatt { val j = android.os.SystemClock.elapsedRealtime(); val o = offen?.get()
+        if (a.isFinishing || a.isDestroyed || name == letztes && j - wann < 450 || o != null && o !== this && o.a === a && o.name == name && o.d.isShowing) return this; letztes = name; wann = j; d.show(); offen = java.lang.ref.WeakReference(this); return this }
+    private companion object { var letztes = ""; var wann = 0L; var offen: java.lang.ref.WeakReference<Blatt>? = null }          // ein Doppeltipp soll nicht zwei Blätter übereinander öffnen, auch wenn das Handy gerade lahmt
     fun zeile(bild: Int, s: String, info: String = "", an: Boolean = false, bleibt: Boolean = false, tipp: () -> Unit): Blatt { inhalt.addView(a.menueZeile(bild, s, info, an) { if (!bleibt) zu(); tipp() }); return this }
     fun dazu(v: View, rand: Int = 20): Blatt { inhalt.addView(v, lp(VOLL, SOVIEL, l = a.dp(rand), r = a.dp(rand), o = a.dp(4), u = a.dp(4))); return this }
 }

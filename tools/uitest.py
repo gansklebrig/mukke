@@ -130,7 +130,7 @@ def fehlbedienung():
     # Doppeltipp auf Titel, Menü und Album
     n = len(echos()); m = finde("Morgenrot von Klickgans")
     if pruefe("Titel für die Fehlbedienung da", bool(m)): x, y = mitte(m); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(3); g = sum("Spielt Morgenrot" in e for e in echos()[n:]); pruefe("Doppeltipp startet den Titel nur einmal", g == 1, str(g))
-    klick("Mehr"); zurueck(); m = finde("Mehr"); x, y = mitte(m); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(1.5); zurueck(); time.sleep(1); pruefe("Doppeltipp öffnet nur ein Menü", bool(finde("Sortieren"))); heil("Doppeltippen ohne Absturz", n)
+    klick("Mehr"); zurueck(); m = finde("Mehr"); x, y = mitte(m); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(2.5); zurueck(); time.sleep(1); x = baum(); pruefe("Doppeltipp öffnet nur ein Menü", bool(finde("Sortieren", x))) or ("Album öffnen" in x and zurueck()); heil("Doppeltippen ohne Absturz", n)
     # Warteschlange von Hand gebaut, dann versehentlich anderen Titel gestartet
     for s in ("Abendnebel von Flächenreh", "Teil eins von Flächenreh"):
         m = finde(s); x, y = mitte(m); adb(f"input swipe 150 {y} 850 {y} 220"); time.sleep(1.2)

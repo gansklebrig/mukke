@@ -1,1 +1,2 @@
 Sperrbildschirm neu: vier riesige Tasten (Play, Herz, zurück, vor) füllen fast den ganzen Bildschirm, oben Titel und Balken, dahinter dein Hintergrundbild. Sie erscheinen jetzt auch, wenn die Musik gerade auf Pause ist. Unter Einstellungen › Sperrbildschirm › „Ansehen“ kannst du sie ausprobieren, ohne zu sperren. „Einmal tippen genügt“ ist jetzt ganz schwarz, auch oben.
+ Außerdem behoben: Ein schneller Doppeltipp konnte ein Menü zweimal öffnen.
