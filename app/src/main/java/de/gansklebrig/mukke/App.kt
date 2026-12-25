@@ -12,7 +12,7 @@ import java.util.concurrent.ThreadFactory
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        ctx = this
+        ctx = this; da = true
         Absturz.einrichten(this)
         im { Updater.aufraeumen(this) }
         Sperre.an(this)
@@ -21,6 +21,8 @@ class App : Application() {
 
     companion object {
         lateinit var ctx: Context; private set
+        /** true, sobald [ctx] steht – Inhalte-Anbieter gibt es schon etwas früher */
+        @Volatile var da = false; private set
         val haupt = Handler(Looper.getMainLooper())
         private fun faeden(name: String, n: Int, prio: Int) = Executors.newFixedThreadPool(n, ThreadFactory { r -> Thread({ android.os.Process.setThreadPriority(prio); r.run() }, name).apply { isDaemon = true } })
         private val allgemein = faeden("mukke-arbeit", 4, android.os.Process.THREAD_PRIORITY_BACKGROUND)

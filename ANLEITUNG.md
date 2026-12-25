@@ -151,3 +151,6 @@ Android Auto zeigt Apps von außerhalb des Play Stores erst nach einem Schalter:
 - Zum Heimserver und zu Laufwerken geht es ohne `https://` nur im eigenen Netz oder über Tailscale.
 - Updates werden nur angenommen, wenn sie mit dem festen Schlüssel unterschrieben sind. Darum das GitHub-Konto mit Zwei-Faktor-Anmeldung schützen.
 - Der Heimserver sollte nicht direkt aus dem Internet erreichbar sein (keine Portfreigabe im Router).
+
+## Musik für Videos (Piks)
+Die Bilder-App Piks zeigt unter „Musik wählen“ einen Reiter „Bandcamp“. Dort stehen die Lieder aus deiner Sammlung in Mukke. Du musst dafür nichts einstellen; nur Piks darf darauf zugreifen.

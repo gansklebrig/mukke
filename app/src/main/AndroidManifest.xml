@@ -26,6 +26,7 @@
 
     <queries>
         <package android:name="de.eq.app" />
+        <package android:name="de.gansklebrig.piks" />
         <intent><action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" /></intent>
     </queries>
 
@@ -108,6 +109,12 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Lieder für die Bilder-App „Piks“; prüft selbst die Unterschrift des Fragenden, siehe Freigabe.kt -->
+        <provider
+            android:name=".Freigabe"
+            android:authorities="de.gansklebrig.mukke.musik"
+            android:exported="true" />
 
         <receiver
             android:name=".KnopfEmpfang"
