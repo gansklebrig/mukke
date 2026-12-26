@@ -311,7 +311,9 @@ def mehr_tasten(wo, alle=False):
     vor = [q[:2] for q in z]; falsch = []
     for name, o, (a, b) in (z if alle else [z[0], z[len(z) // 2], z[-1]] if z else []):
         adb(f"input tap {a} {b}"); time.sleep(0.9); w = menue_von(); (w != name) and falsch.append((name, w)); w and zurueck()
-    nach = [q[:2] for q in titelzeilen(baum())]; pruefe(f"{wo}: Mehr öffnet immer das richtige Menü", len(z) > 4 and not falsch, f"{len(z)} Zeilen, falsch: {falsch}"); pruefe(f"{wo}: dabei springt nichts", nach == vor, f"{vor[:2]} → {nach[:2]}" if nach != vor else "")
+    nach = [q[:2] for q in titelzeilen(baum())]
+    if not nach: time.sleep(1.5); nach = [q[:2] for q in titelzeilen(baum())]      # das Auslesen klappt gleich nach dem Schließen nicht immer
+    pruefe(f"{wo}: Mehr öffnet immer das richtige Menü", len(z) > 4 and not falsch, f"{len(z)} Zeilen, falsch: {falsch}"); pruefe(f"{wo}: dabei springt nichts", nach == vor, f"{vor[:2]} → {nach[:2]}" if nach != vor else "")
     gut = 0; info = []
     for i in range(4):
         adb("input swipe 1015 1500 1015 1150 200" if i % 2 == 0 else "input swipe 540 1150 540 1400 200"); g = griff()
@@ -348,7 +350,7 @@ def rundgang(kennung, dichte, tief=True):
     q = dict(rollen=False, versuche=2); f = lambda n: (foto(f"{kennung}_{n}"), zu_klein(f"{kennung} {n}", dichte))
     frisch(); klick("Start", 1, **q); f("start"); klick("Musik", 1.5, **q); klick("Alben", 1.5, **q); f("alben"); klick("Titel", 1.5, **q); f("titel"); m = finde("Mehr"); m and tippe(m); time.sleep(1); f("menue"); zurueck(); klick("Künstler", 1.2, **q); f("kuenstler"); klick("Kiste", 2, **q); f("kiste"); klick("Listen", 1.2, **q); f("listen"); klick("Meine Hörzeit", 1.2); f("hoerzeit"); zurueck()
     klick("Musik", 1, **q); klick("Alben", 1.5, **q); m = teil("Testalbum von"); 
-    if not m: klick("Suchen", 1.5, **q); adb("input text testalbum"); time.sleep(2); f("suche"); adb("input keyevent 111"); time.sleep(1); m = teil("Testalbum von")
+    if not m: klick("Suchen", 1.5, **q); adb("input text testalbum"); time.sleep(2); f("suche"); kennung == "quer" and pruefe("quer: Suche bleibt beim Tippen sichtbar", bool(finde("testalbum"))); adb("input keyevent 111"); time.sleep(1); m = teil("Testalbum von")
     if m: a, b, c, d = map(int, m.groups()); adb(f"input tap {a + 60} {b + 60}"); time.sleep(1.5); f("album"); zurueck()
     zurueck(); klick("Laufender Titel", 1.5, **q); f("spieler"); x = baum(); fehlt = [s for s in ("Stelle im Titel", "Voriger Titel", "Nächster Titel", "Equalizer", "Schlange") if not finde(s, x, letzte=True)]; pruefe(f"{kennung}: alle Tasten im Spieler zu sehen", not fehlt or kennung == "quer", str(fehlt))
     for s, n in (("Equalizer", "klang"), ("Übergang", "uebergang"), ("Schlafen", "schlafen"), ("Anlage", "anlage")):

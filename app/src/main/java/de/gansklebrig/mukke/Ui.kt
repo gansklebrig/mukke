@@ -196,7 +196,7 @@ fun Context.menueZeile(bild: Int, s: String, info: String = "", an: Boolean = fa
 
 /** Quer legt die Tastatur sonst ein weißes Eingabefeld über die ganze App. */
 const val OHNE_VOLLBILD = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
-fun Context.feld(wert: String, hinweis: String, art: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply { imeOptions = OHNE_VOLLBILD; setText(wert); hint = hinweis; setHintTextColor(0xFF6E6656.toInt()); setTextColor(F.TEXT); textSize = 16f; isSingleLine = true; inputType = art; imeOptions = EditorInfo.IME_ACTION_DONE
+fun Context.feld(wert: String, hinweis: String, art: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply { setText(wert); hint = hinweis; setHintTextColor(0xFF6E6656.toInt()); setTextColor(F.TEXT); textSize = 16f; isSingleLine = true; inputType = art; imeOptions = EditorInfo.IME_ACTION_DONE or OHNE_VOLLBILD
     background = flaeche(F.FLAECHE2, dp(12).toFloat(), F.LINIE, dp(1)); setPadding(dp(14), dp(13), dp(14), dp(13)); highlightColor = 0x55C9A961; if (android.os.Build.VERSION.SDK_INT >= 29) textCursorDrawable = GradientDrawable().apply { setColor(F.GOLD); setSize(dp(2), 0) } }
 
 fun Activity.frage(titel: String, info: String, ja: String, dann: () -> Unit) { val b = Blatt(this, titel, info); b.dazu(waagrecht().apply { addView(knopf("Abbrechen") { b.zu() }, lp(0, SOVIEL, 1f, r = dp(8))); addView(knopf(ja, true) { b.zu(); dann() }, lp(0, SOVIEL, 1f)) }); b.zeigen() }
