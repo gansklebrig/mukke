@@ -481,7 +481,7 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
     private val ebenen = Array(3) { q -> val m = 1.8f; android.graphics.Bitmap.createBitmap((wo.width() * m).toInt(), (wo.height() * m).toInt(), android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = Canvas(b); c.scale(m, m); c.translate(62f, 0f); val x = Paint(Paint.ANTI_ALIAS_FLAG)
         if (q < 2) { x.color = if (q == 0) 0xFFB8441F.toInt() else 0xFF7A2418.toInt(); c.drawPath(fern[q], x) } else { x.shader = LinearGradient(0f, yT, 0f, yB, 0xFF3A1210.toInt(), 0xFF140807.toInt(), Shader.TileMode.CLAMP); c.drawPath(duene, x) } } }
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = min(13f, voll / n * 0.44f).coerceAtLeast(9f) }
-    override fun malen(c: Canvas, t: Float) { grund(c, himmel); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
+    override fun malen(c: Canvas, t: Float) { c.drawColor(0xFF7A2418.toInt()); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
         c.drawCircle(sx, sy, 58f, fuellen(0x30FFF0C8)); c.drawCircle(sx, sy, 38f, fuellen(0xFFFFEBC0.toInt()))
         for (q in 0..1) { c.save(); c.translate(sin(t * 0.25f + q) * 14, (1 - ein(t, 0.1f + q * 0.15f, 1.4f)) * 160); c.drawBitmap(ebenen[q], null, wo, blatt); c.restore() }
         c.save(); c.translate(0f, (1 - e) * (h - yT)); c.drawBitmap(ebenen[2], null, wo, blatt); c.restore()
