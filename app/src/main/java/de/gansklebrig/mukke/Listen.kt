@@ -27,6 +27,7 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
 fun plattenMenue(a: MainActivity, p: Platte) { val b = Blatt(a, p.haupt.name, p.haupt.kuenstler); b.zeile(R.drawable.i_play, "Abspielen") { spielePlatte(a, p) }.zeile(R.drawable.i_schlange, "Als Nächstes spielen") { spielePlatte(a, p) { a.sp.alsNaechstes(it) } }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { spielePlatte(a, p) { a.sp.ansEnde(it) } }.zeile(if (a.bib.istHerz(p)) R.drawable.i_herz_voll else R.drawable.i_herz, if (a.bib.istHerz(p)) "Kein Lieblingsalbum mehr" else "Lieblingsalbum") { a.bib.herz(p) }.zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { spielePlatte(a, p) { inListe(a, it) } }
     if (p.alle.any { it.quelle != Quelle.LOKAL }) b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { App.lader.album(p); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_blende, "Anhören lassen", "Tempo, Tonart und kluge Übergänge für dieses Album") { spielePlatte(a, p) { anhoeren(a, it) } }
+    b.zeile(R.drawable.i_wuerfel, "Genre festlegen", "für „Nach Genre mischen“") { stilBlatt(a, p) }
     p.alle.firstOrNull { it.seite.startsWith("http") }?.let { x -> b.zeile(R.drawable.i_teilen, "Bandcamp-Link teilen") { teilen(a, x.name, x.seite) } }; b.zeigen() }
 /** Titel ausdrücklich analysieren lassen. Was nicht auf dem Handy liegt, holt Mukke dafür im WLAN, mit dem Schalter auch mobil. */
 fun anhoeren(a: MainActivity, l: List<Titel>) { val n = App.analyse.wuenschen(l)

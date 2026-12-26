@@ -259,9 +259,25 @@ class StartSeite(a: MainActivity) : Seite(a) {
         // die Auswahl bleibt ein paar Stunden dieselbe, sonst stünde bei jedem Zurückkommen etwas anderes da
         val nachName = a.bib.platten.associateBy { it.haupt.schluessel }; var lange = langeWahl.mapNotNull { nachName[it] }
         if (lange.size < 6 || System.currentTimeMillis() - langeZeit > 6 * 3600_000L) { lange = a.bib.platten.sortedBy { z[normTitel(it.haupt.name)] ?: 0 }.take(80).shuffled().take(14); langeWahl = lange.map { it.haupt.schluessel }; langeZeit = System.currentTimeMillis() }
-        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key }
+        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.filter { g -> Stile.ALLE.none { normName(it.name) == normName(g) } }.take(10); stilZahl = a.bib.stile().mapValues { it.value.size }
         App.oben { holt = false; zeigen(zuletzt, neu, langeJetzt, genres, nachDatum); auffrischen() } } }
     @Volatile private var bcNeu = listOf<BcNeu>()
+    // ---- Genre-Knöpfe: Favoriten vorn, dann nach Nutzung. Umsortiert wird nur, wenn gerade niemand hinsieht ----
+    @Volatile private var stilZahl = mapOf<String, Int>(); private var stilFolge = listOf<String>(); private var stilNamen = listOf<String>(); private var stilZeit = 0L
+    private fun stilOrdnen(namen: List<String>): List<String> { val j = android.os.SystemClock.elapsedRealtime()
+        if (stilFolge.isEmpty() || j - stilZeit > 30 * 60_000L) { stilFolge = Stile.ordnen(namen, a.e.stilFavoriten.split('\n'), Stile.nutzung(a.e.stilNutzung)); stilZeit = j } else if (namen != stilNamen) stilFolge = stilFolge.filter { it in namen } + namen.filter { it !in stilFolge }
+        stilNamen = namen; return stilFolge }
+    private fun stilKnopf(n: String): View { val s = Stile.von(n) != null; val da = !s || (stilZahl[n] ?: 0) > 0; val fav = n in a.e.stilFavoriten.split('\n')
+        return a.chip(n, false) { if (!da) a.sp.hinweis("Zu „$n“ kennt Mukke noch nichts. Im Menü eines Albums geht „Genre festlegen“") else { a.e.stilNutzung = Stile.gezaehlt(a.e.stilNutzung, n); mischen(a, n, if (s) "stil:$n" else "genre:$n") } }.apply { tag = n; minHeight = a.dp(44); if (!da) setTextColor(0xFF6E6656.toInt())
+            val b = if (n == "Flow") R.drawable.i_wuerfel else if (fav) R.drawable.i_herz_voll else 0
+            if (b != 0) { val d = a.getDrawable(b)!!.mutate(); d.setTint(F.GOLD); d.setBounds(0, 0, a.dp(17), a.dp(17)); setCompoundDrawablesRelative(d, null, if (b != R.drawable.i_herz_voll && fav) a.getDrawable(R.drawable.i_herz_voll)!!.mutate().also { it.setTint(F.GOLD); it.setBounds(0, 0, a.dp(13), a.dp(13)) } else null, null); compoundDrawablePadding = a.dp(7) }
+            contentDescription = n + if (fav) ", Favorit" else ""
+            setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); stilFavorit(n); true } } }
+    private fun stilFavorit(n: String) { val war = a.e.stilFavoriten; val l = war.split('\n').filter { it.isNotEmpty() }; val an = n !in l; a.e.stilFavoriten = (if (an) listOf(n) + l else l - n).joinToString("\n"); val folge = stilFolge
+        // der neue Favorit rückt sofort nach vorn; was gerade zu sehen ist, bleibt durch stelleHalten() stehen
+        fun neu() { stand = ""; auffrischen() }
+        stilFolge = if (an) listOf(n) + folge.filter { it != n } else folge; beruehrt = "genres"; neu()
+        a.sp.hinweis(if (an) "„$n“ ist jetzt Favorit und steht vorn" else "„$n“ ist kein Favorit mehr") { a.e.stilFavoriten = war; stilFolge = folge; neu() } }
     private var langeWahl = listOf<String>(); private var langeZeit = 0L; private var herzStand = listOf<String>()
 
     private fun zeigen(zuletzt: List<Platte>, neu: List<Platte>, lange: List<Platte>, genres: List<String>, sammlung: List<Platte>) {
@@ -288,7 +304,8 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover("lieblinge", lieb)) }
         if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover("zuletzt", zuletzt)) }
         if (neu.size > 2 && zuletzt.isNotEmpty()) teil("neu", platten(neu)) { addView(ueberschrift(a, "Neu dabei")); addView(cover("neu", neu)) }
-        if (genres.size > 1) teil("genres", genres.joinToString("|")) { addView(ueberschrift(a, "Nach Genre mischen")); addView(a.reihe(genres.map { g -> a.chip(g, false) { mischen(a, g, "genre:$g") }.apply { tag = g } }, 20)) }
+        if (a.bib.platten.isNotEmpty()) { val l = stilOrdnen(Stile.ALLE.map { it.name } + genres)
+            teil("genres", l.joinToString("|") { "$it${(stilZahl[it] ?: 1) > 0}" } + a.e.stilFavoriten) { addView(ueberschrift(a, "Nach Genre mischen", "Alle") { a.auf(StilSeite(a)) }); addView(a.reihe(l.map { stilKnopf(it) }, 20)) } }
         if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover("lange", lange)) }
         if (sammlung.isNotEmpty()) teil("sammlung", "") { addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") }) }
         // eigene Reihenfolge; die Sammlung steht immer unten, weil ihr Raster dort weitergeht
@@ -326,6 +343,20 @@ class StartOrdnenSeite(a: MainActivity) : Seite(a) {
     private fun zeigen(n: String) { val (z, t) = zeilen[n]!!; val aus = n in weg(); t.setTextColor(if (aus) 0xFF6E6656.toInt() else F.TEXT); val name = START_REIHEN.toMap()[n]; t.text = if (aus) "$name · ausgeblendet" else name; z.contentDescription = "$name, ${if (aus) "ausgeblendet" else "sichtbar"}" }
     private fun schieben(n: String, um: Int) { val i = folge.indexOf(n); val j = i + um; if (j !in folge.indices) return; folge = folge.toMutableList().apply { add(j, removeAt(i)) }; a.e.startFolge = folge.joinToString(","); val z = zeilen[n]!!.first; s.removeView(z); s.addView(z, j); z.translationY = -um * z.height.toFloat(); z.animate().translationY(0f).setDuration(140).start() }
 }
+
+/** Alle Genre-Knöpfe mit dem, was dahintersteckt: zum Nachsehen und Berichtigen. */
+class StilSeite(a: MainActivity) : Seite(a) {
+    private val s = a.senkrecht().apply { setPadding(0, 0, 0, a.dp(24)) }; private var stand = ""
+    override fun bauen(): View = a.senkrecht(kopfzeile(a, "Nach Genre mischen", true), a.text("Zugeordnet wird nach den Schlagworten der Alben, dazu Tempo und Lautstärke. Passt etwas nicht: im Menü des Albums „Genre festlegen“. Auf „Start“ macht gedrückt halten einen Knopf zum Favoriten.", 13f, F.MATT).apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(10)); setLineSpacing(0f, 1.2f) }).apply { addView(android.widget.ScrollView(a).apply { addView(s); isVerticalScrollBarEnabled = false }, lp(VOLL, 0, 1f)) }
+    override fun auffrischen() { App.im { val z = a.bib.stile().mapValues { it.value.size }; val ohne = a.bib.alben.values.count { it.quelle == Quelle.BANDCAMP && it.id !in a.bib.marken }; App.oben { val n = "$z$ohne"; if (n == stand) return@oben; stand = n; s.removeAllViews()
+        for (x in Stile.ALLE) { val c = z[x.name] ?: 0; s.addView(a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; addView(a.menueZeile(0, x.name, if (c == 0) "noch nichts" else if (c == 1) "1 Titel" else "$c Titel") { a.auf(TitelSeite(a, x.name) { a.bib.stile()[x.name] ?: emptyList() }) }, lp(0, SOVIEL, 1f)); if (c > 0) addView(a.bild(R.drawable.i_play, "${x.name} mischen", F.GOLD) { mischen(a, x.name, "stil:${x.name}") }, lp(a.dp(48), a.dp(48), r = a.dp(12))) }) }
+        if (ohne > 0) s.addView(a.text("Bei $ohne Bandcamp-Alben fehlen noch die Schlagworte. Mukke holt sie im WLAN nach und nach, solange die App läuft.", 13f, F.MATT).apply { setPadding(a.dp(20), a.dp(16), a.dp(20), 0); setLineSpacing(0f, 1.2f) }) } } }
+}
+/** Von Hand zuordnen; gilt für das ganze Album, egal aus welcher Quelle. */
+fun stilBlatt(a: MainActivity, p: Platte) { val k = p.haupt.schluessel; App.im { val da = a.bib.stile().filterValues { l -> l.any { t -> p.alle.any { it.id == t.albumId } } }.keys; App.oben { val b = Blatt(a, "Genre festlegen", "${p.haupt.name}: Für welche Genre-Knöpfe soll das Album dabei sein?")
+    for (x in Stile.ALLE) b.inhalt.addView(schalter(a, x.name, "", x.name in da) { an -> a.e.stilVonHand = Stile.vonHandSetzen(a.e.stilVonHand, k, x.name, an) })
+    if (Stile.vonHand(a.e.stilVonHand)[k] != null) b.zeile(R.drawable.i_neu, "Wieder automatisch zuordnen") { for (x in Stile.ALLE) a.e.stilVonHand = Stile.vonHandSetzen(a.e.stilVonHand, k, x.name, null); a.bib.melden(); a.sp.hinweis("Wird wieder automatisch zugeordnet") }
+    b.zeigen() } } }
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }
     App.im { val l = try { Dienst.liste(w) } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Geht gerade nicht") }; return@im }; App.oben { if (l.isEmpty()) a.sp.hinweis(if (w.startsWith("mix") || w == "passend" || w == "handpan") "Dafür kennt Mukke noch zu wenige Titel – die Analyse läuft im Hintergrund" else "Da ist noch nichts drin") else a.sp.spiele(l) } } }

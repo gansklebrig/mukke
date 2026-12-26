@@ -222,6 +222,7 @@ class Dienst : MediaBrowserService() {
             w == "passend" -> App.spieler.titel?.let { Mischung.passendZu(it, b.sichtbar(emptySet())) { i -> b.angaben(i) } } ?: emptyList()
             w == "handpan" -> { val t = App.einst.handpan; b.sichtbar(emptySet()).filter { x -> tonAbstand(t, b.angaben(x.id)?.tonart ?: "") <= 1 }.shuffled().take(80) }
             w.startsWith("mix:") -> { val s = Mischung.STIMMUNGEN.first { it.name == w.substring(4) }; Mischung.flussOrdnen(b.sichtbar(emptySet()).filter { s.passt(it, b.angaben(it.id)) }.shuffled().take(60), { b.angaben(it) }) }
+            w.startsWith("stil:") -> b.stilMix(w.substring(5))
             w.startsWith("genre:") -> Mischung.flussOrdnen(b.sichtbar(emptySet()).filter { it.genre.equals(w.substring(6), true) }.shuffled().take(80), { b.angaben(it) })
             w.startsWith("liste:") -> b.listen.firstOrNull { it.id == w.substring(6).toLongOrNull() }?.let { b.finden(it.titel) } ?: emptyList()
             w.startsWith("album:") -> b.platten.firstOrNull { p -> p.alle.any { it.id == w.substring(6) } }?.let { titelHolen(it) } ?: emptyList()

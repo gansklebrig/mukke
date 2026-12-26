@@ -100,7 +100,7 @@ class Zugaenge {
         Thread({
             var pech = 0
             try {
-                for (a in App.bib.alben.values.filter { it.quelle == Quelle.BANDCAMP && !it.titelDa && it.seite.isNotEmpty() }.sortedByDescending { it.hinzu }) {
+                for (a in App.bib.alben.values.filter { it.quelle == Quelle.BANDCAMP && (!it.titelDa || it.id !in App.bib.marken) && it.seite.isNotEmpty() }.sortedWith(compareBy({ it.titelDa }, { -it.hinzu }))) {
                     if (!wlan() || !e.bcIndex || pech >= 4) break
                     try { albumLaden(a); pech = 0 } catch (_: Exception) { pech++ }
                     Thread.sleep(4000L + pech * 20000)

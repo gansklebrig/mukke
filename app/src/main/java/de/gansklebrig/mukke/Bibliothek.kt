@@ -74,6 +74,23 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun titelVon(a: Album): List<Titel> = jeAlbum[a.id] ?: emptyList()
     /** Titel einer Platte: beste Quelle, die schon Titel hat; vollständigere Fassung gewinnt. */
     fun titelVon(p: Platte): List<Titel> = p.alle.map { titelVon(it) }.filter { it.isNotEmpty() }.let { l -> val max = l.maxOfOrNull { it.size } ?: 0; l.firstOrNull { it.size >= max * 0.9 } ?: emptyList() }
+    // ---- Genre-Knöpfe ----
+    private var stilVon: List<Any> = emptyList(); private var stilZeit = 0L; private var stilMap: Map<String, List<Titel>> = emptyMap(); private var stilMarken: Map<String, List<String>> = emptyMap()
+    /** Titel je Genre-Knopf (Hintergrund). Neu gerechnet wird nur, wenn sich der Bestand oder die Zuordnung geändert hat, sonst alle zehn Minuten (neue Analysen). */
+    @Synchronized fun stile(): Map<String, List<Titel>> {
+        val von = listOf(titel, marken, platten, App.einst.stilVonHand); val j = android.os.SystemClock.elapsedRealtime()
+        if (stilVon.size == von.size && von.indices.all { von[it] === stilVon[it] || it == 3 && von[it] == stilVon[it] } && j - stilZeit < 600_000) return stilMap
+        // dieselbe Platte aus mehreren Quellen teilt sich die Schlagworte: So weiß auch die Datei auf dem Handy, was Bandcamp weiß
+        val m = HashMap<String, List<String>>(); val hand = Stile.vonHand(App.einst.stilVonHand); val handJe = HashMap<String, Map<String, Boolean>>()
+        for (p in platten) { val w = p.alle.flatMap { (marken[it.id] ?: emptyList()) + it.genre }.filter { it.isNotEmpty() }.distinct(); val h = hand[p.haupt.schluessel]; for (a in p.alle) { m[a.id] = w; if (h != null) handJe[a.id] = h } }
+        stilMarken = m; val o = HashMap<String, ArrayList<Titel>>()
+        for (t in sichtbar(emptySet())) for (s in Stile.zuordnen(stilFrage(t), handJe[t.albumId] ?: emptyMap())) o.getOrPut(s) { ArrayList() } += t
+        stilMap = o; stilVon = von; stilZeit = j; return o
+    }
+    private fun stilFrage(t: Titel) = StilFrage((stilMarken[t.albumId] ?: emptyList()) + t.genre, t.name, angaben(t.id))
+    /** Ein frischer Mix zu einem Genre-Knopf (Hintergrund). */
+    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val l = stile()[name] ?: return emptyList(); val m = Stile.ziehen(s, l, { stilFrage(it) }, 60)
+        return if (name == "Sleep") Stile.schlafOrdnen(m) { angaben(it) } else Mischung.flussOrdnen(m, { angaben(it) }) }
     fun platteVon(t: Titel): Platte? = platten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 
