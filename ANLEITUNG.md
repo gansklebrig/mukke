@@ -153,7 +153,7 @@ Android Auto zeigt Apps von außerhalb des Play Stores erst nach einem Schalter:
 **Listen › +**: „Vom Zynthian holen“ übernimmt Playlists und lädt fehlende Titel. Im Menü einer Playlist: „Zum Zynthian schicken“. Der Taschen-DJ holt sie dann von dort. Hat der Zynthian eine PIN, geht nur der Weg über „Als Datei sichern (M3U)“.
 
 ## Widgets
-**Einstellungen › Bedienung › Widget auf den Startbildschirm legen**, oder lange auf den Startbildschirm drücken. Die linke Taste ist frei belegbar. Playlists legst du über ihr Menü auf das große Widget.
+**Einstellungen › Bedienung › Widget auf den Startbildschirm legen**, oder lange auf den Startbildschirm drücken. Die linke Taste ist frei belegbar. Playlists legst du über ihr Menü auf das große Widget. Unter „Durchsichtigkeit der Widgets“ stellst du Fläche und Rahmen einzeln ein, von deckend bis unsichtbar. Das große Widget lässt sich bis auf zwei Reihen zusammenschieben: gedrückt halten, dann am Rand ziehen.
 
 ## Sicherheit
 - Passwörter liegen verschlüsselt auf dem Handy. Bandcamp- und Microsoft-Passwörter sieht Mukke nie.
