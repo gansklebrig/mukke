@@ -495,8 +495,8 @@ class KuenstlerSeite(a: MainActivity, private val name: String) : Seite(a) {
 }
 
 /** Titelliste mit Namen: Playlist, Favoriten, Genre, Zuletzt … */
-class TitelSeite(a: MainActivity, private val name: String, private val pl: Playliste? = null, private val holen: () -> List<Titel>) : Seite(a), TitelSicht {
-    private var bearbeiten = false; private val info = a.text("", 13f, F.MATT); private var kopf: LinearLayout? = null; private lateinit var sicht: ListView
+class TitelSeite(a: MainActivity, private val name: String, private val pl: Playliste? = null, private val passtDazu: Boolean = pl != null, private val holen: () -> List<Titel>) : Seite(a), TitelSicht {
+    private var dazu: PasstDazu? = null; private var bearbeiten = false; private val info = a.text("", 13f, F.MATT); private var kopf: LinearLayout? = null; private lateinit var sicht: ListView
     private val liste = TitelListe(a) { t, i -> titelMenue(a, t, if (pl != null && pl.herkunft == "eigen") ({ entfernen(i) }) else null) }
     private fun jetzt() = pl?.let { p -> a.bib.listen.firstOrNull { it.id == p.id } }
     /** Merkt sich, dass diese Playlist gespielt wurde – oft gespielte rücken nach oben. */
@@ -506,9 +506,10 @@ class TitelSeite(a: MainActivity, private val name: String, private val pl: Play
         kopf = kopfzeile(a, name, true, *r.toTypedArray())
         sicht = listenSicht(a).apply { isFastScrollEnabled = true; adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (!liste.tipp(i)) { gezaehlt(); a.sp.spiele(liste.l, i) } }; setOnItemLongClickListener { _, _, i, _ -> liste.lang(i); true } }
         if (pl?.herkunft == "eigen") ziehbar(a, sicht, liste) { von, nach -> jetzt()?.let { p -> val ids = p.titel.toMutableList(); if (von in ids.indices && nach in ids.indices) { ids.add(nach, ids.removeAt(von)); a.bib.listeSetzen(p, ids) } } }
+        if (passtDazu) dazu = PasstDazu(a, sicht, liste, pl?.id)
         return a.senkrecht(kopf!!, a.waagrecht().apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(12)); addView(a.knopf("Abspielen", true, R.drawable.i_play) { gezaehlt(); a.sp.spiele(liste.l) }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("Gemischt", bild = R.drawable.i_zufall) { gezaehlt(); a.sp.spiele(liste.l, 0, true) }, lp(0, SOVIEL, 1f)) }, info.apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }
     override fun spielerNeu() = liste.notifyDataSetChanged()
-    override fun auffrischen() { jetzt()?.let { p -> kopf?.findViewWithTag<TextView>("titel")?.text = p.name }; App.im { val l = holen(); App.oben { liste.setzen(l); info.text = "${l.size} Titel · ${dauerText(l.sumOf { it.dauerMs })}" + (l.count { a.bib.istOffline(it) }.let { if (it in 1 until l.size) " · $it offline" else if (it == l.size && it > 0) " · alles offline" else "" }) } } }
+    override fun auffrischen() { jetzt()?.let { p -> kopf?.findViewWithTag<TextView>("titel")?.text = p.name }; App.im { val l = holen(); App.oben { dazu?.setzen(l) ?: liste.setzen(l); info.text = "${l.size} Titel · ${dauerText(l.sumOf { it.dauerMs })}" + (l.count { a.bib.istOffline(it) }.let { if (it in 1 until l.size) " · $it offline" else if (it == l.size && it > 0) " · alles offline" else "" }) } } }
 }
 
 /** Zeilen am Griff verschieben. */
@@ -517,7 +518,7 @@ fun ziehbar(a: MainActivity, sicht: ListView, liste: TitelListe, verschieben: (I
     var von = -1; var zeile: View? = null
     liste.ziehen = { z, i -> von = i; zeile = z; z.alpha = 0.6f; z.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); sicht.requestDisallowInterceptTouchEvent(true) }
     sicht.setOnTouchListener { _, e -> if (von < 0) false else { when (e.actionMasked) {
-        MotionEvent.ACTION_MOVE -> { if (e.y < a.dp(50)) sicht.smoothScrollBy(-a.dp(40), 60) else if (e.y > sicht.height - a.dp(50)) sicht.smoothScrollBy(a.dp(40), 60); val z = sicht.pointToPosition(a.dp(40), e.y.toInt()); if (z != AbsListView.INVALID_POSITION && z != von) { verschieben(von, z); von = z; zeile?.alpha = 1f; sicht.post { zeile = sicht.getChildAt(von - sicht.firstVisiblePosition); zeile?.alpha = 0.6f } } }
+        MotionEvent.ACTION_MOVE -> { if (e.y < a.dp(50)) sicht.smoothScrollBy(-a.dp(40), 60) else if (e.y > sicht.height - a.dp(50)) sicht.smoothScrollBy(a.dp(40), 60); val z = sicht.pointToPosition(a.dp(40), e.y.toInt()); if (z in liste.l.indices && z != von) { verschieben(von, z); von = z; zeile?.alpha = 1f; sicht.post { zeile = sicht.getChildAt(von - sicht.firstVisiblePosition); zeile?.alpha = 0.6f } } }
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { zeile?.alpha = 1f; for (k in 0 until sicht.childCount) sicht.getChildAt(k).alpha = 1f; von = -1 } }; true } }
 }
 
