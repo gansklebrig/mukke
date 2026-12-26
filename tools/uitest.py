@@ -333,6 +333,12 @@ def schnell(wo, bild=False):
         s = 1 if b > a else -1; adb("'" + f"input swipe 540 1250 540 1290 150; input motionevent DOWN 1050 {a}; sleep 0.15; " + "; ".join(f"input motionevent MOVE 1050 {y}" for y in list(range(a + 40 * s, b, 90 * s)) + [b]) + "'"); f and foto(f); adb(f"input motionevent UP 1050 {b}"); time.sleep(0.5)
     vor = baum(); g = wach() or g; zieh(g, 1250, bild and "schnell_" + bild); mitte_ = baum(); g = wach() or 1250; zieh(g, 2300); unten = baum(); foto("schnell_unten"); g = wach(); g and zieh(g, 100); oben = baum()
     n = lambda x: [d or t for t, d, k, b in knoten(x) if " von " in d or "-Band" in t]; pruefe(f"{wo}: Schnell durch die ganze Liste und zurück", n(mitte_) != n(vor) and n(unten) != n(mitte_) and n(oben) != n(unten) and bool(g), f"{n(vor)[:1]} → {n(mitte_)[:1]} → {n(unten)[-1:]} → {n(oben)[:1]}"); return n(unten), n(oben)
+def stelle_bleibt():
+    """Tief ins Raster blättern, ein Album öffnen, zurück: Alles muss stehen, wo es war."""
+    adb("input swipe 540 1700 540 700 900"); time.sleep(1.5); adb("input swipe 540 1700 540 700 900"); time.sleep(2.5)
+    l = lambda: [(d, b[1]) for t, d, k, b in knoten(baum()) if " von " in d and "Platte" in d and 700 < b[1] < 2000]; vor = l(); foto("raster_vorher")
+    if not pruefe("Alben: tief geblättert", bool(vor), str(vor)): return
+    adb(f"input tap 300 {vor[0][1] + 150}"); time.sleep(2); foto("raster_album"); drin = l(); zurueck(); time.sleep(1.5); nach = l(); foto("raster_nachher"); pruefe("Alben: Stelle bleibt nach dem Zurück", vor == nach and drin != vor, f"{vor[:2]} → {nach[:2]}")
 def zu_klein(wo, dichte):
     """Berührflächen unter 44 dp – angeschnittene am Rand einer Liste zählen nicht."""
     k = list(knoten(baum())); l = [(d or t, round((b[2] - b[0]) / dichte), round((b[3] - b[1]) / dichte)) for t, d, kl, b in k if kl and b[3] > b[1] and 200 < b[1] and b[3] < 1950 and b[0] > 0 and b[2] < 1080 and (b[2] - b[0] < 43.5 * dichte or b[3] - b[1] < 43.5 * dichte)]
@@ -353,7 +359,7 @@ def bedienung():
     if not pruefe("Lange Bibliothek angelegt", bool(viele())): return
     n = len(echos())
     klick("Musik"); klick("Titel"); time.sleep(1.5); mehr_tasten("Musik › Titel", alle=True); e = schnell("Musik › Titel", "titel"); e and pruefe("Schnellblättern erreicht wirklich Ende und Anfang", "Z-St" in str(e[0]) and "A-St" in str(e[1]), f"{e[0][-1:]} {e[1][:1]}")
-    klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); schnell("Musik › Alben", "alben"); klick("Sortieren"); klick("Neueste zuerst")
+    klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); schnell("Musik › Alben", "alben"); stelle_bleibt(); klick("Sortieren"); klick("Neueste zuerst")
     klick("Listen"); klick("Auf dem Handy"); time.sleep(1.5); mehr_tasten("Auf dem Handy")
     # Aus einer langen Auswahl eine eigene Playlist: dort liegt neben Mehr auch noch der Griff zum Verschieben
     m = teil("-St"); tippe(m, lang=True); time.sleep(1); klick("Alle", 0.8); klick("Playlist", 1.2, letzte=True); klick("Neue Playlist"); time.sleep(1); adb("input text Lang"); klick("Fertig", 2); zurueck(); klick("Listen"); klick("Lang"); time.sleep(1.5); foto("playlist_lang"); mehr_tasten("Eigene Playlist")

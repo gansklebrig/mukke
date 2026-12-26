@@ -39,7 +39,7 @@ abstract class Seite(val a: MainActivity) {
 }
 
 class MainActivity : Activity() {
-    private lateinit var inhalt: FrameLayout; private lateinit var leiste: LinearLayout; private lateinit var rahmen: FrameLayout; private lateinit var saeule: LinearLayout
+    private lateinit var inhalt: FrameLayout; private lateinit var leiste: LinearLayout; private lateinit var rahmen: FrameLayout; private lateinit var saeule: LinearLayout; private lateinit var fuss: LinearLayout
     private lateinit var mini: Mini
     private val haupt = LinkedHashMap<String, Seite>(); private var tab = ""
     private val stapel = ArrayList<Seite>()
@@ -59,7 +59,8 @@ class MainActivity : Activity() {
             addView(ImageView(context).apply { setImageResource(b) }, lp(dp(24), dp(24))); addView(passend(n, 11f, F.TEXT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { zuTab(k) } }, lp(0, dp(60), 1f))
         leiste.addView(senkrecht().apply { gravity = Gravity.CENTER; tag = "suche"; background = tippbar(null, dp(28).toFloat()); contentDescription = "Suche"; isFocusable = true
             addView(ImageView(context).apply { setImageResource(R.drawable.i_suche); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(passend("Suche", 11f, F.MATT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { if (oben() !is SuchSeite) auf(SuchSeite(this@MainActivity)) } }, lp(0, dp(60), 1f))
-        saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(mini.v); addView(leiste) }
+        fuss = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(mini.v); addView(leiste) }; fussStellen()
+        saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(fuss, lp(VOLL, SOVIEL)) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
         setContentView(rahmen)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
@@ -102,7 +103,10 @@ class MainActivity : Activity() {
     // Der zweite Tipp eines Doppeltipps soll nicht die Taste treffen, die gerade erst unter dem Finger erschienen ist
     private var schluckt = false
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) schluckt = android.os.SystemClock.elapsedRealtime() - aufZeit < 250; return schluckt || super.dispatchTouchEvent(e) }
-    override fun onConfigurationChanged(k: android.content.res.Configuration) { super.onConfigurationChanged(k); val alt = spielerSeite ?: return
+    /** Quer ist die Höhe knapp: Dort stehen Mini-Spieler und Leiste nebeneinander statt übereinander. */
+    private fun fussStellen() { val k = resources.configuration; val quer = k.screenWidthDp > k.screenHeightDp && k.screenHeightDp < 520; fuss.orientation = if (quer) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        for (x in listOf(mini.v, leiste)) x.layoutParams = if (quer) lp(0, SOVIEL, 1f) else lp(VOLL, SOVIEL) }
+    override fun onConfigurationChanged(k: android.content.res.Configuration) { super.onConfigurationChanged(k); fussStellen(); val alt = spielerSeite ?: return
         if (alt.passtNicht()) { spielerSeite = null; alt.ende(); rahmen.removeView(alt.v); spielerAuf(false); spielerSeite?.wieVorher(alt); meldeFeld?.bringToFront() } }
     fun auf(s: Seite) { val j = android.os.SystemClock.elapsedRealtime(); if (stapel.lastOrNull()?.javaClass == s.javaClass && j - aufZeit < 450) return; aufZeit = j; tastaturWeg(); if (spielerSeite != null) spielerZu(); stapel += s; tausch(s, 1) }
 
@@ -136,7 +140,7 @@ class MainActivity : Activity() {
                 setOnClickListener { val t = meldeTat; meldeTat = null; rahmen.removeCallbacks(meldeWeg); meldeFeld?.visibility = View.GONE; t?.invoke() } }.also { addView(it) }
             rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); meldeFeld = this }
         // im Spieler oben, sonst lägen sechs Sekunden lang die Tasten darunter; auf den Seiten über Mini-Spieler und Leiste
-        val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + (if (mini.v.visibility == View.VISIBLE) mini.v.height else 0) + (if (leiste.visibility == View.VISIBLE) leiste.height else 0)) }; f.requestLayout()
+        val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + fuss.height) }; f.requestLayout()
         meldeText?.text = s; meldeTat = rueck; meldeKnopf?.visibility = if (rueck != null) View.VISIBLE else View.GONE
         f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck != null) 6000 else 2300)
     }
