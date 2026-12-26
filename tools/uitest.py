@@ -27,7 +27,7 @@ def pruefe(name, ok, info=""):
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
 TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern"], "3": ["bedienung", "rueckblick"]}
-NUR = TEILE.get(os.environ.get("TEIL", "1")) or [x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else []
+NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
     offen.append((name, ok, info)); print(("OK     " if ok else "OFFEN  ") + name + (" – " + info if info else ""), flush=True); return ok
@@ -691,7 +691,7 @@ def main():
         m = teil("Auch über mobile Daten anhören")
         if m: break
         adb("input swipe 540 1500 540 1000 400"); time.sleep(1)
-    if pruefe("Schalter für mobile Daten da", bool(m)): tippe(m); time.sleep(1); foto("mobil_schalter"); pruefe("Mit Schalter wird auch mobil angehört", bool(warte("Analyse Zweitlied", 60, n)), " | ".join(echos()[n:][-3:]) + " " + adb("dumpsys connectivity | grep -m1 'Active default'").strip())
+    if pruefe("Schalter für mobile Daten da", bool(m)): tippe(m); time.sleep(1); foto("mobil_schalter"); ok = bool(warte("Analyse Zweitlied", 60, n)); netz = adb("dumpsys connectivity | grep -m1 'Active default'").strip(); (merke if not ok and "none" in netz else pruefe)("Mit Schalter wird auch mobil angehört", ok, " | ".join(echos()[n:][-3:]) + " " + netz)      # ohne jedes Mobilnetz im Emulator nicht prüfbar
     zurueck(); wlan(); start()
     klick("Musik"); klick("Alben"); time.sleep(1); n4 = len(echos()); klick("Aus dem Netz von Netzdachs"); time.sleep(1.5); foto("server_album"); klick("Abspielen"); pruefe("Streamen vom Heimserver", bool(warte("Spielt Serverlied", 15, n4)) and bool(warte("Analyse Serverlied", 30, n4)), " | ".join(echos()[-4:]))
     klick("Lieblingsalbum"); klick("Offline"); pruefe("Album heruntergeladen", bool(warte("Geladen Netzdachs", 30, n4))); time.sleep(4); pruefe("Dateien liegen im Musik-Ordner", adb("'ls /sdcard/Music/Mukke/Netzdachs/*/ | wc -l'").strip() == "2", adb("'ls -R /sdcard/Music/Mukke'").replace("\n", " ")); foto("offline"); zurueck()
