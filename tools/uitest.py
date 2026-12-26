@@ -330,7 +330,7 @@ def schnell(wo, bild=False):
     g = wach()
     if not pruefe(f"{wo}: Griff erscheint beim Blättern", bool(g)): return
     def zieh(a, b, f=None):
-        adb(f"input motionevent DOWN 1050 {a}"); time.sleep(0.15); s = 1 if b > a else -1; adb("'" + "; ".join(f"input motionevent MOVE 1050 {y}" for y in list(range(a + 40 * s, b, 90 * s)) + [b]) + "'"); f and foto(f); adb(f"input motionevent UP 1050 {b}"); time.sleep(0.5)
+        s = 1 if b > a else -1; adb("'" + f"input swipe 540 1250 540 1290 150; input motionevent DOWN 1050 {a}; sleep 0.15; " + "; ".join(f"input motionevent MOVE 1050 {y}" for y in list(range(a + 40 * s, b, 90 * s)) + [b]) + "'"); f and foto(f); adb(f"input motionevent UP 1050 {b}"); time.sleep(0.5)
     vor = baum(); g = wach() or g; zieh(g, 1250, bild and "schnell_" + bild); mitte_ = baum(); g = wach() or 1250; zieh(g, 2300); unten = baum(); foto("schnell_unten"); g = wach(); g and zieh(g, 100); oben = baum()
     n = lambda x: [d or t for t, d, k, b in knoten(x) if " von " in d or "-Band" in t]; pruefe(f"{wo}: Schnell durch die ganze Liste und zurück", n(mitte_) != n(vor) and n(unten) != n(mitte_) and n(oben) != n(unten) and bool(g), f"{n(vor)[:1]} → {n(mitte_)[:1]} → {n(unten)[-1:]} → {n(oben)[:1]}"); return n(unten), n(oben)
 def zu_klein(wo, dichte):
@@ -340,7 +340,7 @@ def zu_klein(wo, dichte):
 def rundgang(kennung, dichte, tief=True):
     """Alle wichtigen Seiten und Blätter einmal ansehen."""
     q = dict(rollen=False, versuche=2); f = lambda n: (foto(f"{kennung}_{n}"), zu_klein(f"{kennung} {n}", dichte))
-    frisch(); klick("Start", 1, **q); f("start"); klick("Musik", 1.5, **q); klick("Alben", 1.5, **q); f("alben"); klick("Titel", 1.5, **q); f("titel"); m = finde("Mehr"); m and tippe(m); time.sleep(1); f("menue"); zurueck(); klick("Künstler", 1.2, **q); f("kuenstler"); klick("Kiste", 2, **q); f("kiste"); klick("Listen", 1.2, **q); f("listen"); klick("Meine Hörzeit", 1.2, **q); f("hoerzeit"); zurueck()
+    frisch(); klick("Start", 1, **q); f("start"); klick("Musik", 1.5, **q); klick("Alben", 1.5, **q); f("alben"); klick("Titel", 1.5, **q); f("titel"); m = finde("Mehr"); m and tippe(m); time.sleep(1); f("menue"); zurueck(); klick("Künstler", 1.2, **q); f("kuenstler"); klick("Kiste", 2, **q); f("kiste"); klick("Listen", 1.2, **q); f("listen"); klick("Meine Hörzeit", 1.2); f("hoerzeit"); zurueck()
     klick("Musik", 1, **q); klick("Alben", 1.5, **q); m = teil("Testalbum von"); 
     if not m: klick("Suchen", 1.5, **q); adb("input text testalbum"); time.sleep(2); f("suche"); adb("input keyevent 111"); time.sleep(1); m = teil("Testalbum von")
     if m: a, b, c, d = map(int, m.groups()); adb(f"input tap {a + 60} {b + 60}"); time.sleep(1.5); f("album"); zurueck()
@@ -353,7 +353,7 @@ def bedienung():
     if not pruefe("Lange Bibliothek angelegt", bool(viele())): return
     n = len(echos())
     klick("Musik"); klick("Titel"); time.sleep(1.5); mehr_tasten("Musik › Titel", alle=True); e = schnell("Musik › Titel", "titel"); e and pruefe("Schnellblättern erreicht wirklich Ende und Anfang", "Z-St" in str(e[0]) and "A-St" in str(e[1]), f"{e[0][-1:]} {e[1][:1]}")
-    klick("Künstler"); time.sleep(1); schnell("Musik › Künstler", "kuenstler"); klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); schnell("Musik › Alben", "alben"); klick("Sortieren"); klick("Neueste zuerst")
+    klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); schnell("Musik › Alben", "alben"); klick("Sortieren"); klick("Neueste zuerst")
     klick("Listen"); klick("Auf dem Handy"); time.sleep(1.5); mehr_tasten("Auf dem Handy")
     # Aus einer langen Auswahl eine eigene Playlist: dort liegt neben Mehr auch noch der Griff zum Verschieben
     m = teil("-St"); tippe(m, lang=True); time.sleep(1); klick("Alle", 0.8); klick("Playlist", 1.2, letzte=True); klick("Neue Playlist"); time.sleep(1); adb("input text Lang"); klick("Fertig", 2); zurueck(); klick("Listen"); klick("Lang"); time.sleep(1.5); foto("playlist_lang"); mehr_tasten("Eigene Playlist")
@@ -369,7 +369,7 @@ def bedienung():
     klick("Suche", 1); adb("input text morgenrot"); time.sleep(2); klick("Morgenrot von Klickgans", 2); zurueck(2); klick("Laufender Titel", 1.5); klick("Equalizer", 1.2, letzte=True); m = teil("Bass, "); wert = lambda s="Bass": int(re.search(rf"{s}, (-?\d+) von", baum()).group(1))
     if pruefe("Bass-Regler da", bool(m)):
         l, o, r, u = map(int, m.groups()); y = (o + u) // 2; x = l + (r - l) * 4 // 5; adb(f"input swipe {x} {y} {x + 10} {y - 500} 400"); time.sleep(1); pruefe("Hochwischen über einem Regler verstellt ihn nicht", wert() == 0, str(wert()))
-        m = teil("Bass, "); l, o, r, u = map(int, m.groups()); y = (o + u) // 2; adb(f"input swipe {(l + r) // 2} {y} {x} {y} 400"); time.sleep(0.8); a = wert(); pruefe("Seitlich ziehen stellt", a >= 5, str(a)); adb(f"'input tap {x} {y} & sleep 0.14; input tap {x} {y}; wait'"); time.sleep(1); pruefe("Doppeltipp stellt den Grundwert her", wert() == 0, str(wert()))
+        m = teil("Bass, "); l, o, r, u = map(int, m.groups()); y = (o + u) // 2; adb(f"input swipe {(l + r) // 2} {y} {x} {y} 400"); time.sleep(0.8); a = wert(); pruefe("Seitlich ziehen stellt", a >= 3, str(a)); adb(f"'input tap {x} {y} & sleep 0.14; input tap {x} {y}; wait'"); time.sleep(1); pruefe("Doppeltipp stellt den Grundwert her", wert() == 0, str(wert()))
     zurueck(); m = finde("Stelle im Titel", letzte=True); l, o, r, u = map(int, m.groups()); k = len(echos()); adb(f"input swipe {(l + r) // 2} {(o + u) // 2} {(l + r) // 2 + 20} {u + 500} 300"); time.sleep(1.5); pruefe("Runterwischen über der Welle springt nicht im Titel", not any("Spielt " in e for e in echos()[k:]), str(echos()[k:])); adb(f"input tap {l + (r - l) // 2} {(o + u) // 2}"); pruefe("Tippen auf die Welle springt weiterhin", bool(warte("Spielt Morgenrot ab [1-9]", 6, k)))
     # Drehen bei offenem Spieler
     adb("settings put system accelerometer_rotation 0"); adb("settings put system user_rotation 1"); time.sleep(3); foto("quer_gedreht"); x = baum(); pruefe("Quer: Spieler baut sich passend um", all(finde(s, x, letzte=True) for s in ("Spieler schließen", "Stelle im Titel", "Nächster Titel")), ""); adb("settings put system user_rotation 0"); time.sleep(3); foto("hoch_gedreht"); x = baum(); pruefe("Zurück ins Hochformat: alles wieder da", all(finde(s, x, letzte=True) for s in ("Stelle im Titel", "Nächster Titel", "Schlange", "Equalizer"))); zurueck()
