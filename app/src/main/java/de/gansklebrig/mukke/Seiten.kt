@@ -259,15 +259,17 @@ class StartSeite(a: MainActivity) : Seite(a) {
         // die Auswahl bleibt ein paar Stunden dieselbe, sonst stünde bei jedem Zurückkommen etwas anderes da
         val nachName = a.bib.platten.associateBy { it.haupt.schluessel }; var lange = langeWahl.mapNotNull { nachName[it] }
         if (lange.size < 6 || System.currentTimeMillis() - langeZeit > 6 * 3600_000L) { lange = a.bib.platten.sortedBy { z[normTitel(it.haupt.name)] ?: 0 }.take(80).shuffled().take(14); langeWahl = lange.map { it.haupt.schluessel }; langeZeit = System.currentTimeMillis() }
-        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key }
+        saison = rueckblickSaison(); val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.take(14).map { it.key }
         App.oben { holt = false; zeigen(zuletzt, neu, langeJetzt, genres, nachDatum); auffrischen() } } }
-    @Volatile private var bcNeu = listOf<BcNeu>()
+    @Volatile private var bcNeu = listOf<BcNeu>(); @Volatile private var saison: Triple<String, Long, Long>? = null
     private var langeWahl = listOf<String>(); private var langeZeit = 0L; private var herzStand = listOf<String>()
 
     private fun zeigen(zuletzt: List<Platte>, neu: List<Platte>, lange: List<Platte>, genres: List<String>, sammlung: List<Platte>) {
         val t = ArrayList<Triple<String, String, () -> LinearLayout>>()
         fun teil(name: String, inhalt: String, bauen: LinearLayout.() -> Unit) { t += Triple(name, inhalt) { a.senkrecht().apply(bauen) } }
         fun platten(l: List<Platte>) = l.joinToString("|") { p -> p.alle.joinToString(",") { it.id } + p.cover + a.bib.istHerz(p) }
+        // nur im Dezember und Januar, wenn genug lief
+        saison?.let { z -> teil("rueckblick", z.first) { addView(ueberschrift(a, "Rückblick")); addView(karte(R.drawable.i_platte, "Dein Rückblick ${z.first}", "Tippen und zurücklehnen") { rueckblickStarten(a, z) }) } }
         if (a.bib.platten.isNotEmpty()) teil("jetzt", "${a.bib.favoriten.isNotEmpty()}|${a.e.handpan.isNotEmpty()}") {
             addView(ueberschrift(a, "Für jetzt"))
             val c = arrayListOf<View>(a.knopf("Zufallsalbum", true, R.drawable.i_wuerfel) { mischen(a, "Zufallsalbum", "zufallsalbum") })
@@ -301,7 +303,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
 }
 
 /** Reihen auf „Start“ in der üblichen Folge. */
-val START_REIHEN = listOf("jetzt" to "Für jetzt", "playlists" to "Playlists", "weiter" to "Weiterhören", "bcneu" to "Neu auf Bandcamp", "lieblinge" to "Lieblingsalben", "zuletzt" to "Zuletzt gehört", "neu" to "Neu dabei", "genres" to "Nach Genre mischen", "lange" to "Lange nicht gehört")
+val START_REIHEN = listOf("rueckblick" to "Rückblick", "jetzt" to "Für jetzt", "playlists" to "Playlists", "weiter" to "Weiterhören", "bcneu" to "Neu auf Bandcamp", "lieblinge" to "Lieblingsalben", "zuletzt" to "Zuletzt gehört", "neu" to "Neu dabei", "genres" to "Nach Genre mischen", "lange" to "Lange nicht gehört")
 
 /** Eine Veröffentlichung, die noch nicht in der Sammlung ist: tippen öffnet sie bei Bandcamp, dort lässt sie sich anhören und kaufen. */
 private fun bcKachel(a: MainActivity, n: BcNeu): View { val b = a.dp(142); val r = a.dp(6); val zukunft = n.datum * 1000 > System.currentTimeMillis()

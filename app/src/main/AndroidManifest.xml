@@ -82,6 +82,13 @@
             android:taskAffinity=""
             android:theme="@style/Sperre" />
 
+        <activity
+            android:name=".RueckblickActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait" />
+
         <service
             android:name=".Dienst"
             android:exported="true"

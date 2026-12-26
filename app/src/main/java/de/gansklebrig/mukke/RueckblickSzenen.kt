@@ -54,7 +54,7 @@ private fun viele(n: Int, eins: String, mehr: String) = if (n == 1) "1 $eins" el
 internal class Bild(val b: Bitmap) { val q = min(b.width, b.height); val aus = Rect((b.width - q) / 2, (b.height - q) / 2, (b.width + q) / 2, (b.height + q) / 2) }
 
 /** Alles, was die Szenen brauchen. [schrift] = wie viel größer kleine Texte sein sollen. */
-internal class RbDaten(val r: Rueckblick, val wand: List<Bild>, val held: Bild, val lied: Bild, val alben: List<Bild>, val welle: ByteArray, val preis: Int, val handpan: String, val schrift: Float, val jetzt: Long)
+internal class RbDaten(val r: Rueckblick, val wand: List<Bild>, val held: Bild, val lied: Bild, val alben: List<Bild>, val welle: ByteArray, var preis: Int, val handpan: String, val schrift: Float, val jetzt: Long)
 
 /** Text, einmal umbrochen und eingepasst: erst kleiner, dann mit „…“, nie über den Rand. */
 internal class Satz(text: String, groesse: Float, private val breite: Float, schrift: Typeface = Typeface.DEFAULT, max: Int = 1, val farbe: Int = Rf.KNOCHEN, private val lage: Paint.Align = Paint.Align.LEFT, private val abstand: Float = 1.3f, eng: Float = 0f, kleinst: Float = 0.5f) {
@@ -66,8 +66,10 @@ internal class Satz(text: String, groesse: Float, private val breite: Float, sch
     val gross get() = p.textSize
     val hoehe: Float get() = if (zeilen.isEmpty()) 0f else zh * (zeilen.size - 1) + gross * 1.12f
     val weite: Float = zeilen.maxOfOrNull { p.measureText(it) } ?: 0f
-    private fun brechen(s: String, g: Float, hart: Boolean): List<String> { p.textSize = g; val o = ArrayList<String>(); var z = ""
-        for (w0 in s.trim().split(Regex("\\s+|(?<=\\p{L}[-–/])(?=\\p{L})")).filter { it.isNotEmpty() }) { var w = w0; val v = if (z.isEmpty()) w else if (z.last() in "-–/" && !s.contains("$z $w") && !s.contains(z.takeLast(4) + " " + w)) z + w else "$z $w"
+    private fun brechen(ganz: String, g: Float, hart: Boolean): List<String> { p.textSize = g; return ganz.replace(PAAR, "$1\u00A0$2").split('\n').flatMap { absatz(it, hart) } }
+    private companion object { /** „26 %“ und „8 Std“ bleiben beisammen. */ val PAAR = Regex("(\\d) (Std|Min|%|€|BPM|Uhr|US-Cent)"); val LUECKE = Regex("\\s+|(?<=\\p{L}[-–/])(?=\\p{L})") }
+    private fun absatz(s: String, hart: Boolean): List<String> { val o = ArrayList<String>(); var z = ""
+        for (w0 in s.trim().split(LUECKE).filter { it.isNotEmpty() }) { var w = w0; val v = if (z.isEmpty()) w else if (z.last() in "-–/" && !s.contains("$z $w") && !s.contains(z.takeLast(4) + " " + w)) z + w else "$z $w"
             if (p.measureText(v) <= breite || z.isEmpty() && !hart) { z = v; continue }
             if (z.isNotEmpty()) o += z
             if (hart) while (p.measureText(w) > breite && w.length > 1) { var n = w.length - 1; while (n > 1 && p.measureText(w.substring(0, n)) > breite) n--; o += w.substring(0, n); w = w.substring(n) }
@@ -116,10 +118,12 @@ internal abstract class Szene(val d: RbDaten, val h: Float, val oben: Float, val
     protected fun etikett(b: Bild, radius: Float) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = BitmapShader(b.b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setTranslate(-b.b.width / 2f, -b.b.height / 2f); postScale(2 * radius / b.q, 2 * radius / b.q) }) } }
 }
 
+/** Bauplan einer Szene: Höhe, oberer und unterer Rand für den Inhalt. [knopf] = unten braucht es Platz für Knöpfe. */
+internal class SzBau(val knopf: Boolean, val f: (Float, Float, Float) -> Szene)
 /** Alle Szenen, zu denen es genug zu erzählen gibt. Was leer oder peinlich wäre, fehlt einfach. */
-internal fun rbSzenen(d: RbDaten): List<(Float, Float, Float) -> Szene> { val r = d.r; val o = ArrayList<(Float, Float, Float) -> Szene>()
-    fun wenn(b: Boolean, f: (Float, Float, Float) -> Szene) { if (b) o += f }
-    wenn(true) { h, a, u -> SzAuftakt(d, h, a, u) }
+internal fun rbSzenen(d: RbDaten): List<SzBau> { val r = d.r; val o = ArrayList<SzBau>()
+    fun wenn(b: Boolean, knopf: Boolean = false, f: (Float, Float, Float) -> Szene) { if (b) o += SzBau(knopf, f) }
+    wenn(true, true) { h, a, u -> SzAuftakt(d, h, a, u) }
     wenn(r.minuten >= 1) { h, a, u -> SzMinuten(d, h, a, u) }
     wenn(r.sek >= 1800) { h, a, u -> SzUhr(d, h, a, u) }
     wenn(r.tage.size >= 3) { h, a, u -> SzKalender(d, h, a, u) }
@@ -131,11 +135,11 @@ internal fun rbSzenen(d: RbDaten): List<(Float, Float, Float) -> Szene> { val r 
     wenn(r.tonarten.size >= 3 && r.bpm > 0) { h, a, u -> SzKlang(d, h, a, u) }
     wenn(SzRekorde.kacheln(r).size >= 2) { h, a, u -> SzRekorde(d, h, a, u) }
     wenn(r.kaeufeGesamt >= 3 && r.kaeufeJeJahr.isNotEmpty()) { h, a, u -> SzSammlung(d, h, a, u) }
-    wenn(r.kaeufeGesamt >= 1 && r.streams >= 10) { h, a, u -> SzMuenzen(d, h, a, u) }
-    wenn(r.kaeufeGesamt >= 1) { h, a, u -> SzPunkte(d, h, a, u) }
+    wenn(r.kaeufeGesamt >= 1 && r.streams >= 10, true) { h, a, u -> SzMuenzen(d, h, a, u) }
+    wenn(r.kaeufeGesamt >= 1, true) { h, a, u -> SzPunkte(d, h, a, u) }
     wenn(SzDuenen.kurve(d).first.count { it > 0 } >= 3) { h, a, u -> SzDuenen(d, h, a, u) }
     wenn(r.sek >= 3600) { h, a, u -> SzTyp(d, h, a, u) }
-    wenn(true) { h, a, u -> SzSchluss(d, h, a, u) }
+    wenn(true, true) { h, a, u -> SzSchluss(d, h, a, u) }
     return o }
 
 // ------------------------------------------------------------------ 1 Auftakt: die eigene Plattenwand zieht vorbei
@@ -144,15 +148,15 @@ internal class SzAuftakt(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     private val jahr = r.titel.length == 4 && r.titel.all { it.isDigit() }
     private val vor = klein("Dein Rückblick", Rf.KNOCHEN, 1, g = 20f, schrift = Rf.KLAR)
     private val gross = Satz(r.titel, if (jahr) 150f else 74f, voll + 8, if (jahr) Rf.BLOCK else Rf.SCHMAL, 3, Rf.GOLD, abstand = 0.92f, eng = if (jahr) -0.05f else -0.01f)
-    private val nach = Satz("Nichts gemietet. Alles deins.", 25f, voll, Rf.KURSIV, 2, Rf.KNOCHEN)
+    private val nach = Satz("Nichts gemietet.\nAlles deins.", 27f, voll, Rf.KURSIV, 2, Rf.KNOCHEN)
     override val sagt = "Dein Rückblick: ${r.titel}. Nichts gemietet. Alles deins."
     private val yN = u - 14 - nach.hoehe; private val yG = yN - 14 - gross.hoehe; private val yV = yG - 8 - vor.hoehe
-    private val dunkel = verlauf(yV - 260, yV + 40, deck(Rf.NACHT, 0f), deck(Rf.NACHT, 0.55f), Rf.NACHT); private val decke = verlauf(0f, o + 60, deck(Rf.NACHT, 0.85f), deck(Rf.NACHT, 0f))
+    private val dunkel = verlauf(yV - 190, yV + 40, deck(Rf.NACHT, 0f), deck(Rf.NACHT, 0.55f), Rf.NACHT); private val decke = verlauf(0f, o + 60, deck(Rf.NACHT, 0.85f), deck(Rf.NACHT, 0f))
     override fun malen(c: Canvas, t: Float) { c.drawColor(Rf.NACHT); val s = 104f; val g = 7f; val n = d.wand.size
         c.save(); c.translate(RB / 2, h * 0.34f); c.rotate(-13f); val zoom = 1.25f - 0.25f * ein(t, 0f, 2.2f); c.scale(zoom, zoom); val weit = s + g; val reihen = (h / weit / 2).toInt() + 2
         for (z in -reihen..reihen) { val weg = (t * 15f + 400f) * (if (z and 1 == 0) 1 else -1) + z * 37f; val erst = Math.floor(((-RB * 0.85f - weg) / weit).toDouble()).toInt(); val a = ein(t, 0.05f * (z + reihen), 0.9f)
             var i = erst; while (i * weit + weg < RB * 0.85f) { val k = Math.floorMod(i + z * 5, n); bild(c, d.wand[k], i * weit + weg, z * weit - s / 2, s, a); i++ } }
-        c.restore(); grund(c, decke); c.drawRect(0f, yV - 260, RB, h, dunkel)
+        c.restore(); grund(c, decke); c.drawRect(0f, yV - 190, RB, h, dunkel)
         vor.malen(c, rand, yV, ein(t, 0.5f)); gross.steigen(c, rand - 5, yG, t, 0.7f); nach.malen(c, rand, yN, ein(t, 1.7f, 1.2f)) }
 }
 
@@ -186,7 +190,7 @@ internal class SzMinuten(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
 internal class SzUhr(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o, u) {
     override val name = "Tagesuhr"
     private val st = r.spitzeStunde; private val mx = max(1, r.stunden.max()); private val wmx = max(1, r.wochentage.max())
-    private val kopf = kopf("Wann du hörst"); private val gross = Satz("$st Uhr", 60f, 116f, Rf.BLOCK, 1, Rf.KNOCHEN, Paint.Align.CENTER, eng = -0.03f)
+    private val kopf = kopf("Wann du hörst"); private val gross = Satz("$st Uhr", 60f, 98f, Rf.BLOCK, 1, Rf.KNOCHEN, Paint.Align.CENTER, eng = -0.03f)
     private val satz = Satz(when (st) { in 5..9 -> "Musik ist dein Frühstück."; in 10..13 -> "Vormittags läuft es am besten."; in 14..17 -> "Der Nachmittag gehört der Musik."; in 18..21 -> "Feierabend heißt Musik an."; else -> "Wenn andere schlafen, hörst du Musik." }, 27f, voll, Rf.SCHMAL, 2, Rf.BERNSTEIN, abstand = 1.08f)
     private val unter = klein("Am meisten zwischen $st und ${(st + 1) % 24} Uhr, und am liebsten am ${Rf.TAGE[r.spitzeTag]}.", max = 2)
     override val sagt = "Wann du hörst: am meisten zwischen $st und ${(st + 1) % 24} Uhr, am liebsten am ${Rf.TAGE[r.spitzeTag]}."
@@ -224,7 +228,7 @@ internal class SzKalender(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h
         if (letzt.toEpochDay() - erst.toEpochDay() <= 62) { val ab = erst.toEpochDay() - (erst.dayOfWeek.value - 1); val wochen = ((letzt.toEpochDay() - ab) / 7 + 1).toInt(); val w = (voll - 34) / 7; val hh = min(w, (platz - 18) / wochen); gr = min(w, hh) / 2 - 2
             for (i in 0..6) worte += Triple(listOf("M", "D", "M", "D", "F", "S", "S")[i], rand + 34 + (i + 0.5f) * w, yR + 8); var mon = 0
             for (k in 0 until wochen * 7) { val t = ab + k; val z = k / 7; val y = yR + 18 + (z + 0.5f) * hh; val l = LocalDate.ofEpochDay(t); if (k % 7 == 0 && l.plusDays(6).monthValue != mon) { mon = l.plusDays(6).monthValue; worte += Triple(Rf.MONATE[mon - 1].take(3), rand + 10, y + 4) }; punkte += Punkt(rand + 34 + (k % 7 + 0.5f) * w, y, t, tage[t] ?: 0, z * 0.12f + (k % 7) * 0.03f) }
-        } else { val mE = maxOf(erst.withDayOfMonth(1), letzt.withDayOfMonth(1).minusMonths(11)); val n = ((letzt.year - mE.year) * 12 + letzt.monthValue - mE.monthValue) + 1; val w = (voll - 30) / 31; val hh = min(34f, platz / n); gr = min(w * 0.95f, hh / 2 - 1)
+        } else { val mE = maxOf(erst.withDayOfMonth(1), letzt.withDayOfMonth(1).minusMonths(11)); val n = ((letzt.year - mE.year) * 12 + letzt.monthValue - mE.monthValue) + 1; val w = (voll - 30) / 31; val hh = min(39f, platz / n); gr = min(w * 0.95f, hh / 2 - 1)
             for (m in 0 until n) { val a = mE.plusMonths(m.toLong()); val y = yR + (m + 0.5f) * hh; worte += Triple(Rf.MONATE[a.monthValue - 1].take(3), rand + 10, y + 4); for (t in 0 until a.lengthOfMonth()) { val e = a.toEpochDay() + t; punkte += Punkt(rand + 34 + (t + 0.5f) * w, y, e, tage[e] ?: 0, m * 0.11f + t * 0.012f) } } } }
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = 12f; color = 0xFF6B5638.toInt() }
     private val papier = verlauf(0f, h, 0xFFF6EEDD.toInt(), 0xFFE8D9BC.toInt())
@@ -246,7 +250,9 @@ internal class SzKuenstler(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, 
     private val farben = intArrayOf(Rf.GOLD, Rf.BERNSTEIN, Rf.GLUT, Rf.KUPFER, 0xFF7A1B24.toInt()); private val tinte = intArrayOf(Rf.NACHT, Rf.NACHT, Rf.NACHT, Rf.NACHT, Rf.KNOCHEN)
     private val yA = drunter + 4; private val yE = u - 14 - unter.hoehe; private val teil = (yE - yA) / (l.size + 0.6f)
     private val hoehen = FloatArray(l.size) { if (it == 0) teil * 1.6f else teil }
-    private inner class Band(val i: Int) { val x = l[i]; private val g = if (i == 0) 46f else 31f; private fun s(f: Int) = Satz(x.name, min(g, hoehen[i] * 0.46f), 262f, Rf.SCHMAL, if (i == 0) 2 else 1, f, abstand = 0.98f, eng = -0.01f, kleinst = 0.42f); val drin = s(tinte[i]); val draus = s(farben[i].let { if (i == 4) 0xFFC24A4A.toInt() else it })
+    private inner class Band(val i: Int) { val x = l[i]; private val g = if (i == 0) 46f else 31f; private fun s(f: Int): Satz { fun mit(q: Float) = Satz(x.name, q, 262f, Rf.SCHMAL, 2, f, abstand = 0.98f, eng = -0.01f, kleinst = 0.6f)
+            val hh = hoehen[i] - 24 * d.schrift; val a = mit(min(g, hoehen[i] * 0.46f)); return if (a.hoehe > hh) mit(hh / 2.15f) else a }
+        val drin = s(tinte[i]); val draus = s(farben[i].let { if (i == 4) 0xFFC24A4A.toInt() else it })
         val zD = klein(Rueckblick.dauer(x.sek), deck(tinte[i], 0.75f), 1, 262f, g = 13f); val zA = klein(Rueckblick.dauer(x.sek), deck(Rf.KNOCHEN, 0.7f), 1, 262f, g = 13f); val nr = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Rf.BLOCK; textSize = min(40f, hoehen[i] * 0.6f); textAlign = Paint.Align.CENTER } }
     private val baender = l.indices.map { Band(it) }
     override fun malen(c: Canvas, t: Float) { c.drawColor(Rf.NACHT); kopf.malen(c, rand, oben + 8, ein(t, 0f)); var y = yA
@@ -267,7 +273,7 @@ internal class SzHeld(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o,
     private val wer = Satz(x.name, 74f, voll + 6, Rf.SCHMAL, 3, Rf.NACHT, abstand = 0.94f, eng = -0.02f, kleinst = 0.4f)
     private val wie = klein("${Rueckblick.dauer(x.sek)} zusammen verbracht" + (if (teil in 1..99) ". Das sind $teil % deiner ganzen Hörzeit." else "."), Rf.NACHT, 2, g = 17f, schrift = Rf.KLAR)
     override val sagt = "Deine Nummer 1: ${x.name}, ${Rueckblick.dauer(x.sek)}, $teil Prozent deiner Hörzeit."
-    private val yW = u - 8 - wie.hoehe; private val yN = yW - 14 - wer.hoehe; private val platte = min(212f, (yN - 6 - (o + 40)) / 2 + 26); private val px = RB - platte + 62; private val py = yN - 4 - platte
+    private val yW = u - 8 - wie.hoehe; private val yN = yW - 14 - wer.hoehe; private val platte = min(246f, (yN - 4 - (o + 38)) / 2); private val px = RB - platte * 0.6f; private val py = yN - 4 - platte
     private val label = etikett(d.held, platte * 0.36f); private val boden = verlauf(0f, h, 0xFFE6C878.toInt(), 0xFFC79A3E.toInt())
     private val glanz = Path().apply { for (w in floatArrayOf(-52f, 128f)) { moveTo(0f, 0f); for (k in 0..6) { val a = (w + k * 4.5f) * PI.toFloat() / 180; lineTo(cos(a) * platte * 0.97f, sin(a) * platte * 0.97f) }; close() } }
     override fun malen(c: Canvas, t: Float) { grund(c, boden); val e = ein(t, 0.1f, 1.3f)
@@ -285,7 +291,7 @@ internal class SzLied(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o,
     private val liste = rest.mapIndexed { i, y -> Triple(klein("${i + 2}", deck(Rf.KNOCHEN, 0.6f), 1, 20f, g = 14.5f), klein("${y.name} · ${y.wer}", Rf.KNOCHEN, 1, voll - 78, g = 14.5f), klein("${y.mal}×", Rf.BERNSTEIN, 1, 50f, Paint.Align.RIGHT, 14.5f)) }
     override val sagt = "Dein Lied: „${x.name}“ von ${x.wer}, ${mal(x.mal)} gehört." + if (rest.isEmpty()) "" else " Danach: " + rest.joinToString(", ") { it.name }
     private val zh = 24f * d.schrift; private val yL = u - 4 - rest.size * zh; private val yW = yL - (if (rest.isEmpty()) 4 else 16) - wer.hoehe; private val yT = yW - 4 - lied.hoehe
-    private val aussen = min(172f, (yT - 10 - (o + 40)) / 2); private val mitte = yT - 10 - aussen; private val innen = aussen * 0.56f; private val cover = etikett(d.lied, innen - 8)
+    private val aussen = min(172f, (yT - 10 - (o + 40)) / 2); private val mitte = (yT - 10 + o + 44) / 2; private val innen = aussen * 0.56f; private val cover = etikett(d.lied, innen - 8)
     private val n = 132; private val strahl = FloatArray(n) { i -> val w = d.welle; if (w.isEmpty()) -1f else { var m = 0; val a = i * w.size / n; for (k in a..max(a, (i + 1) * w.size / n - 1)) m = max(m, abs(w[min(k, w.size - 1)].toInt())); m / 127f } }.also { a -> val m = a.max(); if (m > 0) for (i in a.indices) a[i] = max(0.05f, a[i] / m) }
     private val boden = verlauf(0f, h, 0xFF3A0A12.toInt(), 0xFF6A1420.toInt(), 0xFF2A070C.toInt()); private val glut = schein(RB / 2, mitte, aussen * 1.5f, 0x66DE4F25, 0x00DE4F25)
     override fun malen(c: Canvas, t: Float) { grund(c, boden); grund(c, glut); kopf.malen(c, rand, oben + 8, ein(t, 0f)); val lauf = ((t - 1.5f) / (dauer - 2f)).coerceIn(0f, 1f)
@@ -304,10 +310,10 @@ internal class SzAlben(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o
     private val brett = min(52f * min(1.15f, d.schrift), (u - drunter) * 0.095f); private val yK = u - l.size * brett - 4
     private val zeilen = l.mapIndexed { i, x -> Triple(Satz("${i + 1}", 25f, 26f, Rf.BLOCK, 1, 0xFFE7B45F.toInt(), Paint.Align.CENTER), Satz(x.name, 18f * min(1.1f, d.schrift), voll - 112, Rf.SCHMAL, 1, Rf.KNOCHEN, kleinst = 0.75f), klein(x.wer, 0xFFD0B48C.toInt(), 1, voll - 112, g = 12.5f)) }
     private val zeit = l.map { klein(Rueckblick.dauer(it.sek), 0xFFE7B45F.toInt(), 1, 84f, Paint.Align.RIGHT, 12.5f) }
-    private val s = min(176f, (yK - drunter) * 0.72f); private val hinten = verlauf(0f, h, 0xFF4A2A12.toInt(), 0xFF1C0F08.toInt()); private val licht = schein(RB / 2, yK - s * 0.7f, 260f, 0x70F0A63A, 0x00F0A63A)
+    private val s = min(214f, (yK - drunter) * 0.72f); private val hinten = verlauf(0f, h, 0xFF4A2A12.toInt(), 0xFF1C0F08.toInt()); private val licht = schein(RB / 2, yK - s * 0.7f, 260f, 0x70F0A63A, 0x00F0A63A)
     private val holz = Array(3) { i -> LinearGradient(0f, 0f, RB, 0f, intArrayOf(misch(0xFF6B4020.toInt(), 0xFF54301A.toInt(), i / 2f), misch(0xFF7D4D27.toInt(), 0xFF653C1F.toInt(), i / 2f), 0xFF4E2C15.toInt()), null, Shader.TileMode.CLAMP) }
     // hinten zuerst, die Nummer 1 zuletzt: Winkel und Höhe je Platz
-    private val folge = intArrayOf(4, 3, 2, 1, 0); private val winkel = floatArrayOf(0f, -15f, 15f, -29f, 29f)
+    private val folge = intArrayOf(4, 3, 2, 1, 0); private val winkel = floatArrayOf(0f, -17f, 17f, -33f, 33f)
     override fun malen(c: Canvas, t: Float) { grund(c, hinten); grund(c, licht)
         for (i in folge) if (i < l.size) { val e = feder(t, 0.4f + (4 - i) * 0.32f, 1.1f); if (t < 0.4f + (4 - i) * 0.32f) continue; val g = s * (if (i == 0) 1f else if (i < 3) 0.86f else 0.74f); val hoch = (if (i == 0) s * 0.94f else if (i < 3) s * 0.98f else s * 0.93f)
             c.save(); c.translate(RB / 2, yK + 40); c.rotate(winkel[i] * e + sin(t * 0.9f + i) * 0.7f); c.translate(0f, (1 - e) * (hoch + 60)); c.drawRect(-g / 2 + 4, -hoch - 40 + 5, g / 2 + 5, -hoch - 40 + g + 6, fuellen(0x50000000)); bild(c, d.alben[i], -g / 2, -hoch - 40, g); c.drawRect(-g / 2, -hoch - 40, g / 2, -hoch - 40 + g, strich(0x40FFE9C0, 0.8f, false)); c.restore() }
@@ -351,7 +357,7 @@ internal class SzKlang(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o
     private val boden = schein(RB / 2, mitte, h * 0.7f, 0xFF3A2010.toInt(), 0xFF0E0906.toInt())
     override fun malen(c: Canvas, t: Float) { grund(c, boden); kopf.malen(c, rand, oben + 8, ein(t, 0f)); val takt = t * r.bpm / 60f; val ph = takt - Math.floor(takt.toDouble()).toFloat(); val puls = exp(-ph * 5f)
         c.save(); c.translate(RB / 2, mitte)
-        for (k in 0..2) { val w = (ph + k) / 3f; c.drawCircle(0f, 0f, rad + w * 90, strich(deck(Rf.BERNSTEIN, 0.4f * (1 - w)), 2f)) }
+        c.save(); c.clipRect(-RB, -mitte + oben + 34, RB, yT - mitte - 2); for (k in 0..2) { val w = (ph + k) / 3f; c.drawCircle(0f, 0f, rad + w * 90, strich(deck(Rf.BERNSTEIN, 0.4f * (1 - w)), 2f)) }; c.restore()
         c.save(); c.rotate(-40 * (1 - ein(t, 0.2f, 2f)))
         for (q in teile) { val e = ein(t, 0.3f + q.i * 0.07f, 0.7f); val a = sqrt(q.w); c.drawPath(q.wo, fuellen(misch(0xFF241A11.toInt(), if (a < 0.6f) misch(0xFF5A1B14.toInt(), Rf.GLUT, a / 0.6f) else misch(Rf.GLUT, 0xFFFFC04D.toInt(), (a - 0.6f) / 0.4f), if (q.w > 0) e else 0f)))
             if (q.passt && hand != null && t > 3f) c.drawPath(q.wo, strich(deck(Rf.KNOCHEN, 0.85f * ein(t, 3f)), 1.8f)); buch.color = deck(if (a > 0.6f && e > 0.5f) Rf.NACHT else Rf.KNOCHEN, if (q.w > 0) 1f else 0.4f); c.drawText(q.wort, q.x, q.y, buch) }
@@ -383,7 +389,7 @@ internal class SzRekorde(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     override fun malen(c: Canvas, t: Float) { c.drawColor(Rf.NACHT); kopf.malen(c, rand, oben + 8, ein(t, 0f))
         for ((i, q) in felder.withIndex()) { val e = ein(t, 0.15f + i * 0.18f, 0.8f); if (e <= 0) continue; val dy = (1 - e) * 70; val bis = if (q.o + q.hh >= unten - 1) h else q.o + q.hh; c.save(); c.clipRect(q.l, q.o, q.l + q.b, bis); c.drawRect(q.l, q.o + (1 - e) * q.hh, q.l + q.b, bis, fuellen(farben[q.k.art]))
             val ab = 0.45f + i * 0.18f; val a = ein(t, ab); q.was.malen(c, q.l + 14, q.o + 13 + dy, a); val yI = q.o + q.hh - 12 - q.info.hoehe; val yZ = yI - 3 - q.zahl.hoehe; q.zahl.malen(c, q.l + 14, yZ + dy, a); q.info.malen(c, q.l + 14, yI + dy, a)
-            val yO = q.o + 13 + q.was.hoehe + 6; if (q.b > 200) { val g = min(80f, (q.hh - 30) / 2); figur(c, q, q.l + q.b - g - 18, q.o + 12 + g + 4, min(g, (yZ - q.o - 6) / 2).coerceAtLeast(26f), t) } else { val g = min(62f, (yZ - 4 - yO) / 2); if (g > 14) figur(c, q, q.l + q.b / 2, (yO + yZ - 4) / 2, g, t) }; c.restore() } }
+            val yO = q.o + 13 + q.was.hoehe + 6; if (q.b > 200) { val g = min(80f, (q.hh - 30) / 2); figur(c, q, q.l + q.b - g - 18, q.o + 12 + g + 4, min(g, (yZ - q.o - 6) / 2).coerceAtLeast(26f), t) } else { val g = min(70f, (yZ - 4 - yO) / 2); if (g > 14) figur(c, q, q.l + q.b / 2, (yO + yZ - 4) / 2, g, t) }; c.restore() } }
 }
 
 // ------------------------------------------------------------------ 12 Sammlung: gestapelte Plattenrücken je Jahr
@@ -394,13 +400,13 @@ internal class SzSammlung(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h
     private val neu = r.kaeufe.size; private val fuss = klein(listOfNotNull(if (neu > 0 && neu < r.kaeufeGesamt) "${viele(neu, "Album ist", "Alben sind")} neu dazugekommen." else null, if (r.nieGehoert > 0) "${viele(r.nieGehoert, "Album hast", "Alben hast")} du in Mukke noch nie angehört. Da wartet noch was." else null).joinToString(" ").ifEmpty { "Jede Platte hat Künstler und Label direkt unterstützt." }, max = 3)
     override val sagt = "Deine Sammlung: ${viele(r.kaeufeGesamt, "Album", "Alben")}. " + jahre.joinToString(", ") { "${it.first}: ${it.second}" } + if (r.nieGehoert > 0) ". ${r.nieGehoert} noch nie in Mukke gehört." else ""
     private val yF = u - 4 - fuss.hoehe; private val yB = yF - 40; private val yZ = drunter; private val yW = yZ + zahl.hoehe + 8; private val yS = yW + wort.hoehe + 28; private val hoch = yB - yS; private val mx = jahre.maxOf { it.second }
-    private val je = max(1, Math.ceil(mx / (hoch / 2.2)).toInt()); private val dick = min(11f, hoch / Math.ceil(mx / je.toDouble()).toFloat()); private val br = min(64f, voll / jahre.size)
+    private val je = max(1, Math.ceil(mx / (hoch / 2.2)).toInt()); private val dick = min(if (mx <= 12) 24f else 11f, hoch / Math.ceil(mx / je.toDouble()).toFloat()); private val br = min(64f, voll / jahre.size)
     private val farben = intArrayOf(Rf.GOLD, Rf.GLUT, Rf.KNOCHEN, 0xFF8E1F25.toInt(), Rf.BERNSTEIN, Rf.KUPFER, 0xFFD9C08A.toInt(), 0xFF5E3A22.toInt()); private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = 13f }
     private val boden = verlauf(0f, h, 0xFF120E09.toInt(), 0xFF2A1A0E.toInt()); private val x0 = (RB - br * jahre.size) / 2; private val anzahl = jahre.map { "${it.second}" }
     override fun malen(c: Canvas, t: Float) { grund(c, boden); kopf.malen(c, rand, oben + 8, ein(t, 0f)); zahl.malen(c, rand - 4, yZ, ein(t, 0.4f, 2.6f)); wort.malen(c, rand, yW, ein(t, 0.8f))
         for ((i, x) in jahre.withIndex()) { val n = Math.ceil(x.second / je.toDouble()).toInt(); val l = x0 + i * br + 3; val b = br - 6
-            for (k in 0 until n) { val ab = 0.5f + i * 0.12f + k * (2.2f / max(24, n)); val e = ((t - ab) / 0.4f).coerceIn(0f, 1f); if (e <= 0) break; val y = yB - (k + 1) * dick - (1 - e * e) * 120; val w = Math.floorMod(k * 7 + i * 5 + k * k * 3, 8); val vs = (Math.floorMod(k * 13 + i * 7, 5) - 2) * 0.8f; c.drawRect(l + vs, y, l + b + vs, y + dick - (if (dick > 4) 1f else 0.5f), fuellen(deck(farben[w], e))); if (dick > 5) c.drawRect(l + vs + 4, y + dick * 0.36f, l + vs + 4 + b * (0.25f + w * 0.05f), y + dick * 0.52f, fuellen(0x50000000)) }
-            val fertig = ein(t, 0.5f + i * 0.12f + 2.3f, 0.5f); buch.color = deck(Rf.KNOCHEN, fertig); c.drawText(anzahl[i], l + b / 2, yB - n * dick - 8, buch); buch.color = deck(Rf.KNOCHEN, 0.7f); c.drawText(x.first, l + b / 2, yB + 20, buch) }
+            for (k in 0 until n) { val ab = 0.5f + i * 0.12f + k * (2.2f / max(24, n)); val e = ((t - ab) / 0.4f).coerceIn(0f, 1f); if (e <= 0) break; val y = yB - (k + 1) * dick - (1 - e * e) * 120; val w = ((k * 73 + i * 151 + 11) * 7919 ushr 5) and 7; val vs = (Math.floorMod(k * 13 + i * 7, 5) - 2) * 0.8f; c.drawRect(l + vs, y, l + b + vs, y + dick - (if (dick > 4) 1f else 0.5f), fuellen(deck(farben[w], e))); if (dick > 5) c.drawRect(l + vs + 4, y + dick * 0.36f, l + vs + 4 + b * (0.25f + w * 0.05f), y + dick * 0.52f, fuellen(0x50000000)) }
+            val fertig = ein(t, 0.5f + i * 0.12f + 2.3f, 0.5f); buch.color = deck(Rf.KNOCHEN, fertig); c.drawText(anzahl[i], l + b / 2, yB - n * dick - 8, buch); buch.color = deck(Rf.KNOCHEN, 0.7f); buch.textSize = if (x.first.length > 4) 11f else 13f; c.drawText(x.first, l + b / 2, yB + 20, buch); buch.textSize = 13f }
         c.drawRect(0f, yB, RB, yB + 3, fuellen(Rf.KUPFER)); fuss.malen(c, rand, yF, ein(t, 3f)) }
 }
 
@@ -408,9 +414,9 @@ internal class SzSammlung(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h
 internal class SzMuenzen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o, u) {
     override val name = "Streaming gegen Kaufen"; override val dauer = 12f; override val hell = true
     private val zeit = r.kaeufe.isNotEmpty(); private val kauf = if (zeit) r.kaeufe.size else r.kaeufeGesamt; private val a = Rueckblick.streamGeld(r.streams); private val b = Rueckblick.kaufGeld(kauf, d.preis)
-    private val kopf = kopf("Was bei den Künstlern ankommt", Rf.NACHT)
+    private val kopf = kopf("Was beim Künstler ankommt", Rf.NACHT)
     private val tA = Satz(geld(a), 44f, 210f, Rf.BLOCK, 1, Rf.NACHT, eng = -0.03f); private val iA = klein("So viel gäbe es ungefähr, wenn du deine ${Rueckblick.zahl(r.streams.toLong())} gehörten Lieder gestreamt hättest.", Rf.NACHT, 3, voll, g = 14.5f)
-    private val iB = klein(if (zeit) "So viel kam ungefähr durch ${viele(kauf, "gekauftes Album", "gekaufte Alben")} an." else "So viel kam ungefähr durch deine ${viele(kauf, "gekauftes Album", "gekauften Alben")} an, die ganze Sammlung zusammen.", Rf.NACHT, 3, voll, g = 14.5f, schrift = Rf.KLAR)
+    private val iB = klein(if (zeit) "So viel kam ungefähr an, weil du ${viele(kauf, "Album", "Alben")} gekauft hast." else "So viel kam ungefähr durch deine ganze Sammlung an: ${viele(kauf, "gekauftes Album", "gekaufte Alben")}.", Rf.NACHT, 3, voll, g = 14.5f, schrift = Rf.KLAR)
     private val fuss = Satz("Geschätzt: Streaming etwa 0,3 bis 0,5 US-Cent je Stream (Stand 2026), gerechnet mit 0,4. Bandcamp: im Schnitt 82 % an Künstler oder Label, laut Bandcamp. Beides, bevor Label oder Vertrieb ihren Teil nehmen. US-Cent und Cent vereinfacht gleichgesetzt.", 10.5f * min(1.1f, d.schrift), voll, Typeface.DEFAULT, 6, 0xCC2B1405.toInt(), abstand = 1.3f)
     override val sagt = "Was bei den Künstlern ankommt. Gestreamt gäbe es für ${r.streams} Lieder etwa ${geld(a)}. Durch ${viele(kauf, "gekauftes Album", "gekaufte Alben")} kamen etwa ${geld(b)} an. " + fuss.zeilen.joinToString(" ")
     private val yF = u - fuss.hoehe; private val yB = yF - 14 - iB.hoehe; private val yA = drunter + 2; private val yI = yA + tA.hoehe + 2; private val yM = yI + iA.hoehe + 12
@@ -458,15 +464,15 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
             return Pair(v.toList(), (0 until w).map { val l = LocalDate.ofEpochDay(e - (w - 1 - it) * 7L - 6); "${l.dayOfMonth}.${l.monthValue}." }) }
     }
     override val name = "Verlauf"; private val k = kurve(d); private val v = k.first; private val n = v.size; private val monate = k.second[0].last() != '.'; private val hoch = v.indices.maxByOrNull { v[it] } ?: 0; private val mx = max(1, v.max())
-    private val alt = r.davorSek; private val vergleich = alt >= 3600 && r.sek >= 3600; private val proz = Math.round((r.sek - alt) * 100.0 / max(1, alt)).toInt(); private val wovor = if (r.titel.toIntOrNull() != null) "als ${r.titel.toInt() - 1}" else "als davor"
+    private val alt = r.davorSek; private val vergleich = alt >= 3600 && r.sek >= 3600; private val proz = Math.round((r.sek - alt) * 100.0 / max(1, alt)).toInt(); private val wovor = if (r.titel.toIntOrNull() != null) "gegenüber ${r.titel.toInt() - 1}" else "gegenüber der Zeit davor"
     private val kopf = kopf(if (vergleich) "Damals und jetzt" else "Auf und ab"); private val spitze = if (monate) Rf.MONATE.first { it.startsWith(k.second[hoch]) } else ""
     private val gross = Satz(if (!vergleich) (if (monate) spitze else Rueckblick.dauer(mx)) else if (proz >= 200) "${"%.1f".format(java.util.Locale.GERMAN, r.sek / alt.toDouble()).removeSuffix(",0")}× so viel" else if (abs(proz) < 5) "Gleich viel" else "${if (proz > 0) "+" else "−"}${abs(proz)} %", 78f, voll + 6, Rf.BLOCK, 1, Rf.KNOCHEN, eng = -0.04f)
-    private val unter = klein((if (vergleich) "${if (proz >= 200) "Musik wie davor" else if (abs(proz) < 5) "Musik wie davor" else if (proz > 0) "mehr Musik $wovor" else "weniger Musik $wovor"}. " else "") + if (monate) (if (vergleich) "Dein stärkster Monat war der $spitze" else "war dein stärkster Monat") + " mit ${Rueckblick.dauer(mx)}." else (if (vergleich) "Deine stärkste Woche hatte ${Rueckblick.dauer(mx)}." else "in deiner stärksten Woche, ab dem ${k.second[hoch]}"), g = 17f, schrift = Rf.KLAR, max = 3)
+    private val unter = klein((if (vergleich) (if (proz >= 200) "Musik wie in der Zeit davor. " else if (abs(proz) < 5) "Musik wie in der Zeit davor. " else "Musik $wovor. ") else "") + if (monate) (if (vergleich) "Dein stärkster Monat war der $spitze" else "war dein stärkster Monat") + " mit ${Rueckblick.dauer(mx)}." else (if (vergleich) "Deine stärkste Woche hatte ${Rueckblick.dauer(mx)}." else "in deiner stärksten Woche, ab dem ${k.second[hoch]}"), g = 17f, schrift = Rf.KLAR, max = 3)
     override val sagt = "${kopf.zeilen.joinToString(" ")}: ${gross.zeilen.joinToString(" ")} ${unter.zeilen.joinToString(" ")}"
-    private val yG = drunter; private val yU = yG + gross.hoehe - 4; private val yT = yU + unter.hoehe + 46; private val yB = u - 34; private val hub = yB - yT
+    private val yG = drunter; private val yU = yG + gross.hoehe - 4; private val yT = yU + unter.hoehe + 96; private val yB = u - 34; private val hub = yB - yT
     private val himmel = verlauf(0f, yB, 0xFF3D0C16.toInt(), 0xFFA32B1C.toInt(), 0xFFEB7A2B.toInt(), 0xFFF9BE5C.toInt())
     private fun xx(i: Float) = if (n == 1) RB / 2 else rand + 8 + i * (voll - 16) / (n - 1)
-    private val duene = Path().apply { fun y(i: Int) = yB - hub * v[i.coerceIn(0, n - 1)] / mx
+    private val duene = Path().apply { fun y(i: Int) = yB - hub * (0.1f + 0.9f * v[i.coerceIn(0, n - 1)] / mx)
         moveTo(-10f, h + 9); lineTo(-10f, y(0) + 12); lineTo(xx(0f), y(0)); for (i in 0 until n - 1) { val m = (xx(i.toFloat()) + xx(i + 1f)) / 2; cubicTo(m, y(i), m, y(i + 1), xx(i + 1f), y(i + 1)) }; lineTo(RB + 10, y(n - 1) + 12); lineTo(RB + 10, h + 9); close() }
     private val fern = Array(2) { q -> Path().apply { moveTo(-60f, h); var x = -60f; while (x <= RB + 60) { lineTo(x, yB - hub * (0.42f - q * 0.16f) - sin(x * (0.011f + q * 0.005f) + q * 2.1f) * hub * 0.13f); x += 10 }; lineTo(RB + 60, h); close() } }
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = min(13f, voll / n * 0.44f).coerceAtLeast(9f) }; private val sand = verlauf(yT, yB, 0xFF3A1210.toInt(), 0xFF140807.toInt())
@@ -482,10 +488,10 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
 internal class SzTyp(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, o, u) {
     override val name = "Hörtyp"; override val dauer = 9f
     private val typ = r.typ; private val kopf = kopf("Dein Hörtyp"); override val sagt = "Dein Hörtyp: ${typ.first}. ${typ.second}"
-    private val kb = min(272f, (u - drunter - 10) / 1.52f); private val kh = kb * 1.5f; private val my = (drunter + u) / 2
+    private val kb = min(304f, (u - drunter - 10) / 1.54f); private val kh = kb * 1.5f; private val my = (drunter + u) / 2
     private val s = kb / 272f; private val innen = 236f; private val bildH = 178f
     private val titel = Satz(typ.first, 35f, innen, Rf.SCHMAL, 2, Rf.NACHT, abstand = 0.98f, eng = -0.01f); private val warum = Satz(typ.second, 14f, innen, Typeface.DEFAULT, 3, 0xFF3A2A18.toInt(), abstand = 1.25f)
-    private val werte = listOfNotNull(Pair(Rueckblick.zahl(Math.round(r.stundenZahl).toLong()), "Stunden"), Pair("${r.kuenstlerZahl}", "Künstler"), if (r.bpm > 0) Pair("${Math.round(r.bpm)}", "BPM") else Pair("${r.albenZahl}", if (r.albenZahl == 1) "Album" else "Alben")).map { (a, b) -> Pair(Satz(a, 23f, 72f, Rf.BLOCK, 1, Rf.NACHT, Paint.Align.CENTER, eng = -0.02f), Satz(b, 12f, 72f, Rf.KLAR, 1, 0xFF6B4A18.toInt(), Paint.Align.CENTER)) }
+    private val werte = listOfNotNull(Pair(Rueckblick.zahl(Math.round(r.stundenZahl).toLong()), if (Math.round(r.stundenZahl) == 1) "Stunde" else "Stunden"), Pair("${r.kuenstlerZahl}", "Künstler"), if (r.bpm > 0) Pair("${Math.round(r.bpm)}", "BPM") else Pair("${r.albenZahl}", if (r.albenZahl == 1) "Album" else "Alben")).map { (a, b) -> Pair(Satz(a, 23f, 72f, Rf.BLOCK, 1, Rf.NACHT, Paint.Align.CENTER, eng = -0.02f), Satz(b, 12f, 72f, Rf.KLAR, 1, 0xFF6B4A18.toInt(), Paint.Align.CENTER)) }
     private val art = when { typ.first.startsWith("Mitternacht") -> 0; typ.first.startsWith("Morgen") -> 1; typ.first.startsWith("Abend") -> 2; else -> 3 }; private val was = typ.first.substringAfter('-')
     private val nr = Satz(r.titel, 13f, 120f, Rf.KLAR, 1, 0xFF6B4A18.toInt())
     private val himmel = Paint().apply { shader = LinearGradient(0f, 0f, 0f, bildH, when (art) { 0 -> intArrayOf(0xFF14090C.toInt(), 0xFF5A1420.toInt()); 1 -> intArrayOf(0xFFB8441F.toInt(), 0xFFFFD48A.toInt()); 2 -> intArrayOf(0xFF4A0F1A.toInt(), 0xFFF08A34.toInt()); else -> intArrayOf(0xFFE9862F.toInt(), 0xFFFFE0A0.toInt()) }, null, Shader.TileMode.CLAMP) }
@@ -525,7 +531,7 @@ internal class SzSchluss(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     private val zahl = Zaehler(r.minuten.toLong(), 46f, 176f, Rf.GLUT); private val wort = klein(if (r.minuten == 1) "Minute Musik" else "Minuten Musik", Rf.NACHT, 1, 170f, g = 14f, schrift = Rf.KLAR)
     private val nK = max(0, min(5, r.topKuenstler.size)); private val nL = max(0, min(5, r.topLieder.size)); private val sp = (voll - 18) / 2
     private val k1 = klein("Künstler", Rf.GLUT, 1, sp, g = 14f, schrift = Rf.KLAR); private val k2 = klein("Lieder", Rf.GLUT, 1, sp, g = 14f, schrift = Rf.KLAR)
-    private fun zeile(i: Int, s: String) = Satz("${i + 1}  $s", 15f * min(1.12f, d.schrift), sp, if (i == 0) Rf.KLAR else Typeface.DEFAULT, 1, Rf.NACHT, kleinst = 0.86f)
+    private fun zeile(i: Int, s: String) = Satz("${i + 1}  $s", 15f * min(1.12f, d.schrift), sp, if (i == 0) Rf.KLAR else Typeface.DEFAULT, 1, Rf.NACHT, kleinst = 1f)
     private val a = r.topKuenstler.take(nK).mapIndexed { i, x -> zeile(i, x.name) }; private val b = r.topLieder.take(nL).mapIndexed { i, x -> zeile(i, x.name) }
     private val unten1 = listOfNotNull(if (r.sek >= 3600) r.typ.first else null, r.genres.firstOrNull()?.first?.let { "Am liebsten ${it.replaceFirstChar { c -> c.uppercase() }}" }, if (r.kaeufeGesamt > 0) "${viele(r.kaeufeGesamt, "Album", "Alben")} gekauft statt gemietet" else null).map { Satz(it, 19f, voll, Rf.SCHMAL, 1, Rf.NACHT) }
     override val sagt = "Dein Rückblick auf einen Blick: ${r.titel}, ${viele(r.minuten, "Minute", "Minuten")} Musik. Künstler: " + r.topKuenstler.take(5).joinToString(", ") { it.name } + ". Lieder: " + r.topLieder.take(5).joinToString(", ") { it.name } + "."
@@ -533,8 +539,9 @@ internal class SzSchluss(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     // was zwischen Titel und Zahlen frei bleibt, füllen die Cover
     private val yC = yT + titel.hoehe + 6; private val frei = yM - 14 - yC; private val cover = d.alben.ifEmpty { d.wand }.take(4); private val papier = verlauf(0f, h, 0xFFF6EEDD.toInt(), 0xFFEBD9B4.toInt())
     override fun malen(c: Canvas, t: Float) { grund(c, papier); titel.steigen(c, rand - 5, yT, t, 0.1f)
-        if (frei > 40) { val n = cover.size; val s = if (n >= 4 && frei < RB / 2) RB / n else min(frei, RB / max(1, n)); val hh = min(frei, RB / n); for (i in 0 until n) { val e = ein(t, 0.3f + i * 0.1f); c.save(); c.clipRect(i * RB / n, yC, (i + 1) * RB / n + 0.5f, yC + hh * e); bild(c, cover[i], i * RB / n, yC + (hh - max(s, RB / n)) / 2, RB / n); c.restore() }
-            if (frei - hh > 6) c.drawRect(0f, yC + hh, RB * ein(t, 0.8f, 1f), yC + hh + 5, fuellen(Rf.GLUT)) }
+        // viel Platz: ein großes Cover und drei daneben; wenig Platz: ein schmales Band
+        if (frei >= 130 && cover.size >= 4) { val g = min(frei, 268f); val y = yC + (frei - g) * 0.4f; for (i in 0..3) { val e = ein(t, 0.3f + i * 0.12f); val l = if (i == 0) 0f else g + 3; val o = if (i == 0) y else y + (i - 1) * g / 3 + (if (i > 1) 1.5f else 0f); val b = if (i == 0) g else RB - g - 3; val hh = if (i == 0) g else g / 3 - 1.5f; val s = max(b, hh); c.save(); c.clipRect(l, o, l + b * e, o + hh); bild(c, cover[i], l + (b - s) / 2, o + (hh - s) / 2, s); c.restore() } }
+        else if (frei > 40) { val n = cover.size; val b = RB / n; val hh = min(frei, if (n == 1) 200f else b); for (i in 0 until n) { val e = ein(t, 0.3f + i * 0.1f); c.save(); c.clipRect(i * b, yC, (i + 1) * b + 0.5f, yC + hh * e); bild(c, cover[i], i * b, yC + (hh - b) / 2, b); c.restore() } }
         zahl.malen(c, rand - 2, yM, ein(t, 0.6f, 1.4f)); wort.malen(c, rand, yM + zahl.hoehe + 3, ein(t, 0.9f))
         if (nK > 0) k1.malen(c, rand, yL, ein(t, 1f)); if (nL > 0) k2.malen(c, rand + sp + 18, yL, ein(t, 1f))
         for (i in a.indices) a[i].malen(c, rand, yL + 22 + i * zh, ein(t, 1.1f + i * 0.08f)); for (i in b.indices) b[i].malen(c, rand + sp + 18, yL + 22 + i * zh, ein(t, 1.2f + i * 0.08f))
