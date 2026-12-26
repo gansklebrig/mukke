@@ -65,7 +65,9 @@ class MainActivity : Activity() {
         setContentView(rahmen)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         rahmen.setOnApplyWindowInsetsListener { _, i -> raender = raenderAus(i); saeule.setPadding(raender[0], raender[1], raender[2], raender[3])
-            leiste.visibility = if (raender[3] > resources.displayMetrics.heightPixels / 4) View.GONE else View.VISIBLE; spielerSeite?.v?.setPadding(raender[0], raender[1], raender[2], raender[3]); i }
+            leiste.visibility = if (raender[3] > resources.displayMetrics.heightPixels / 4) View.GONE else View.VISIBLE
+            // quer bliebe über der Tastatur sonst kein Platz für die Treffer
+            fuss.visibility = if (leiste.visibility == View.GONE && fuss.orientation == LinearLayout.HORIZONTAL) View.GONE else View.VISIBLE; spielerSeite?.v?.setPadding(raender[0], raender[1], raender[2], raender[3]); i }
         zuTab(e.ansicht.takeIf { it in setOf("start", "musik", "kiste", "listen") } ?: "start")
         App.im { bib.laden(); bib.lokalLesen(); App.oben { sp.wiederherstellen(); App.lader.lesen(); App.im { Thread.sleep(400); App.oben { App.lader.starten() } } }; App.quellen.auffrischen(); App.analyse.anstossen(); Puffer.aufraeumen() }
         absichtLesen(intent)
