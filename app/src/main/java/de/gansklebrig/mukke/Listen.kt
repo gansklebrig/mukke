@@ -87,7 +87,8 @@ class ListenSeite(a: MainActivity) : Seite(a) {
             kachel(R.drawable.i_balken, "Oft gehört", "") { a.auf(TitelSeite(a, "Oft gehört") { a.bib.finden(App.db.oft(100, 0).map { it.first }) }) },
             kachel(R.drawable.i_handy, "Auf dem Handy", "spielt ohne Netz") { a.auf(TitelSeite(a, "Auf dem Handy") { a.bib.sichtbar(emptySet()).filter { a.bib.istOffline(it) }.sortedBy { it.name.lowercase() } }) },
             kachel(R.drawable.i_laden, "Downloads", App.lader.stand?.let { "lädt gerade" } ?: if (App.lader.auftraege.isEmpty()) "" else "${App.lader.auftraege.size} offen") { a.auf(LadeSeite(a)) },
-            kachel(R.drawable.i_balken, "Meine Hörzeit", "") { a.auf(ZeitSeite(a)) }))
+            kachel(R.drawable.i_balken, "Meine Hörzeit", "") { a.auf(ZeitSeite(a)) },
+            kachel(R.drawable.i_uhr, "Rückblick", "deine Musik in Bildern", true) { rueckblickAuf(a) }))
         s.addView(ueberschrift(a, "Playlists", "Neu") { neu() })
         if (a.bib.listen.isEmpty()) s.addView(a.menueZeile(R.drawable.i_plus, "Erste Playlist anlegen", "Bandcamp-Playlists kommen von allein dazu") { neu() })
         paare(a.bib.listen.map { p -> val oft = p.id in a.bib.oftListen
@@ -120,7 +121,7 @@ class ZeitSeite(a: MainActivity) : Seite(a) {
     override fun gezeigt() { laden() }
     private fun laden() { App.im { val seit = if (tage == 0) 0 else System.currentTimeMillis() / 1000 - tage * 86400L; val (n, sek) = App.db.summe(seit); val tag = App.db.jeTag(30); val k = App.db.rang("kuenstler", seit, 8); val al = App.db.rang("album", seit, 8); App.oben { zeigen(n, sek, tag, k, al) } } }
     private fun zeigen(n: Int, sek: Int, tag: IntArray, k: List<Pair<String, Int>>, al: List<Pair<String, Int>>) { s.removeAllViews(); s.addView(a.reihe(listOf(7 to "7 Tage", 30 to "30 Tage", 365 to "Jahr", 0 to "Alles").map { (t, x) -> a.chip(x, tage == t) { tage = t; laden() } }, 20))
-        s.addView(a.text(dauerText(sek * 1000L), 38f, F.HELL, LICHT).apply { setPadding(a.dp(20), a.dp(22), a.dp(20), a.dp(4)) }); s.addView(a.text("$n Titel gehört", 14f, F.MATT).apply { setPadding(a.dp(20), 0, a.dp(20), 0) })
+        s.addView(a.text(dauerText(sek * 1000L), 38f, F.HELL, LICHT).apply { setPadding(a.dp(20), a.dp(22), a.dp(20), a.dp(4)) }); s.addView(a.text("$n Titel gehört", 14f, F.MATT).apply { setPadding(a.dp(20), 0, a.dp(20), 0) }); if (n > 0) s.addView(a.knopf("Als Rückblick ansehen", true, R.drawable.i_play) { rueckblickAuf(a) }, lp(SOVIEL, SOVIEL, l = a.dp(20), o = a.dp(16)))
         s.addView(ueberschrift(a, "Letzte 30 Tage")); val hoch = (tag.maxOrNull() ?: 0).coerceAtLeast(1); s.addView(object : View(a) { val p = Paint(Paint.ANTI_ALIAS_FLAG); override fun onDraw(c: Canvas) { val b = width / 30f; for (i in tag.indices) { val h = tag[i] / hoch.toFloat() * (height - a.dp(4)); p.color = if (tag[i] == 0) F.LINIE else F.GOLD; c.drawRoundRect(i * b + b * 0.18f, height - maxOf(h, a.dp(2).toFloat()), (i + 1) * b - b * 0.18f, height.toFloat(), b * 0.2f, b * 0.2f, p) } } }.apply { contentDescription = "Hörzeit je Tag, höchstens ${hoch / 60} Minuten" }, lp(VOLL, a.dp(110), l = a.dp(20), r = a.dp(20)))
         for ((t, l) in listOf("Künstler" to k, "Alben" to al)) if (l.isNotEmpty()) { s.addView(ueberschrift(a, t)); l.forEachIndexed { i, (x, z) -> s.addView(a.waagrecht().apply { setPadding(a.dp(20), a.dp(9), a.dp(20), a.dp(9)); addView(a.text("${i + 1}", 15f, F.GOLD), lp(a.dp(28), SOVIEL)); addView(a.text(x, 15.5f, zeilen = 1), lp(0, SOVIEL, 1f)); addView(a.text(dauerText(z * 1000L), 13f, F.MATT)) }) } }
         s.addView(a.text("Bleibt nur auf diesem Handy.", 13f, F.MATT).apply { setPadding(a.dp(20), a.dp(24), a.dp(20), 0) }) }

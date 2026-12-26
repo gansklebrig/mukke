@@ -516,12 +516,12 @@ def passendes():
     # Favoriten haben auch Vorschläge
     listen(); n = len(echos()); klick("Laufender Titel"); time.sleep(1.2); f = finde("Favorit", letzte=True) or finde("Zu Favoriten", letzte=True); f and tippe(f); time.sleep(0.8); zurueck(); klick("Favoriten"); w = warte(r"Passt dazu \(Favoriten\)", 12, n); foto("passt_favoriten"); pruefe("Vorschläge unter den Favoriten", len(vorschlaege(w)) >= 3, w); zurueck(); heil("Passendes insgesamt", n)
     adb("'rm /sdcard/Music/Test/p*.mp3'"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(4); frisch()
-def verlauf_anlegen(zeilen):
+def verlauf_anlegen(zeilen, mehr=None):
     """Hörverlauf direkt in die Datenbank schreiben: [(zeit, id, sekunden, name, kuenstler, album)]. Danach ist die App beendet."""
     import sqlite3
     db = f"/data/data/{PKG}/databases/mukke.db"; adb(f"am force-stop {PKG}"); run("adb root"); time.sleep(3); run("adb wait-for-device", 60)
     for e in ("", "-wal", "-shm"): run(f"rm -f /tmp/m.db{e}; adb pull {db}{e} /tmp/m.db{e}")
-    c = sqlite3.connect("/tmp/m.db"); c.executemany("INSERT INTO gehoert(zeit, id, sekunden, name, kuenstler, album) VALUES(?,?,?,?,?,?)", zeilen); c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); n = c.execute("SELECT COUNT(*) FROM gehoert").fetchone()[0]; c.close()
+    c = sqlite3.connect("/tmp/m.db"); c.executemany("INSERT INTO gehoert(zeit, id, sekunden, name, kuenstler, album) VALUES(?,?,?,?,?,?)", zeilen); mehr and mehr(c); c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); n = c.execute("SELECT COUNT(*) FROM gehoert").fetchone()[0]; c.close()
     wer = adb(f"stat -c %U:%G {db}").strip(); adb(f"rm -f {db}-wal {db}-shm"); run(f"adb push /tmp/m.db {db}"); adb(f"chown {wer} {db}"); adb(f"chmod 660 {db}"); adb(f"restorecon {db}"); run("adb unroot"); time.sleep(3); run("adb wait-for-device", 60); return n
 def kern():
     """Der Kern in ungemütlichen Lagen: Strom reißt ab, Länge unbekannt, App wird beendet, Ruhe nach der Pause, große Sicherung."""
@@ -540,6 +540,53 @@ def kern():
     for mal in ("nach dem Löschen", "ein zweites Mal"):          # der Name selbst, nicht die Vorschau-Taste daneben
         n = len(echos()); klick("Sicherung einspielen"); time.sleep(3); foto("kern_oeffnen"); m = re.search(r'text="Mukke-Sicherung[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', baum()); m and tippe(m); pruefe(f"Große Sicherung eingespielt, {mal}", bool(warte("Sicherung eingespielt", 60, n)), " | ".join(echos()[n:][-3:])); time.sleep(3); heil("Nach dem Einspielen", n)
     nachher = verlauf_anlegen([]); pruefe("Hörverlauf ist vollständig und nicht doppelt", vorher - 1 <= nachher <= vorher + 5, f"{vorher} → {nachher}"); frisch(); heil("Kern insgesamt", 0)
+def rueckblick():
+    """Der animierte Rückblick: erst mit ganz wenig, dann mit reichlich künstlichem Verlauf, dazu Preis, Playlist, Teilen und Gesten."""
+    import random, sqlite3
+    z = random.Random(5); jetzt = int(time.time()); jahr = time.localtime().tm_year; neujahr = int(time.mktime((jahr, 1, 1, 0, 0, 0, 0, 0, -1)))
+    kue = ["Moosfunk", "Karl und die Kupferkessel vom Oberen Weiher", "Abendlicht", "Tiefdruck", "Nachtfalter", "Sandbank", "Glutkern", "Waldrand"]; gen = ["Ambient", "Downtempo", "Dub", "Techno", "Psychill"]; far = ["0xC9A961", "0xDE4F25", "0x561019", "0xA85A2C", "0xF0A63A", "0x3E5A3C", "0x201812", "0xF1E7D3"]
+    for i, k in enumerate(kue):
+        c = f"{OUT}/_musik/r{i}"; b = [z.choice(far) for _ in range(5)]; form = ",".join(f"drawbox=x={z.randint(0, 400)}:y={z.randint(0, 400)}:w={z.randint(60, 380)}:h={z.randint(40, 300)}:color={x}:t={'fill' if n % 2 else 18}" for n, x in enumerate(b[1:]))
+        run(f"ffmpeg -loglevel error -y -f lavfi -i 'color={far[i]}:s=600x600:d=1,{form}' -frames:v 1 {c}.jpg")
+        for n in range(3): run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={200 + 30 * i + 9 * n}:duration=25' -i {c}.jpg -map 0 -map 1 -b:a 96k -id3v2_version 3 -disposition:v attached_pic -metadata title='{['Flussbett', 'Unter dem Nussbaum im Regen', 'Zenit'][n]} {i + 1}' -metadata artist='{k}' -metadata album='{['Moor', 'Kessel und Kohle', 'Halbdunkel', 'Tief', 'Lampenfieber', 'Ebbe', 'Glühen', 'Waldkante'][i]}' -metadata track={n + 1} -metadata genre='{gen[i % 5]}' {c}_{n}.mp3; adb push {c}_{n}.mp3 /sdcard/Music/Test/r{i}_{n}.mp3")
+    n = len(echos()); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(6); frisch(); w = warte(r"Bibliothek \d\d\d? Titel", 25, n); pruefe("Zusätzliche Testlieder gefunden", bool(w), w); time.sleep(5)
+    def oeffnen(was):
+        frisch(); klick("Listen"); time.sleep(1); n = len(echos()); klick("Rückblick"); time.sleep(1.5); foto("rueckblick_zeitraum"); klick(was, 0.2); return n
+    # ganz wenig: ein einziges Lied
+    verlauf_anlegen([(jetzt - 7200, "lokal:0", 240, "Morgenrot", "Klickgans", "Testalbum")]); n = oeffnen("Letzte 30 Tage"); w = warte("Rückblick bereit", 25, n); pruefe("Rückblick mit ganz wenig Verlauf öffnet", bool(w), w); time.sleep(4); foto("rb_wenig_1")
+    adb("input tap 900 1300"); time.sleep(4.5); foto("rb_wenig_2"); [(adb("input tap 900 1300"), time.sleep(0.7)) for _ in range(20)]; time.sleep(3); foto("rb_wenig_schluss"); pruefe("Rückblick bleibt am Schluss stehen", bool(finde("Nochmal"))); heil("Rückblick mit wenig Verlauf", n)
+    # reichlich: Verlauf, Klangangaben und Käufe
+    def mehr(c):
+        t = c.execute("SELECT id, name, kuenstler, album, cover, albumId FROM titel WHERE quelle='LOKAL' ORDER BY kuenstler, name").fetchall(); t.sort(key=lambda x: (kue.index(x[2]) if x[2] in kue else 99, x[1])); z.shuffle(kue); ton = ["Am", "Dm", "Em", "C", "G", "F", "Gm", "F#m"]
+        for i, x in enumerate(t):
+            welle = bytes(min(127, int((30 + 70 * abs(np.sin(j * 0.03 + i)) + z.random() * 27) * min(1, j / 40, (400 - j) / 60))) for j in range(400)); c.execute("INSERT OR REPLACE INTO angaben(id,bpm,tonart,lufs,anfang,ende,einklang,ausklang,bpmV,beatV,bpmH,beatH,dauer,welle,stand) VALUES(?,?,?,?,0,12000,0,0,?,0,?,0,12000,?,1)", (x[0], 74 + i * 13 % 90, ton[i * 5 % 8], -12.0, 90, 90, welle))
+        o = []
+        for _ in range(1500):
+            x = t[min(len(t) - 1, int(abs(z.gauss(0, 1)) * len(t) / 3))]; tag = int((jetzt - neujahr) / 86400 * z.random() ** 0.7); zeit = neujahr + tag * 86400 + int(z.gauss(21, 3) % 24 * 3600); o.append((min(zeit, jetzt - 60), x[0], z.randint(180, 420), x[1], x[2], x[3]))
+        o += [(jetzt - 40 * 86400 + i * 330, t[1][0], 320, *t[1][1:4]) for i in range(24)] + [(neujahr - z.randint(1, 300) * 86400, t[5][0], 2400, *t[5][1:4]) for _ in range(130)] + [(jetzt - 86400 * i - 999, "pod:x", 1500, "Folge", "Gans", "Gänsefunk") for i in range(1, 9)]
+        c.executemany("INSERT INTO gehoert(zeit, id, sekunden, name, kuenstler, album) VALUES(?,?,?,?,?,?)", o)
+        for i in range(140): x = t[i % len(t)]; c.execute("INSERT OR REPLACE INTO album(id,quelle,name,kuenstler,cover,jahr,hinzu,genre,seite,laden,da) VALUES(?,'BANDCAMP',?,?,?,2020,?,'Ambient','','',1)", (f"bc:rb{i}", f"Platte {i}", x[2], x[4], jetzt - int(z.random() ** 1.6 * 7 * 31557600)))
+    verlauf_anlegen([], mehr); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(4); start(); time.sleep(2); foto("rb_start"); da = time.localtime().tm_mon in (12, 1); pruefe("Rückblick steht im Dezember und Januar auf Start", bool(finde("Rückblick")) == da)
+    n = oeffnen(str(jahr)); w = warte("Rückblick bereit", 30, n); m = re.search(r"bereit (\d+)", w); g = int(m.group(1)) if m else 0; pruefe("Reicher Rückblick hat mindestens 15 Szenen", g >= 15, w)
+    # läuft von allein durch; je Szene ein Bild kurz vor ihrem Ende
+    alle = 0
+    for i in range(1, g + 1):
+        if not warte(f"Rückblick Szene {i} ", 25, n): break
+        alle = i; time.sleep(3.6); foto(f"rb_{i:02d}")
+    pruefe("Alle Szenen laufen von allein durch", alle == g and g > 0, f"{alle} von {g}"); time.sleep(3); foto("rb_schluss"); x = baum(); pruefe("Schluss mit Teilen, Playlist und Nochmal", all(finde(k, x) for k in ("Teilen", "Als Playlist", "Nochmal"))); pruefe("Die Seite ist vorlesbar", "Dein Rückblick auf einen Blick" in x)
+    klick("Als Playlist", rollen=False); pruefe("Playlist aus den Top-Liedern", bool(warte("Rückblick Playlist [1-9]", 5, n))); klick("Teilen", 1, rollen=False); pruefe("Bild zum Teilen gespeichert", bool(warte("Rückblick Bild gespeichert", 25, n))); time.sleep(3); foto("rb_teilen"); zurueck(); time.sleep(1)
+    d = adb("ls /sdcard/Pictures/Mukke").split(); d and run(f"adb pull '/sdcard/Pictures/Mukke/{d[0]}' '{OUT}/rb_geteilt.png'"); pruefe("Das Bild liegt unter Bilder/Mukke", bool(d), str(d))
+    # von Hand: vor, zurück, halten, Preis ändern, nach unten schließen
+    k = len(echos()); klick("Nochmal", 1, rollen=False); pruefe("Nochmal beginnt von vorn", bool(warte("Rückblick Szene 1 ", 5, k))); adb("input tap 900 1300"); pruefe("Rechts tippen geht weiter", bool(warte("Rückblick Szene 2 ", 5, k))); k = len(echos()); adb("input tap 120 1300"); pruefe("Links tippen geht zurück", bool(warte("Rückblick Szene 1 ", 5, k)))
+    k = len(echos()); adb("input swipe 700 1300 700 1300 11000"); e = [y for y in echos()[k:] if "Rückblick Szene" in y]; pruefe("Halten hält an", not e, str(e))
+    for _ in range(g):
+        if any("Streaming gegen Kaufen" in y for y in echos()[k:]): break
+        adb("input tap 900 1300"); time.sleep(1)
+    time.sleep(0.5); m = teil("je Album"); m and tippe(m); time.sleep(1.5); foto("rb_preis"); m = teil("Preis in Euro")
+    if pruefe("Preis lässt sich im Bild ändern", bool(m)): a, b, c, e = map(int, m.groups()); adb(f"input tap {a + (c - a) // 2} {(b + e) // 2}"); time.sleep(0.6); klick("Fertig", 5, rollen=False); foto("rb_preis_neu"); m = re.search(r"Angenommen: (\d+) €", baum()); pruefe("Neuer Preis steht auf dem Knopf", bool(m) and int(m.group(1)) > 10, m and m.group(0))
+    adb("input swipe 540 700 540 1700 250"); time.sleep(1.5); pruefe("Nach unten wischen schließt", bool(finde("Meine Hörzeit"))); heil("Rückblick insgesamt", n)
+    # ohne System-Animationen: fertiges Bild, nichts läuft weiter
+    adb("settings put global animator_duration_scale 0"); n = oeffnen(str(jahr)); warte("Rückblick bereit", 30, n); time.sleep(11); e = [y for y in echos()[n:] if "Rückblick Szene" in y]; pruefe("Ohne Animationen läuft nichts von allein", len(e) == 1, str(e)); foto("rb_still"); adb("settings put global animator_duration_scale 1"); zurueck()
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
@@ -666,6 +713,7 @@ def main():
     neues()
     anlagen()
     fehlbedienung()
+    rueckblick()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen
     for saat in (7, 21, 99):
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
