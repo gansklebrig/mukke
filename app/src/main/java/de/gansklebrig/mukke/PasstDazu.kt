@@ -51,9 +51,9 @@ fun stundeBlatt(a: MainActivity, name: String, vorlage: List<Titel>) {
 }
 
 /** Neue eigene Playlist anlegen, melden und auf Wunsch gleich wieder wegwerfen. [dann] bekommt sie, sobald es sie gibt. */
-private fun anlegen(a: MainActivity, name: String, ids: List<String>, was: String, dann: (Playliste) -> Unit = {}) { App.im {
+private fun anlegen(a: MainActivity, name: String, ids: List<String>, was: String, dann: (Playliste) -> Unit = {}) { App.merken {
     val da = a.bib.listen.mapTo(HashSet()) { it.name }; var n = name; var i = 2; while (n in da) n = "$name ${i++}"
-    val nr = App.db.listeNeu(n, "eigen", ids); a.bib.listenNeuLesen(); val p = a.bib.listen.firstOrNull { it.id == nr } ?: return@im
+    val nr = App.db.listeNeu(n, "eigen", ids); a.bib.listenLesen(); val p = a.bib.listen.firstOrNull { it.id == nr } ?: return@merken
     App.oben { a.sp.hinweis("„$n“ angelegt · $was") { a.bib.listeWeg(p) }; dann(p) } } }
 
 private fun kopieName(p: Playliste) = p.name + " (meine)"

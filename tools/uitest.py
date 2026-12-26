@@ -299,7 +299,11 @@ def menue_von():
     x = baum(); return next((t for t, d, k, b in knoten(x) if t), "") if finde("Als Nächstes spielen", x) else ""
 def mehr_tasten(wo, alle=False):
     """Jede (oder drei) sichtbare Mehr-Taste, dann mitten im Blättern genau auf dem Griff."""
-    x = baum(); z = titelzeilen(x); vor = [q[:2] for q in z]; falsch = []
+    for _ in range(4):
+        z = titelzeilen(baum())
+        if z: break
+        time.sleep(1.5)
+    vor = [q[:2] for q in z]; falsch = []
     for name, o, (a, b) in (z if alle else [z[0], z[len(z) // 2], z[-1]] if z else []):
         adb(f"input tap {a} {b}"); time.sleep(0.9); w = menue_von(); (w != name) and falsch.append((name, w)); w and zurueck()
     nach = [q[:2] for q in titelzeilen(baum())]; pruefe(f"{wo}: Mehr öffnet immer das richtige Menü", len(z) > 4 and not falsch, f"{len(z)} Zeilen, falsch: {falsch}"); pruefe(f"{wo}: dabei springt nichts", nach == vor, f"{vor[:2]} → {nach[:2]}" if nach != vor else "")
@@ -313,11 +317,16 @@ def mehr_tasten(wo, alle=False):
     pruefe(f"{wo}: Tipp auf Mehr direkt nach dem Blättern, wo der Griff liegt", gut >= 3 and not any("nichts" in s for s in info), " | ".join(info))
 def schnell(wo, bild=False):
     """Am Griff ganz nach unten und wieder nach oben ziehen."""
-    adb("input swipe 540 1300 540 1150 300"); g = griff()
+    def wach():
+        """Der Griff verschwindet nach kurzer Zeit wieder: erst ein Stück blättern, dann gleich greifen."""
+        for i in range(4):
+            adb("input swipe 540 1300 540 1180 250" if i % 2 == 0 else "input swipe 540 1180 540 1300 250"); g = griff()
+            if g: return g
+    g = wach()
     if not pruefe(f"{wo}: Griff erscheint beim Blättern", bool(g)): return
     def zieh(a, b, f=None):
         adb(f"input motionevent DOWN 1050 {a}"); time.sleep(0.15); s = 1 if b > a else -1; adb("'" + "; ".join(f"input motionevent MOVE 1050 {y}" for y in list(range(a + 40 * s, b, 90 * s)) + [b]) + "'"); f and foto(f); adb(f"input motionevent UP 1050 {b}"); time.sleep(0.5)
-    vor = baum(); adb("input swipe 540 1150 540 1220 300"); g = griff() or g; zieh(g, 1250, bild and "schnell_" + bild); mitte_ = baum(); g = griff() or 1250; zieh(g, 2300); unten = baum(); foto("schnell_unten"); g = griff(); g and zieh(g, 100); oben = baum()
+    vor = baum(); g = wach() or g; zieh(g, 1250, bild and "schnell_" + bild); mitte_ = baum(); g = wach() or 1250; zieh(g, 2300); unten = baum(); foto("schnell_unten"); g = wach(); g and zieh(g, 100); oben = baum()
     n = lambda x: [d or t for t, d, k, b in knoten(x) if " von " in d or "-Band" in t]; pruefe(f"{wo}: Schnell durch die ganze Liste und zurück", n(mitte_) != n(vor) and n(unten) != n(mitte_) and n(oben) != n(unten) and bool(g), f"{n(vor)[:1]} → {n(mitte_)[:1]} → {n(unten)[-1:]} → {n(oben)[:1]}"); return n(unten), n(oben)
 def zu_klein(wo, dichte):
     """Berührflächen unter 44 dp – angeschnittene am Rand einer Liste zählen nicht."""
@@ -343,7 +352,7 @@ def bedienung():
     klick("Listen"); klick("Auf dem Handy"); time.sleep(1.5); mehr_tasten("Auf dem Handy")
     # Aus einer langen Auswahl eine eigene Playlist: dort liegt neben Mehr auch noch der Griff zum Verschieben
     m = teil("-St"); tippe(m, lang=True); time.sleep(1); klick("Alle", 0.8); klick("Playlist", 1.2, letzte=True); klick("Neue Playlist"); time.sleep(1); adb("input text Lang"); klick("Fertig", 2); zurueck(); klick("Listen"); klick("Lang"); time.sleep(1.5); foto("playlist_lang"); mehr_tasten("Eigene Playlist")
-    z = titelzeilen(baum()); klick("Mehr", 1); k = len(echos()); klick("Hier entfernen", 1); pruefe("Aus Playlist entfernt, mit Rückgängig", bool(warte("aus „Lang“ entfernt", 5, k)) and bool(finde("Rückgängig"))); klick("Rückgängig", 1.2); pruefe("Rückgängig stellt die Zeile an ihre Stelle", [q[:2] for q in titelzeilen(baum())] == [q[:2] for q in z])
+    z = titelzeilen(baum()); z and adb(f"input tap {z[0][2][0]} {z[0][2][1]}"); time.sleep(1); k = len(echos()); klick("Hier entfernen", 1); pruefe("Aus Playlist entfernt, mit Rückgängig", bool(warte("aus „Lang“ entfernt", 5, k)) and bool(finde("Rückgängig"))); klick("Rückgängig", 1.2); pruefe("Rückgängig stellt die Zeile an ihre Stelle", [q[:2] for q in titelzeilen(baum())] == [q[:2] for q in z])
     # Warteschlange
     klick("Abspielen", 1.5); klick("Laufender Titel", 1.2); klick("Pause", 1, letzte=True); klick("Schlange", 1.5, letzte=True); mehr_tasten("Warteschlange"); zurueck(2)
     klick("Suchen" if finde("Suchen") else "Suche", 1.5); adb("input text band"); time.sleep(2); adb("input keyevent 111"); time.sleep(1); foto("suche_lang"); adb("input swipe 540 1700 540 900 300"); time.sleep(2); mehr_tasten("Suche"); zurueck()
@@ -355,7 +364,7 @@ def bedienung():
     klick("Suche", 1); adb("input text morgenrot"); time.sleep(2); klick("Morgenrot von Klickgans", 2); zurueck(2); klick("Laufender Titel", 1.5); klick("Equalizer", 1.2, letzte=True); m = teil("Bass, "); wert = lambda s="Bass": int(re.search(rf"{s}, (-?\d+) von", baum()).group(1))
     if pruefe("Bass-Regler da", bool(m)):
         l, o, r, u = map(int, m.groups()); y = (o + u) // 2; x = l + (r - l) * 4 // 5; adb(f"input swipe {x} {y} {x + 10} {y - 500} 400"); time.sleep(1); pruefe("Hochwischen über einem Regler verstellt ihn nicht", wert() == 0, str(wert()))
-        m = teil("Bass, "); l, o, r, u = map(int, m.groups()); y = (o + u) // 2; adb(f"input swipe {(l + r) // 2} {y} {x} {y} 400"); time.sleep(0.8); a = wert(); pruefe("Seitlich ziehen stellt", a >= 5, str(a)); adb(f"'input tap {x} {y}; input tap {x} {y}'"); time.sleep(1); pruefe("Doppeltipp stellt den Grundwert her", wert() == 0, str(wert()))
+        m = teil("Bass, "); l, o, r, u = map(int, m.groups()); y = (o + u) // 2; adb(f"input swipe {(l + r) // 2} {y} {x} {y} 400"); time.sleep(0.8); a = wert(); pruefe("Seitlich ziehen stellt", a >= 5, str(a)); adb(f"'input tap {x} {y} & sleep 0.14; input tap {x} {y}; wait'"); time.sleep(1); pruefe("Doppeltipp stellt den Grundwert her", wert() == 0, str(wert()))
     zurueck(); m = finde("Stelle im Titel", letzte=True); l, o, r, u = map(int, m.groups()); k = len(echos()); adb(f"input swipe {(l + r) // 2} {(o + u) // 2} {(l + r) // 2 + 20} {u + 500} 300"); time.sleep(1.5); pruefe("Runterwischen über der Welle springt nicht im Titel", not any("Spielt " in e for e in echos()[k:]), str(echos()[k:])); adb(f"input tap {l + (r - l) // 2} {(o + u) // 2}"); pruefe("Tippen auf die Welle springt weiterhin", bool(warte("Spielt Morgenrot ab [1-9]", 6, k)))
     # Drehen bei offenem Spieler
     adb("settings put system accelerometer_rotation 0"); adb("settings put system user_rotation 1"); time.sleep(3); foto("quer_gedreht"); x = baum(); pruefe("Quer: Spieler baut sich passend um", all(finde(s, x, letzte=True) for s in ("Spieler schließen", "Stelle im Titel", "Nächster Titel")), ""); adb("settings put system user_rotation 0"); time.sleep(3); foto("hoch_gedreht"); x = baum(); pruefe("Zurück ins Hochformat: alles wieder da", all(finde(s, x, letzte=True) for s in ("Stelle im Titel", "Nächster Titel", "Schlange", "Equalizer"))); zurueck()
@@ -512,7 +521,7 @@ def passendes():
     klick("Laufender Titel"); time.sleep(1.5); klick("Mehr", letzte=True); time.sleep(0.8); foto("spieler_menue"); n = len(echos()); klick("Eine Stunde dazu"); w = warte("Rund um .* 60 min", 15, n); time.sleep(0.8); foto("stunde"); s = re.search(r"(\d+) Titel, (\d+) s", w); pruefe("Eine Stunde rund um ein Lied", bool(s) and 3200 < int(s.group(2)) < 3900 and "Krach" not in w, w)
     n = len(echos()); klick("30 Min"); warte("Rund um .* 30 min", 10, n); klick("Als Playlist"); pruefe("Wird zur Playlist", bool(warte("Hinweis „Rund um .* angelegt", 8, n))); zurueck(); time.sleep(1)
     # und um ein Album, gleich abspielen
-    klick("Musik"); klick("Alben"); time.sleep(1); klick("Am Stück von Flächenreh", versuche=12); time.sleep(1); klick("Mehr"); n = len(echos()); klick("Eine Stunde dazu"); w = warte("Rund um Am Stück", 10, n); foto("stunde_album"); klick("Jetzt spielen"); pruefe("Album: beginnt mit seinem ersten Titel", bool(warte("Spielt Teil eins", 10, n)) and ": Teil eins | Teil zwei" in w, w); zurueck()
+    klick("Musik"); klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); klick("Am Stück von Flächenreh"); time.sleep(1); klick("Mehr"); n = len(echos()); klick("Eine Stunde dazu"); w = warte("Rund um Am Stück", 10, n); foto("stunde_album"); klick("Jetzt spielen"); pruefe("Album: beginnt mit seinem ersten Titel", bool(warte("Spielt Teil eins", 10, n)) and ": Teil eins | Teil zwei" in w, w); zurueck()
     # Favoriten haben auch Vorschläge
     listen(); n = len(echos()); klick("Laufender Titel"); time.sleep(1.2); f = finde("Favorit", letzte=True) or finde("Zu Favoriten", letzte=True); f and tippe(f); time.sleep(0.8); zurueck(); klick("Favoriten"); w = warte(r"Passt dazu \(Favoriten\)", 12, n); foto("passt_favoriten"); pruefe("Vorschläge unter den Favoriten", len(vorschlaege(w)) >= 3, w); zurueck(); heil("Passendes insgesamt", n)
     adb("'rm /sdcard/Music/Test/p*.mp3'"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(4); frisch()

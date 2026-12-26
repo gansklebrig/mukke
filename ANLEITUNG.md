@@ -44,6 +44,18 @@ Ein Tipp startet einen frischen Mix aus deiner Sammlung: Flow, Sleep, Darkpsy, T
 
 Eine Überschrift auf „Start“ gedrückt halten (oder Einstellungen › Bedienung › „Startseite ordnen“): Pfeile verschieben eine Reihe, tippen blendet sie aus oder wieder ein. Oben rechts geht es zurück zum Anfang. Kacheln oben und Sammlung unten bleiben an ihrem Platz.
 
+## Passende Titel
+
+- **Unter jeder Playlist** stehen zehn Vorschläge aus deiner Sammlung. Tippen spielt an, + nimmt den Titel auf, „Andere Vorschläge“ zeigt die nächsten.
+- **Eine Stunde dazu:** im Menü eines Titels oder Albums. Länge wählen, dann gleich spielen oder als Playlist sichern.
+- **Playlist erweitern:** im Menü der Playlist.
+
+Je mehr Titel Mukke schon angehört hat, desto besser passt es.
+
+## Rückblick
+
+Listen › Rückblick, im Dezember und Januar auch auf „Start“. Rechts tippen geht weiter, links zurück, halten hält an, nach unten wischen schließt. Jede Seite lässt sich als Bild teilen. Beim Vergleich mit Streaming sind die Beträge Schätzungen; den angenommenen Albumpreis änderst du direkt im Bild.
+
 ## Equalizer und Lautstärke je Gerät
 
 - Im Spieler auf **Equalizer**: Bass, Mitten und Höhen. Mukke merkt sich den Klang für jeden Kopfhörer, jede Box und jede Anlage; er wirkt auch auf WLAN-Anlagen. Taste gedrückt halten öffnet stattdessen deine Equalizer-App.
@@ -111,6 +123,14 @@ Kachel „Podcasts“ auf „Start“.
 - **Werbung überspringen:** geht nur, wenn der Podcast die Werbung als eigenes Kapitel kennzeichnet („Werbung“, „Anzeige: …“, „Sponsor“). „Rückgängig“ holt sie zurück. Ohne solche Kapitel helfen die 20-Sekunden-Tasten. Schalter: im Kapitel-Blatt oder im Menü einer Folge.
 - **Von allein aufs Handy:** Im WLAN lädt Mukke je Podcast die 2 neuesten ungehörten Folgen, auch wenn die App zu ist. Gehörte verschwinden wieder, selbst Geladenes bleibt. Anzahl und Schalter: Einstellungen › Offline und Daten; für einen einzelnen Podcast der Pfeil oben auf seiner Seite.
 - **Tempo:** die Uhr oben rechts, 50 bis 200 %. Gilt nur für Podcasts und nicht auf WLAN-Anlagen.
+
+**Von allein laden:** Im WLAN holt Mukke je Podcast die zwei neuesten ungehörten Folgen aufs Handy, auch wenn die App zu ist. Gehörtes und Überholtes verschwindet wieder; was du selbst lädst, bleibt. Je Podcast mit dem Pfeil oben aus- und einschalten, Anzahl unter Einstellungen › Offline und Daten.
+
+## Hörbücher
+
+- **Freie Bücher:** Start › Hörbücher › +. Gesucht wird bei LibriVox, Deutsch zuerst. Abspielen stellt das Buch ins Regal. Freiwillige haben die Bücher eingelesen. Sie sind in den USA gemeinfrei, in Deutschland kann bei einzelnen noch Schutz bestehen.
+- **Eigene Bücher:** Alles im Ordner „Audiobooks“ zählt von allein. Andere Ordner wählst du oben über das Ordner-Zeichen, einzelne Alben und Titel über ihr Menü („Als Hörbuch führen“). Sie stehen dann nicht mehr bei der Musik. So kommen auch Bücher von vorleser.net hinein.
+- Mukke merkt sich die Stelle in jedem Buch. Kapitel in M4B- und MP3-Dateien erkennt es auch.
 
 ## Heimserver
 Auf dem Server läuft am einfachsten [Navidrome](https://www.navidrome.org/docs/installation/). In Mukke: **Start › Heimserver**, Adresse (z. B. `192.168.0.42:4533`), Name, Passwort. Unterwegs geht es über Tailscale mit der Tailscale-Adresse des Servers.

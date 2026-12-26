@@ -114,7 +114,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     /** Playlists, die oft gespielt werden und darum oben stehen. */
     @Volatile var oftListen: Set<Long> = emptySet(); private set
     private fun listenSetzen(l: List<Playliste>) { val (o, f) = listenOrdnen(l, db.listenLaeufe()); listen = o; oftListen = f }
-    private fun listenLesen() { listenSetzen(db.listen()); melden() }
+    /** Sofort lesen; nur aus [App.merken] heraus, sonst fehlt, was noch zu speichern ist. */
+    fun listenLesen() { listenSetzen(db.listen()); melden() }
     /** Immer hinter dem, was noch zu speichern ist: sonst käme der alte Stand zurück. */
     fun listenNeuLesen() = App.merken { listenLesen() }
     fun listeGespielt(id: Long) { App.merken { db.listeGespielt(id); listenLesen(); Widgets.zeichnen(ctx) } }

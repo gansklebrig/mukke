@@ -21,6 +21,10 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Für Piks** (`Freigabe.kt`): Inhalte-Anbieter, über den die Bilder-App Lieder aus der Sammlung holt. Prüft Paket UND Unterschrift des Fragenden; gibt nie Adressen, Schlüssel oder Podcasts heraus. Spalten und Aufrufe nur ergänzen, nie umbenennen (Gegenstück: `MukkeBib.kt` in `gansklebrig/piks`).
 - **Genre-Knöpfe** (`Stile.kt`, rein, Tests in `BuchUndStilTest.kt`): Zuordnung von Hand vor Schlagworten (`Bibliothek.marken`, Tabelle `marken`) vor Klang. Reihenfolge nur neu rechnen, wenn niemand hinsieht (`StartSeite.stilOrdnen`).
 - **Von allein laden:** `autoPlan()` in `Podcast.kt`, `Podcasts.vonAllein()`, `HolAuftrag` (JobScheduler, alle 6 h, nur WLAN). Nur Folgen aus `podAuto` dürfen von allein gelöscht werden.
+- **Hörbücher** (`Buecher.kt` rein, `HoerbuchSeite.kt`, Regal in `Podcasts.kt`): aus dem Internet Archive als `Quelle.PODCAST` mit `pod:lv-…`, eigene Dateien als `Quelle.BUCH` mit `buch:…`. Gesprochenes immer über `Titel.wort` prüfen, nie einzeln über die Quelle.
+- **Rückblick** (`Rueckblick.kt` rein, `RueckblickSzenen.kt` Bilder, `RueckblickSeite.kt` Activity): Geldbeträge immer als Schätzung kennzeichnen.
+- **Passende Titel** (`Aehnlich.kt`, rein): nur aus der eigenen Sammlung.
+- **Schnellblättern:** eigener Griff statt Androids `isFastScrollEnabled` – der lag über den Mehr-Tasten.
 - **Widgets:** Fläche und Rahmen sind eigene Bilder (`w_flaeche`, `w_rand`), Deckkraft über `setImageAlpha`; nur Aufrufe nutzen, die RemoteViews ab Android 10 kann.
 - **Arbeitszweige:** `[nur: a, b]` in der Commit-Nachricht ruft im Emulator nur diese Funktionen aus `uitest.py` auf; Bericht in `testbericht-<zweig>`. Auf `main` läuft immer alles.
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
