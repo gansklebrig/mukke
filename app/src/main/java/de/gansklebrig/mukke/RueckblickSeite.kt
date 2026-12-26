@@ -75,9 +75,10 @@ private class Buehne(ctx: Context, private val gewechselt: (Int, Szene) -> Unit,
     // tippen rechts = weiter, links = zurück, halten = anhalten, nach unten = schließen
     private var x0 = 0f; private var y0 = 0f; private var ab = 0L
     override fun onTouchEvent(e: MotionEvent): Boolean { val px = resources.displayMetrics.density
-        when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; ab = e.eventTime; haelt = true }
-            MotionEvent.ACTION_MOVE -> { val dy = e.y - y0; if (dy > 20 * px && dy > Math.abs(e.x - x0)) translationY = (dy - 20 * px) * 0.6f }
-            MotionEvent.ACTION_UP -> { haelt = false; val dx = e.x - x0; val dy = e.rawY - y0; val y = translationY; if (y > 90 * px) { schliessen(); return true }; if (y != 0f) animate().translationY(0f).setDuration(180).start()
+        when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.rawY; ab = e.eventTime; haelt = true }
+            // am Bildschirm messen: das Bild wandert beim Ziehen mit, an ihm gemessen springt der Wert
+            MotionEvent.ACTION_MOVE -> { val dy = e.rawY - y0; if (dy > 20 * px && dy > Math.abs(e.x - x0)) translationY = (dy - 20 * px) * 0.6f }
+            MotionEvent.ACTION_UP -> { haelt = false; val dx = e.x - x0; val dy = e.rawY - y0; val y = translationY; if (y > 72 * px) { schliessen(); return true }; if (y != 0f) animate().translationY(0f).setDuration(180).start()
                 else if (Math.abs(dx) > 50 * px && Math.abs(dx) > 1.5f * Math.abs(dy)) gehe(if (dx < 0) 1 else -1) else if (e.eventTime - ab < 300 && Math.abs(dx) < 16 * px && Math.abs(dy) < 40 * px) gehe(if (e.x < width * 0.32f) -1 else 1) }
             MotionEvent.ACTION_CANCEL -> { haelt = false; animate().translationY(0f).setDuration(180).start() } }
         return true }
