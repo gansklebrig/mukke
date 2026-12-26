@@ -13,8 +13,6 @@
         <item name="android:statusBarColor">@color/grund</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:overScrollMode">ifContentScrolls</item>
-        <item name="android:fastScrollThumbDrawable">@drawable/rollgriff</item>
-        <item name="android:fastScrollTrackDrawable">@android:color/transparent</item>
     </style>
     <style name="Sperre" parent="Mukke">
         <item name="android:windowShowWallpaper">true</item>

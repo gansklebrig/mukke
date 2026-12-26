@@ -56,6 +56,19 @@ fun View.rund(r: Int) { outlineProvider = object : ViewOutlineProvider() { overr
 
 fun Context.text(s: CharSequence, groesse: Float = 15f, farbe: Int = F.TEXT, schrift: Typeface = Typeface.DEFAULT, zeilen: Int = 0) = TextView(this).apply {
     text = s; textSize = groesse; setTextColor(farbe); typeface = schrift; includeFontPadding = false; if (zeilen > 0) { maxLines = zeilen; ellipsize = TextUtils.TruncateAt.END } }
+/** Einzeilige Beschriftung: Wird es eng (große Schrift, schmales Handy), schrumpft sie bis auf 70 %, bevor etwas abgeschnitten wird. */
+class Passend(c: Context) : TextView(c) {
+    private var voll = 0f; private val mess = Paint()
+    override fun onMeasure(b: Int, h: Int) {
+        if (voll == 0f) voll = textSize; mess.set(paint); mess.textSize = voll; val w = mess.measureText(text.toString())
+        val platz = if (MeasureSpec.getMode(b) == MeasureSpec.UNSPECIFIED) w else (MeasureSpec.getSize(b) - compoundPaddingLeft - compoundPaddingRight - 1).toFloat()
+        val z = if (w <= platz) voll else (voll * platz / w).coerceAtLeast(voll * 0.7f); if (Math.abs(z - textSize) > 0.4f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, z)
+        super.onMeasure(b, h) }
+}
+fun Context.passend(s: String, groesse: Float, farbe: Int, schrift: Typeface = Typeface.DEFAULT) = Passend(this).apply { text = s; textSize = groesse; setTextColor(farbe); typeface = schrift; includeFontPadding = false; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+/** Ränder, unter denen etwas verschwinden würde: Leisten, Kamera-Aussparung, Tastatur (links, oben, rechts, unten). */
+fun raenderAus(i: android.view.WindowInsets): IntArray = if (android.os.Build.VERSION.SDK_INT >= 30) i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime()).let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+    else @Suppress("DEPRECATION") intArrayOf(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
 fun Context.bild(id: Int, sagt: String?, farbe: Int = F.TEXT, gross: Int = 48, innen: Int = 12, tipp: (View) -> Unit) = ImageView(this).apply {
     setImageResource(id); imageTintList = ColorStateList.valueOf(farbe); contentDescription = sagt; val p = dp(innen); setPadding(p, p, p, p); layoutParams = LinearLayout.LayoutParams(dp(gross), dp(gross))
     background = tippbar(null, dp(gross / 2).toFloat()); setOnClickListener(tipp) }
@@ -67,22 +80,25 @@ const val VOLL = ViewGroup.LayoutParams.MATCH_PARENT
 const val SOVIEL = ViewGroup.LayoutParams.WRAP_CONTENT
 
 fun Context.knopf(s: String, voll: Boolean = false, bild: Int = 0, tipp: (View) -> Unit) = waagrecht().apply {
-    gravity = Gravity.CENTER; minimumHeight = dp(46); setPadding(dp(18), 0, dp(18), 0); val r = dp(23).toFloat()
+    gravity = Gravity.CENTER; minimumHeight = dp(46); setPadding(dp(14), 0, dp(14), 0); val r = dp(23).toFloat()
     background = tippbar(if (voll) flaeche(F.GOLD, r) else flaeche(F.FLAECHE2, r, 0x55C9A961), r)
     val f = if (voll) F.GRUND else F.HELL
     if (bild != 0) addView(ImageView(context).apply { setImageResource(bild); farbe(f) }, lp(dp(20), dp(20), r = dp(8)))
-    addView(text(s, 15f, f, MITTEL, 1)); contentDescription = s; setOnClickListener(tipp); isFocusable = true
+    addView(passend(s, 15f, f, MITTEL)); contentDescription = s; setOnClickListener(tipp); isFocusable = true
 }
-fun Context.chip(s: String, an: Boolean, tipp: (View) -> Unit) = text(s, 14f, if (an) F.GRUND else F.TEXT, if (an) MITTEL else Typeface.DEFAULT, 1).apply { chipAn(an); gravity = Gravity.CENTER; minHeight = dp(38); setPadding(dp(15), 0, dp(15), 0); setOnClickListener(tipp) }
-fun TextView.chipAn(an: Boolean) { val r = context.dp(19).toFloat(); background = tippbar(flaeche(if (an) F.GOLD else F.FLAECHE2, r), r); setTextColor(if (an) F.GRUND else F.TEXT); typeface = if (an) MITTEL else Typeface.DEFAULT; isSelected = an }
+fun Context.chip(s: String, an: Boolean, tipp: (View) -> Unit) = text(s, 14f, if (an) F.GRUND else F.TEXT, if (an) MITTEL else Typeface.DEFAULT, 1).apply { gravity = Gravity.CENTER; minHeight = dp(46); setPadding(dp(15), dp(4), dp(15), dp(4)); chipAn(an); setOnClickListener(tipp) }
+/** Bild kleiner als die Berührfläche: oben und unten bleiben [um] dp frei, tippen darf man dort trotzdem. */
+fun View.hinter(d: Drawable, um: Int, seite: Int = 0) { val l = paddingLeft; val o = paddingTop; val r = paddingRight; val u = paddingBottom; background = android.graphics.drawable.InsetDrawable(d, context.dp(seite), context.dp(um), context.dp(seite), context.dp(um)); setPadding(l, o, r, u) }
+fun TextView.chipAn(an: Boolean) { val r = context.dp(19).toFloat(); hinter(tippbar(flaeche(if (an) F.GOLD else F.FLAECHE2, r), r), 4); setTextColor(if (an) F.GRUND else F.TEXT); typeface = if (an) MITTEL else Typeface.DEFAULT; isSelected = an }
 fun Context.reihe(v: List<View>, rand: Int = 16) = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(rand), 0, dp(rand - 8), 0); addView(waagrecht().apply { v.forEach { addView(it, lp(SOVIEL, SOVIEL, r = dp(8))) } }) }
 
-/** Regler: ziehen = stellen, doppelt tippen = zurück auf den Grundwert. */
+/** Regler: zur Seite ziehen = stellen, tippen = dorthin, doppelt tippen = zurück auf den Grundwert. Wer darauf nur hoch- oder runterblättert, verstellt nichts. */
 class Regler(ctx: Context, private val von: Int, private val bis: Int, wert: Int, private val grund: Int, private val zeigen: (Int) -> Unit, private val fertig: (Int) -> Unit) : View(ctx) {
     var wert = wert; private set
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var gross = 0f
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var gross = 0f; private var x0 = 0f; private var y0 = 0f; private var zieht = false; private var grundwert = false
+    private val schwelle = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
     private val tippen = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() { override fun onDown(e: MotionEvent) = true
-        override fun onDoubleTap(e: MotionEvent): Boolean { setzen(grund); performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); fertig(this@Regler.wert); return true } })
+        override fun onDoubleTap(e: MotionEvent): Boolean { grundwert = true; setzen(grund); performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); fertig(this@Regler.wert); return true } })
     init { isFocusable = true; zeigen(wert); sagen() }
     var was = "Regler"; set(v) { field = v; sagen() }
     private fun sagen() { contentDescription = "$was, $wert von $bis" }
@@ -95,15 +111,19 @@ class Regler(ctx: Context, private val von: Int, private val bis: Int, wert: Int
     }
     private fun anim(z: Float) = ValueAnimator.ofFloat(gross, z).apply { duration = 120; addUpdateListener { gross = it.animatedValue as Float; invalidate() }; start() }
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (tippen.onTouchEvent(e) && e.actionMasked == MotionEvent.ACTION_DOWN) { parent.requestDisallowInterceptTouchEvent(true); anim(1f); return true }
-        val l = context.dp(14).toFloat()
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { grundwert = false; zieht = false; x0 = e.x; y0 = e.y; anim(1f) }
+        tippen.onTouchEvent(e); if (grundwert) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) anim(0f); return true }
+        val l = context.dp(14).toFloat(); fun hier() = Math.round(von + (e.x - l) / (width - 2 * l) * (bis - von))
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> setzen(Math.round(von + (e.x - l) / (width - 2 * l) * (bis - von)))
-            MotionEvent.ACTION_UP -> { anim(0f); if (e.eventTime - e.downTime > 160 || true) { setzen(if (e.eventTime - e.downTime < 160) Math.round(von + (e.x - l) / (width - 2 * l) * (bis - von)) else wert); fertig(wert) } }
-            MotionEvent.ACTION_CANCEL -> anim(0f)
+            MotionEvent.ACTION_MOVE -> { val dx = Math.abs(e.x - x0); if (!zieht && dx > schwelle && dx > Math.abs(e.y - y0)) { zieht = true; parent.requestDisallowInterceptTouchEvent(true) }; if (zieht) setzen(hier()) }
+            MotionEvent.ACTION_UP -> { anim(0f); if (zieht) fertig(wert) else if (e.eventTime - e.downTime < 350 && Math.abs(e.y - y0) <= schwelle) { setzen(hier()); fertig(wert) } }
+            MotionEvent.ACTION_CANCEL -> { anim(0f); if (zieht) fertig(wert) }
         }
         return true
     }
+    // TalkBack: als Regler ansagen und schrittweise stellbar
+    override fun onInitializeAccessibilityNodeInfo(i: android.view.accessibility.AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(i); i.className = "android.widget.SeekBar"; i.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD); i.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD) }
+    override fun performAccessibilityAction(w: Int, x: android.os.Bundle?): Boolean { val s = maxOf(1, (bis - von) / 20); val n = when (w) { android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> s; android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> -s; else -> return super.performAccessibilityAction(w, x) }; setzen(wert + n); fertig(wert); return true }
 }
 
 /** Wellenbild des Titels als Sprungleiste. */
@@ -127,8 +147,12 @@ class Welle(ctx: Context, private val springen: (Float) -> Unit) : View(ctx) {
             if (k.ms > 0) { p.color = F.MATT; c.drawLine(x, height - context.dp(9).toFloat(), x, height - context.dp(2).toFloat(), p) } }
         p.color = F.HELL; p.strokeWidth = context.dp(if (zieht >= 0) 3 else 2).toFloat(); c.drawLine(o * width, context.dp(4).toFloat(), o * width, height - context.dp(4).toFloat(), p)
     }
-    override fun onTouchEvent(e: MotionEvent): Boolean { val x = (e.x / width).coerceIn(0f, 1f)
-        when (e.actionMasked) { MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { parent.requestDisallowInterceptTouchEvent(true); zieht = x; ziehen?.invoke(x) }; MotionEvent.ACTION_UP -> { zieht = -1f; ort = x; springen(x); ziehen?.invoke(-1f) }; MotionEvent.ACTION_CANCEL -> { zieht = -1f; ziehen?.invoke(-1f) } }
+    private var x0 = 0f; private var y0 = 0f; private var fest = false; private var gilt = true
+    /** Tippen oder zur Seite ziehen springt. Wer hoch- oder runterwischt, will nicht springen: Dann bleibt alles, wie es war. */
+    override fun onTouchEvent(e: MotionEvent): Boolean { val x = (e.x / width).coerceIn(0f, 1f); val dx = Math.abs(e.x - x0); val dy = Math.abs(e.y - y0)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { x0 = e.x; y0 = e.y; fest = false; gilt = true } else if (!gilt) return true
+        else if (!fest && e.actionMasked == MotionEvent.ACTION_MOVE) { if (dx > context.dp(10) && dx > dy) { fest = true; parent.requestDisallowInterceptTouchEvent(true) } else if (dy > context.dp(24)) { gilt = false; zieht = -1f; ziehen?.invoke(-1f); invalidate(); return true } }
+        when (e.actionMasked) { MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { zieht = x; ziehen?.invoke(x) }; MotionEvent.ACTION_UP -> { zieht = -1f; ort = x; springen(x); ziehen?.invoke(-1f) }; MotionEvent.ACTION_CANCEL -> { zieht = -1f; ziehen?.invoke(-1f) } }
         invalidate(); return true }
 }
 
@@ -145,18 +169,20 @@ class Blatt(private val a: Activity, titel: String, info: String = "") {
         val ganz = a.senkrecht(kopf, rolle).apply { background = GradientDrawable().apply { setColor(F.FLAECHE); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) } }
         // Das Fenster füllt den Bildschirm, das Blatt sitzt unten darin: Nur so ist sicher bekannt, wie hoch die Tastatur ist, und nichts verschwindet dahinter
         ganz.isClickable = true
-        val huelle = android.widget.FrameLayout(a).apply { addView(ganz, android.widget.FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); setOnClickListener { d.cancel() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") run { val u = i.systemWindowInsetBottom; val tastatur = u > a.resources.displayMetrics.heightPixels / 5; v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, if (tastatur) u else 0); ganz.setPadding(0, 0, 0, if (tastatur) 0 else u) }; i } }
+        // der zweite Tipp eines Doppeltipps soll nicht die Zeile treffen, die gerade erst unter dem Finger erschienen ist
+        val huelle = object : android.widget.FrameLayout(a) { private var weg = false
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) weg = android.os.SystemClock.elapsedRealtime() - auf < 280; return weg || super.dispatchTouchEvent(e) } }.apply { addView(ganz, android.widget.FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); setOnClickListener { d.cancel() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnApplyWindowInsetsListener { v, i -> val x = raenderAus(i); val u = x[3]; val tastatur = u > a.resources.displayMetrics.heightPixels / 5; v.setPadding(x[0], x[1], x[2], if (tastatur) u else 0); ganz.setPadding(0, 0, 0, if (tastatur) 0 else u); i } }
         d.setContentView(huelle)
         d.window!!.apply { setBackgroundDrawable(ColorDrawable(0)); setLayout(VOLL, VOLL); if (android.os.Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.6f); setWindowAnimations(R.style.BlattAnim); navigationBarColor = F.FLAECHE
             @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
         d.setCanceledOnTouchOutside(true)
     }
     fun zu() { if (d.isShowing) d.dismiss() }
-    private val name = titel
+    private val name = titel; private var auf = 0L
     fun zeigen(): Blatt { val j = android.os.SystemClock.elapsedRealtime(); val o = offen?.get()
-        if (a.isFinishing || a.isDestroyed || name == letztes && j - wann < 450 || o != null && o !== this && o.a === a && o.name == name && o.d.isShowing) return this; letztes = name; wann = j; d.show(); offen = java.lang.ref.WeakReference(this); return this }
-    private companion object { var letztes = ""; var wann = 0L; var offen: java.lang.ref.WeakReference<Blatt>? = null }          // ein Doppeltipp soll nicht zwei Blätter übereinander öffnen, auch wenn das Handy gerade lahmt
+        if (a.isFinishing || a.isDestroyed || name == letztes && j - wann < 450 || o != null && o !== this && o.a === a && o.name == name && o.d.isShowing) return this; letztes = name; wann = j; auf = j; d.show(); offen = java.lang.ref.WeakReference(this); return this }
+    companion object { private var letztes = ""; private var wann = 0L; private var offen: java.lang.ref.WeakReference<Blatt>? = null; val liegtDa get() = offen?.get()?.d?.isShowing == true }          // ein Doppeltipp soll nicht zwei Blätter übereinander öffnen, auch wenn das Handy gerade lahmt
     fun zeile(bild: Int, s: String, info: String = "", an: Boolean = false, bleibt: Boolean = false, tipp: () -> Unit): Blatt { inhalt.addView(a.menueZeile(bild, s, info, an) { if (!bleibt) zu(); tipp() }); return this }
     fun dazu(v: View, rand: Int = 20): Blatt { inhalt.addView(v, lp(VOLL, SOVIEL, l = a.dp(rand), r = a.dp(rand), o = a.dp(4), u = a.dp(4))); return this }
 }

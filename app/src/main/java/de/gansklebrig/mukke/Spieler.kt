@@ -44,7 +44,7 @@ class Spieler(private val ctx: Context) {
 
     // ---- Bedienen ----
     fun spiele(liste: List<Titel>, start: Int = 0, zufall: Boolean = false) {
-        if (liste.isEmpty()) return
+        if (liste.isEmpty()) { hinweis("Hier ist noch nichts drin"); return }
         // Doppeltipp: dasselbe nochmal innerhalb eines Augenblicks ist nie gemeint
         val jetzt = android.os.SystemClock.elapsedRealtime(); val was = "${liste.size}|${liste[start.coerceIn(liste.indices)].id}|$zufall"; if (was == startWas && jetzt - startZeit < 700) return; startWas = was; startZeit = jetzt
         val rueck = if (handarbeit && schlange.titel.size - schlange.stelle > 1) sichern() else null; handarbeit = false
@@ -129,7 +129,7 @@ class Spieler(private val ctx: Context) {
     fun ansEnde(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "„${l[0].name}“ kommt ans Ende der Warteschlange" else "${l.size} Titel ans Ende der Warteschlange gestellt") { endeWeg(l) }; melden() }
     private fun endeWeg(l: List<Titel>) { val t = schlange.titel; if (t.size > l.size && schlange.stelle < t.size - l.size && t.takeLast(l.size).map { it.id } == l.map { it.id }) { repeat(l.size) { schlange.entfernen(schlange.titel.size - 1) }; naechstesNeu(); melden() } }
     fun entfernen(i: Int) { val t = schlange.titel.getOrNull(i) ?: return; val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden()
-        if (!war) hinweis("„${t.name}“ aus der Warteschlange genommen") { schlange.ansEnde(listOf(t)); schlange.verschieben(schlange.titel.size - 1, i.coerceAtMost(schlange.titel.size - 1)); naechstesNeu(); melden() } }
+        if (!war || schlange.jetzt != null) hinweis("„${t.name}“ aus der Warteschlange genommen") { schlange.ansEnde(listOf(t)); schlange.verschieben(schlange.titel.size - 1, i.coerceAtMost(schlange.titel.size - 1)); naechstesNeu(); melden() } }
     fun verschieben(a: Int, b: Int) { handarbeit = true; schlange.verschieben(a, b); naechstesNeu(); melden() }
     /** Was noch kommt, durch [l] ersetzen. */
     fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; val s = schlange.stand(); val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; e.zufall = false; naechstesNeu(); hinweis("${l.size} passende Titel kommen danach") { ordnungZurueck(s, j) }; melden() }
