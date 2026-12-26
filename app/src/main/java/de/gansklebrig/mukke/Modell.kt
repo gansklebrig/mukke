@@ -158,6 +158,7 @@ class Warteschlange {
     /** Stelle, die von allein als Nächstes kommt (-1 = Schluss). */
     fun naechsteStelle(vonHand: Boolean = false): Int = when {
         liste.isEmpty() -> -1
+        jetzt?.istKapitel == true -> if (stelle + 1 < liste.size) stelle + 1 else -1          // ein Buch läuft der Reihe nach und hört am Ende auf
         wiederholung == Wiederholung.EINS && !vonHand -> stelle
         stelle + 1 < liste.size -> stelle + 1
         wiederholung == Wiederholung.ALLE || (vonHand && wiederholung == Wiederholung.EINS) -> 0

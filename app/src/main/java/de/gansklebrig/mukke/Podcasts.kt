@@ -94,14 +94,21 @@ class Podcasts {
     private fun hoechstens(e: java.io.InputStream, n: Int): ByteArray { val o = java.io.ByteArrayOutputStream(minOf(n, 65536)); val b = ByteArray(minOf(n, 16384)); while (o.size() < n) { val k = e.read(b, 0, minOf(b.size, n - o.size())); if (k < 0) break; o.write(b, 0, k) }; return o.toByteArray() }
 
     // ---- Hörbücher ----
+    private var jeVon: Any? = null; private var je = emptyMap<String, List<Titel>>()
+    @Synchronized private fun kapitelJe(): Map<String, List<Titel>> { val t = bib.titel; if (jeVon !== t) { je = t.values.filter { it.istKapitel }.groupBy { it.albumId }; jeVon = t }; return je }
     /** Alles im Regal, das zuletzt Gehörte zuerst: gespeicherte aus dem Archiv und eigene Dateien. */
     fun buecher(): List<Buch> {
-        val t = bib.titel.values.filter { it.wort }.groupBy { it.albumId }; val zuletzt = bib.offeneStellen().withIndex().associate { (i, x) -> x.first.albumId to i }
+        val t = kapitelJe(); val zuletzt = App.einst.buchZuletzt.split('\n').withIndex().associate { (i, x) -> x.substringBefore('\t') to i }
         val l = regal.map { p -> Buch(p.id, p.name, p.autor, p.cover, p.info, (t[p.id] ?: emptyList()).sortedBy { it.nr }, p.adresse) } + t.filterKeys { it.startsWith("buch:") }.map { (id, x) -> val k = x.sortedBy { it.nr }; Buch(id, k[0].album, k[0].kuenstler, k[0].cover, "", k) }
         return l.sortedWith(compareBy({ zuletzt[it.id] ?: Int.MAX_VALUE }, { it.name.lowercase() }))
     }
     fun buch(id: String): Buch? = buecher().firstOrNull { it.id == id }
-    fun weiterBei(b: Buch) = Buecher.weiterBei(b.kapitel, gehoert) { bib.stelle(it) }
+    fun weiterBei(b: Buch) = Buecher.weiterBei(b.kapitel, gehoert, App.einst.buchZuletzt.split('\n').firstOrNull { it.startsWith(b.id + "\t") }?.substringAfter('\t') ?: "") { bib.stelle(it) }
+    /** Vom Spieler: dieses Kapitel läuft jetzt. */
+    fun buchLief(t: Titel) { if (t.istKapitel) App.einst.buchZuletzt = Buecher.gelaufen(App.einst.buchZuletzt, t.albumId, t.id) }
+    fun rest(b: Buch) = Buecher.restMs(b.kapitel, gehoert) { bib.stelle(it) }
+    fun fertig(b: Buch) = b.kapitel.isNotEmpty() && b.kapitel.all { it.id in gehoert }
+    fun angefangen(b: Buch) = !fertig(b) && b.kapitel.any { it.id in gehoert || bib.stelle(it.id) > 0 }
     fun anteil(b: Buch) = Buecher.anteil(b.kapitel, gehoert) { bib.stelle(it) }
     /** Im Archiv suchen (Hintergrund): Treffer und ob es weitere Seiten gibt. */
     fun buchSuche(frage: String, sprache: String, neueste: Boolean, seite: Int): Pair<List<BuchFund>, Boolean> { val a = try { Netz.ruf(Buecher.suchAdresse(frage, sprache, neueste, seite)) } catch (_: java.io.IOException) { throw QuellFehler("Das Hörbuch-Archiv ist nicht erreichbar") }; if (a.code != 200) throw QuellFehler("Das Hörbuch-Archiv antwortet gerade nicht (${a.code})"); return Buecher.sucheLesen(a.text, seite) }
@@ -111,9 +118,16 @@ class Podcasts {
     fun ausRegal(b: Buch) { regal = regal.filter { it.id != b.id }; App.im { db.podcastWeg(b.id); bib.melden() }; bib.melden() }
     /** Ab Kapitel [i] spielen; ein neues Buch kommt dabei von allein ins Regal. */
     fun buchSpielen(b: Buch, i: Int = weiterBei(b)) { if (!b.eigen && regal.none { it.id == b.id }) insRegal(b); App.spieler.spiele(b.kapitel, i) }
-    fun vonVorn(b: Buch) { for (t in b.kapitel) { if (t.id in gehoert) gehoertSetzen(t, false); bib.stelleSetzen(t.id, 0) }; bib.melden() }
+    private fun vergessen(b: Buch) { for (t in b.kapitel) { if (t.id in gehoert) gehoertSetzen(t, false); bib.stelleSetzen(t.id, 0) } }
+    /** Alles auf Anfang und spielen. Rückgabe: stellt den alten Stand wieder her. */
+    fun vonVorn(b: Buch): () -> Unit { val g = b.kapitel.filter { it.id in gehoert }; val s = b.kapitel.associate { it.id to bib.stelle(it.id) }.filterValues { it > 0 }; val z = b.kapitel.getOrNull(weiterBei(b))
+        // zweimal: beim Umschalten merkt sich der Spieler noch die Stelle, an der das Buch eben war
+        vergessen(b); buchSpielen(b, 0); vergessen(b); bib.melden()
+        return { vergessen(b); for (t in g) gehoertSetzen(t, true); for ((i, ms) in s) bib.stelleSetzen(i, ms); z?.let { buchLief(it) }; bib.melden() } }
     /** Eigene Ordner oder Dateien als Hörbuch führen (oder wieder als Musik). */
-    fun buchOrt(pfade: Collection<String>, an: Boolean) { val l = App.einst.buchOrte.split('\n').filter { it.isNotEmpty() && it !in pfade }; App.einst.buchOrte = (if (an) l + pfade else l).joinToString("\n"); App.im { bib.lokalLesen() } }
+    fun buchOrt(pfade: Collection<String>, an: Boolean) { val l = buchOrte().filter { it !in pfade }; buchOrteSetzen(if (an) l + pfade else l) }
+    fun buchOrte() = App.einst.buchOrte.split('\n').filter { it.isNotEmpty() }
+    fun buchOrteSetzen(l: List<String>) { App.einst.buchOrte = l.distinct().joinToString("\n"); App.im { bib.lokalLesen() } }
 
     // ---- Gehört ----
     fun gehoertSetzen(t: Titel, an: Boolean) { if (an == (t.id in gehoert)) return; gehoert = if (an) gehoert + t.id else gehoert - t.id; App.im { db.folgeGehoert(t.id, an) }; if (an) bib.stelleSetzen(t.id, 0); bib.melden() }

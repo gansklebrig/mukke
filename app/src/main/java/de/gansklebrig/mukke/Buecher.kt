@@ -9,6 +9,8 @@ data class Buch(val id: String, val name: String, val autor: String, val cover: 
 data class BuchFund(val kennung: String, val name: String, val autor: String, val dauer: String, val sprache: String) { val cover: String get() = "https://archive.org/services/img/$kennung" }
 
 val Podcast.istBuch: Boolean get() = id.startsWith(Buecher.VORSATZ)
+/** Kapitel eines Hörbuchs, eigene Datei oder aus dem Archiv: Hier zählt allein die Lesefolge. */
+val Titel.istKapitel: Boolean get() = quelle == Quelle.BUCH || quelle == Quelle.PODCAST && albumId.startsWith(Buecher.VORSATZ)
 
 /** Hörbücher ordnen und das freie Archiv lesen. Kein Android, darum testbar. */
 object Buecher {
@@ -60,17 +62,38 @@ object Buecher {
     fun buchVon(pfad: String, eigene: Collection<String>): String? {
         val datei = eigene.any { it == pfad }; if (!datei && !Regex("(?i)/audiobooks/").containsMatchIn(pfad) && eigene.none { pfad.startsWith("$it/") }) return null
         if (datei) return pfad
-        var o = pfad.substringBeforeLast('/'); while (TEIL.matches(o.substringAfterLast('/')) && o.count { it == '/' } > 2) o = o.substringBeforeLast('/')
+        val o = ordnerVon(pfad)
         // liegt sie lose im Hauptordner, ist sie ein Buch für sich
         return if (Regex("(?i)audiobooks").matches(o.substringAfterLast('/'))) pfad else o
     }
+    /** Der Ordner, der das Ganze zusammenhält: „CD 1“ und Ähnliches zählt zum Ordner darüber. */
+    fun ordnerVon(pfad: String): String { var o = pfad.substringBeforeLast('/'); while (TEIL.matches(o.substringAfterLast('/')) && o.count { it == '/' } > 2) o = o.substringBeforeLast('/'); return o }
+    fun vonAllein(pfad: String) = Regex("(?i)/audiobooks/").containsMatchIn(pfad)
+    // hier landet auch alles Künftige: nie als Ganzes zum Hörbuch machen
+    private val SAMMELORDNER = setOf("music", "musik", "download", "downloads", "podcasts", "mukke", "documents", "0")
+    /** Was man sich merken muss, damit genau [pfade] als Hörbuch gelten: ganze Ordner, wenn darin sonst nichts liegt, sonst die einzelnen Dateien. */
+    fun orteFuer(pfade: Collection<String>, alle: Collection<String>): List<String> { val dabei = pfade.toHashSet()
+        return pfade.groupBy { ordnerVon(it) }.flatMap { (o, l) -> if (o.substringAfterLast('/').lowercase() in SAMMELORDNER || alle.any { it.startsWith("$o/") && it !in dabei }) l else listOf(o) } }
+    /** Welche der gemerkten [eigene] Orte dafür sorgen, dass [pfade] als Hörbuch gelten. */
+    fun orteVon(pfade: Collection<String>, eigene: Collection<String>) = eigene.filter { o -> pfade.any { it == o || it.startsWith("$o/") } }
     /** Eigene Dateien zu Kapiteln machen: ein Buch je Schlüssel, geordnet wie im Dateinamen. */
     fun ausDateien(l: List<Titel>, eigene: Collection<String>): List<Titel> = l.groupBy { buchVon(it.pfad, eigene)!!.let { k -> if (k == it.pfad && it.album.isNotEmpty()) it.pfad.substringBeforeLast('/') + "|" + it.album else k } }.flatMap { (k, x) ->
-        val album = x.map { it.album }.distinct().singleOrNull()?.takeIf { it.isNotEmpty() && x.size > 1 }; val name = album ?: if (x.size == 1) x[0].name else k.substringBefore('|').substringAfterLast('/')
+        val album = x.map { it.album }.distinct().singleOrNull()?.takeIf { it.isNotEmpty() }; val name = album ?: if (x.size == 1) x[0].name else k.substringBefore('|').substringAfterLast('/')
         val wer = x.map { it.kuenstler }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""; val id = "buch:" + Rss.kurz(k)
         x.sortedBy { NatuerlicheFolge.schluessel(it.pfad) }.mapIndexed { i, t -> t.copy(id = "buch:" + Rss.kurz(t.pfad), quelle = Quelle.BUCH, album = name, albumId = id, kuenstler = t.kuenstler.ifEmpty { wer }, nr = i + 1, genre = "Hörbuch") } }
 
     // ---- Wo weiter? ----
+    /** Wie oben, aber mit dem Kapitel, das zuletzt wirklich lief: Ein Fehltipp weiter hinten zählt dann nicht mehr. */
+    fun weiterBei(k: List<Titel>, gehoert: Set<String>, zuletzt: String, stelle: (String) -> Long): Int { val i = k.indexOfFirst { it.id == zuletzt }
+        if (i < 0 || k.all { it.id in gehoert && stelle(it.id) <= 0 }) return weiterBei(k, gehoert, stelle)
+        if (stelle(k[i].id) > 0 || k[i].id !in gehoert) return i
+        return if (i + 1 < k.size) i + 1 else k.indexOfFirst { it.id !in gehoert }.coerceAtLeast(0) }
+    /** Was noch zu hören ist; 0, wenn eine Länge fehlt. */
+    fun restMs(k: List<Titel>, gehoert: Set<String>, stelle: (String) -> Long): Long = if (k.any { it.dauerMs <= 0 }) 0 else k.sumOf { if (it.id in gehoert) 0 else (it.dauerMs - stelle(it.id)).coerceAtLeast(0) }
+    /** „3 Std“, „1 Std 20 Min“, „40 Min“ */
+    fun zeitGrob(ms: Long): String { val m = (ms + 30_000) / 60_000; return if (m < 1) "unter 1 Min" else if (m < 60) "$m Min" else if (m >= 180 || m % 60 == 0L) "${(m + 30) / 60} Std" else "${m / 60} Std ${m % 60} Min" }
+    /** Das zuletzt Gehörte je Buch, Zeilen „Buch Tab Kapitel“, Neuestes zuerst. */
+    fun gelaufen(alt: String, buch: String, kapitel: String): String = (listOf("$buch\t$kapitel") + alt.split('\n').filter { it.isNotEmpty() && !it.startsWith("$buch\t") }).take(200).joinToString("\n")
     /** Kapitel, bei dem es weitergeht: das zuletzt angefangene, sonst das erste ungehörte nach dem letzten gehörten. */
     fun weiterBei(k: List<Titel>, gehoert: Set<String>, stelle: (String) -> Long): Int { val a = k.indexOfLast { stelle(it.id) > 0 }; if (a >= 0) return a
         val g = k.indexOfLast { it.id in gehoert }; return if (g < 0 || g == k.size - 1) k.indexOfFirst { it.id !in gehoert }.coerceAtLeast(0) else g + 1 }

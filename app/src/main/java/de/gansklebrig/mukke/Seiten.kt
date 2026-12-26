@@ -170,7 +170,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
     private val saeule = a.senkrecht()
     private val hinweis = a.senkrecht(); private val kacheln = a.senkrecht().apply { setPadding(a.dp(14), a.dp(4), a.dp(14), 0) }; private val rest = a.senkrecht()
     private val staende = HashMap<Quelle, Pair<TextView, ImageView>>()
-    private var podStand: TextView? = null; private var stand = ""; private var holt = false; private var gezeigt: List<Quelle>? = null; private var alle = listOf<Platte>()
+    private var podStand: TextView? = null; private var buchStand: TextView? = null; private var stand = ""; private var holt = false; private var gezeigt: List<Quelle>? = null; private var alle = listOf<Platte>()
     /** Unter den Reihen geht es mit der ganzen Sammlung weiter – zwei Cover je Zeile, erst beim Blättern gebaut. */
     private val raster = object : BaseAdapter() {
         override fun getCount() = (alle.size + 1) / 2; override fun getItem(i: Int) = i; override fun getItemId(i: Int) = i.toLong()
@@ -238,11 +238,13 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (q == gezeigt) return; gezeigt = q; kacheln.removeAllViews(); staende.clear(); val m = a.dp(6)
         val l = ArrayList<View>()
         for (x in q) { val (v, z, b) = kachel(quellenBild(x), x.text, { if (x == Quelle.LOKAL && !a.bib.darf()) a.darfFragen() else if (App.quellen.eingerichtet(x)) { a.zuTab("musik"); (a.oben() as? MusikSeite)?.nurQuelle(x) } else einrichten(a, x) }) { if (App.quellen.eingerichtet(x)) App.quellen.abgleichen(x) { f -> a.sp.hinweis(f ?: "${x.text} ist auf dem neuesten Stand") } }; staende[x] = Pair(z, b); l += v }
+        // SoundCloud füllt eine Lücke oder bekommt eine eigene Zeile: So geht das Raster immer auf, und Podcasts und Hörbücher stehen nebeneinander
+        val sc: () -> Unit = { a.auf(SoundCloudSeite(a)) }; val luecke = l.size % 2 == 1
+        if (luecke) { val (v, z, b) = kachel(R.drawable.i_wolke, "SoundCloud", sc); z.text = "Likes und Playlists"; b.farbe(F.GOLD); l += v }
         val (pv, pz, pb) = kachel(R.drawable.i_podcast, "Podcasts", { a.auf(PodcastsSeite(a)) }); pb.farbe(F.GOLD); podStand = pz; l += pv
-        val sc: () -> Unit = { a.auf(SoundCloudSeite(a)) }
-        if (l.size % 2 == 1) { val (v, z, b) = kachel(R.drawable.i_wolke, "SoundCloud", sc); z.text = "Likes und Playlists"; b.farbe(F.GOLD); l += v }
+        val (hv, hz, hb) = kachel(R.drawable.i_buch, "Hörbücher", { a.auf(HoerbuchSeite(a)) }); hb.farbe(F.GOLD); buchStand = hz; l += hv
         for (paar in l.chunked(2)) kacheln.addView(LinearLayout(a).apply { for (v in paar) addView(v, lp(0, a.dp(88), 1f, m, m, m, m)) })
-        if (q.size % 2 == 1) { val r = a.dp(16).toFloat(); kacheln.addView(a.menueZeile(R.drawable.i_wolke, "SoundCloud", "Likes und Playlists mit dem SoundCloud-Player", false, sc).apply { background = tippbar(flaeche(F.FLAECHE, r, F.LINIE, a.dp(1)), r); setPadding(a.dp(15), a.dp(10), a.dp(12), a.dp(10)) }, lp(VOLL, SOVIEL, l = m, o = m, r = m, u = m)) }
+        if (!luecke) { val r = a.dp(16).toFloat(); kacheln.addView(a.menueZeile(R.drawable.i_wolke, "SoundCloud", "Likes und Playlists mit dem SoundCloud-Player", false, sc).apply { background = tippbar(flaeche(F.FLAECHE, r, F.LINIE, a.dp(1)), r); setPadding(a.dp(15), a.dp(10), a.dp(12), a.dp(10)) }, lp(VOLL, SOVIEL, l = m, o = m, r = m, u = m)) }
     }
 
     override fun auffrischen() {
@@ -250,6 +252,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         for ((q, x) in staende) { val n = a.bib.alben.values.count { it.quelle == q }; val l = a.bib.laeuft[q]; val da = App.quellen.eingerichtet(q) && (q != Quelle.LOKAL || a.bib.darf())
             x.first.text = l ?: if (!da) (if (q == Quelle.LOKAL) "Zugriff erlauben" else "einrichten") else albenText(n); x.first.setTextColor(if (!da && q == Quelle.LOKAL) F.GOLD else F.MATT); x.second.farbe(if (da) F.GOLD else 0xFF6E6656.toInt()) }
         podStand?.text = App.podcasts.let { p -> val n = p.neue().size; if (p.abos.isEmpty()) "suchen und hören" else if (n == 0) "alles gehört" else if (n == 1) "1 neue Folge" else "$n neue Folgen" }
+        buchStand?.text = App.podcasts.let { p -> val b = p.buecher(); val n = b.count { p.angefangen(it) }; if (b.isEmpty()) "suchen und hören" else if (n > 0) "$n angefangen" else if (b.size == 1) "1 Buch" else "${b.size} Bücher" }
         val h = listOf(a.updateDa?.versionName, Absturz.lesen(a) != null, App.lader.stand?.name).joinToString()
         if (hinweis.tag != h) { hinweis.tag = h; if (saeule.top < 0) ruhig { hinweisBauen() } else hinweisBauen() }
         val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}|${App.quellen.neuStand}|${a.e.startFolge}|${a.e.startWeg}|${a.e.stilVonHand.hashCode()}|${a.e.bcNeues}"
@@ -270,7 +273,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         // die Auswahl bleibt ein paar Stunden dieselbe, sonst stünde bei jedem Zurückkommen etwas anderes da
         val nachName = a.bib.platten.associateBy { it.haupt.schluessel }; var lange = langeWahl.mapNotNull { nachName[it] }
         if (lange.size < 6 || System.currentTimeMillis() - langeZeit > 6 * 3600_000L) { lange = a.bib.platten.sortedBy { z[normTitel(it.haupt.name)] ?: 0 }.take(80).shuffled().take(14); langeWahl = lange.map { it.haupt.schluessel }; langeZeit = System.currentTimeMillis() }
-        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.filter { g -> Stile.ALLE.none { normName(it.name) == normName(g) } }.take(10); stilZahl = a.bib.stile().mapValues { it.value.size }
+        val langeJetzt = lange; bcNeu = App.quellen.neues(); val genres = a.bib.titel.values.filter { it.genre.isNotEmpty() && !it.wort }.groupingBy { it.genre }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.filter { g -> Stile.ALLE.none { normName(it.name) == normName(g) } }.take(10); stilZahl = a.bib.stile().mapValues { it.value.size }
         App.oben { holt = false; zeigen(zuletzt, neu, langeJetzt, genres, nachDatum); auffrischen() } } }
     @Volatile private var bcNeu = listOf<BcNeu>()
     // ---- Genre-Knöpfe: Favoriten vorn, dann nach Nutzung. Umsortiert wird nur, wenn gerade niemand hinsieht ----
@@ -308,8 +311,11 @@ class StartSeite(a: MainActivity) : Seite(a) {
         val listen = a.bib.listen.filter { it.titel.isNotEmpty() }.take(8)
         if (listen.isNotEmpty()) teil("playlists", listen.joinToString("|") { "${it.id}${it.name}" }) { addView(ueberschrift(a, "Playlists", "Alle") { a.zuTab("listen") }); addView(a.reihe(listen.map { p -> a.knopf(p.name, bild = R.drawable.i_play) { starte(a, "liste:${p.id}") }.apply { tag = "${p.id}"; setOnLongClickListener { a.auf(playlistSeite(a, p)); true } } }, 20)) }
         // nur wirklich Angefangenes: lange Sets, die mittendrin verlassen wurden (höchstens vier, 30 Tage lang)
-        val offen = if (a.e.stelleMerken) a.bib.offeneStellen().take(4) else emptyList()
-        if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> a.knopf("${x.name.take(28)} · ab ${zeitText(ms)}", bild = R.drawable.i_play) { a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen") { a.bib.stelleSetzen(x.id, ms); stand = ""; auffrischen() }; true } } }, 20)) }
+        // von einem Buch nur das Kapitel, bei dem es wirklich weitergeht, und nur solange es im Regal steht
+        val buecher = App.podcasts.buecher().associateBy { it.id }
+        val offen = a.bib.offeneStellen().filter { (x, _) -> if (x.istKapitel) buecher[x.albumId]?.let { it.kapitel.getOrNull(App.podcasts.weiterBei(it))?.id == x.id } == true else a.e.stelleMerken || x.wort }.take(4)
+        if (offen.isNotEmpty()) teil("weiter", offen.joinToString("|") { "${it.first.id}${it.second}" }) { addView(ueberschrift(a, "Weiterhören")); addView(a.reihe(offen.map { (x, ms) -> val buch = if (x.istKapitel) buecher[x.albumId] else null
+            a.knopf(if (buch != null) buch.name.take(28) + (if (buch.kapitel.size > 1) " · Kapitel ${x.nr}" else " · ab ${zeitText(ms)}") else "${x.name.take(28)} · ab ${zeitText(ms)}", bild = if (buch != null) R.drawable.i_buch else R.drawable.i_play) { if (buch != null) App.podcasts.buchSpielen(buch) else a.sp.spiele(listOf(x)) }.apply { tag = x.id; setOnLongClickListener { a.bib.stelleSetzen(x.id, 0); stand = ""; auffrischen(); a.sp.hinweis("Stelle vergessen") { a.bib.stelleSetzen(x.id, ms); stand = ""; auffrischen() }; true } } }, 20)) }
         if (bcNeu.isNotEmpty()) { val l = bcNeu; teil("bcneu", l.toString()) { addView(ueberschrift(a, "Neu auf Bandcamp")); addView(a.reihe(l.map { n -> bcKachel(a, n) }, 14)) } }
         val lieb = a.bib.herzPlatten().take(14)
         if (lieb.isNotEmpty()) teil("lieblinge", platten(lieb)) { addView(ueberschrift(a, "Lieblingsalben", "Abspielen") { starte(a, "herzalben") }); addView(cover("lieblinge", lieb)) }
@@ -494,6 +500,7 @@ class AlbumSeite(a: MainActivity, private var p: Platte) : Seite(a), TitelSicht 
         val offen = p.alle.firstOrNull { it.quelle == Quelle.BANDCAMP && !it.titelDa }
         if (offen != null && !holt && p.alle.none { it.quelle != Quelle.BANDCAMP }) { holt = true; if (l.isEmpty()) info.text = "Titel werden geholt …"; App.im { val f = try { App.quellen.albumLaden(offen); null } catch (e: Exception) { e.message }; App.oben { if (f != null) info.text = f; auffrischenOhne() } } }
     }
+    fun zeigt(x: Platte) = x.haupt.schluessel == p.haupt.schluessel
     private fun auffrischenOhne() { if (a.bib.titelVon(p).isNotEmpty()) auffrischen() }
     private fun ladeKnopf() { val l = a.bib.titelVon(p); if (l.isNotEmpty() && l.all { a.bib.istOffline(it) }) a.sp.hinweis("Liegt schon auf dem Handy") else if (App.lader.auftraege.any { x -> p.alle.any { it.id == x.album } }) a.auf(LadeSeite(a)) else { App.lader.album(p); a.sp.hinweis("Wird geladen") } }
 }

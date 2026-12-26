@@ -135,7 +135,7 @@ class Dienst : MediaBrowserService() {
         override fun onCustomAction(action: String, extras: Bundle?) { if (action == "fav") sp.titel?.let { App.bib.favorit(it); zeigen() } else sp.mischen(!sp.schlange.zufall) }
         override fun onPlayFromMediaId(id: String, extras: Bundle?) = ausfuehren { spieleKennung(id) }
         override fun onPlayFromSearch(frage: String?, extras: Bundle?) = ausfuehren {
-            val s = Suche(frage ?: ""); if (s.leer) { val l = App.bib.finden(App.bib.favoriten).ifEmpty { App.bib.titel.values.toList() }; App.oben { sp.spiele(l, 0, true) }; return@ausfuehren }
+            val s = Suche(frage ?: ""); if (s.leer) { val l = App.bib.finden(App.bib.favoriten).filter { !it.wort }.ifEmpty { App.bib.sichtbar(emptySet()) }; App.oben { sp.spiele(l, 0, true) }; return@ausfuehren }
             val p = App.bib.listen.firstOrNull { s.passt(it.name) }?.let { App.bib.finden(it.titel) } ?: App.bib.platten.firstOrNull { s.passt(it.haupt.name, it.haupt.kuenstler) }?.let { titelHolen(it) }
             val l = p?.takeIf { it.isNotEmpty() } ?: App.bib.sichtbar(emptySet()).filter { s.passt(it.name, it.kuenstler, it.album) }; if (l.isNotEmpty()) App.oben { sp.spiele(l) }
         }
@@ -164,7 +164,7 @@ class Dienst : MediaBrowserService() {
 
     private fun kinder(e: String): MutableList<MediaBrowser.MediaItem> = when {
         e == "start" -> mutableListOf(ordner("schnell", "Für jetzt"), ordner("listen", "Playlists"), ordner("alben", "Alben"), ordner("l|fav", "Favoriten"))
-        e == "neulich" -> App.db.zuletzt(1).let { App.bib.finden(it) }.map { titel("zuletzt", 0, it) }.toMutableList()
+        e == "neulich" -> App.db.zuletzt(1, true).let { App.bib.finden(it) }.map { titel(if (it.wort) "weiter" else "zuletzt", 0, it) }.toMutableList()
         e == "schnell" -> mutableListOf(ordner("l|zuletzt", "Zuletzt gehört", spielbar = true), ordner("l|zufallsalbum", "Zufallsalbum", "Lange nicht gehört", spielbar = true)).apply { Mischung.STIMMUNGEN.forEach { add(ordner("l|mix:${it.name}", it.name, it.info, spielbar = true)) } }
         e == "listen" -> App.bib.listen.map { ordner("l|liste:${it.id}", it.name, "${it.titel.size} Titel", spielbar = true) }.toMutableList()
         e == "alben" -> (listOf(ordner("alben:neu", "Neu dazugekommen")) + App.bib.platten.map { buchstabe(it.haupt.kuenstler) }.distinct().sorted().map { ordner("alben:$it", it) }).toMutableList()
@@ -220,6 +220,8 @@ class Dienst : MediaBrowserService() {
         fun liste(w: String): List<Titel> { val b = App.bib; return when {
             w == "fav" -> b.finden(b.favoriten).filter { !it.wort }
             w == "zuletzt" -> b.finden(App.db.zuletzt(100))
+            // nach einem Neustart bietet Android das zuletzt Gehörte an: ein Buch geht dann mit seinen übrigen Kapiteln weiter
+            w == "weiter" -> b.finden(App.db.zuletzt(1, true)).firstOrNull()?.let { t -> App.podcasts.buch(t.albumId)?.kapitel?.takeIf { it.isNotEmpty() } ?: listOf(t) } ?: emptyList()
             w == "herzalben" -> b.herzPlatten().shuffled().take(40).flatMap { titelHolen(it) }
             w == "oft" -> b.finden(App.db.oft(100, 0).map { it.first })
             w == "alles" -> b.sichtbar(emptySet())

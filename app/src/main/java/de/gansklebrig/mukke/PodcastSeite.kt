@@ -21,19 +21,19 @@ fun folgeSpielen(a: MainActivity, t: Titel, alle: List<Titel>) {
     val l = folgenAb(t, alle, App.podcasts.gehoert); a.bib.folgenMerken(l); a.sp.spiele(l)
 }
 fun folgenMenue(a: MainActivity, t: Titel, mitPodcast: Boolean = true) {
-    val pc = App.podcasts; a.bib.folgenMerken(listOf(t)); val war = t.id in pc.gehoert; val b = Blatt(a, t.name, listOf(t.kuenstler, datum(t)).filter { it.isNotEmpty() }.joinToString(" · "))
+    val pc = App.podcasts; a.bib.folgenMerken(listOf(t)); val war = t.id in pc.gehoert; val buch = t.istKapitel; val b = Blatt(a, t.name, listOf(t.kuenstler, if (buch) t.album else datum(t)).filter { it.isNotEmpty() }.joinToString(" · "))
     b.zeile(R.drawable.i_play, "Als Nächstes spielen") { a.sp.alsNaechstes(listOf(t)) }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { a.sp.ansEnde(listOf(t)) }
     b.zeile(R.drawable.i_haken, if (war) "Als ungehört markieren" else "Als gehört markieren") { val ms = a.bib.stelle(t.id); pc.gehoertSetzen(t, !war); a.sp.hinweis(if (war) "Gilt wieder als ungehört" else "Als gehört markiert") { pc.gehoertSetzen(t, war); if (!war && ms > 0) { a.bib.stelleSetzen(t.id, ms); a.bib.melden() } } }
-    if (a.bib.istOffline(t)) b.zeile(R.drawable.i_eimer, "Vom Handy löschen", "die Folge bleibt in der Liste") { if (a.sp.titel?.id == t.id) a.sp.hinweis("Die Folge läuft gerade") else { pc.vomHandy(t); a.sp.hinweis("Vom Handy gelöscht") } } else b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { folgeLaden(a, t) }
-    if (mitPodcast) b.zeile(R.drawable.i_podcast, "Podcast öffnen") { pc.abos.firstOrNull { it.id == t.albumId }?.let { a.auf(PodcastSeite(a, it)) } ?: a.sp.hinweis("Diesen Podcast hast du nicht abonniert") }
-    b.zeile(R.drawable.i_uhr, "Tempo", "${App.einst.podTempo} %, gilt für alle Podcasts") { tempoBlatt(a) }
+    if (t.quelle == Quelle.BUCH) { } else if (a.bib.istOffline(t)) b.zeile(R.drawable.i_eimer, "Vom Handy löschen", if (buch) "das Kapitel bleibt in der Liste" else "die Folge bleibt in der Liste") { if (a.sp.titel?.id == t.id) a.sp.hinweis(if (buch) "Das Kapitel läuft gerade" else "Die Folge läuft gerade") else { pc.vomHandy(t); a.sp.hinweis("Vom Handy gelöscht") } } else b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { folgeLaden(a, t) }
+    if (buch) { if (mitPodcast) b.zeile(R.drawable.i_buch, "Hörbuch öffnen") { buchOeffnen(a, t) } } else if (mitPodcast) b.zeile(R.drawable.i_podcast, "Podcast öffnen") { pc.abos.firstOrNull { it.id == t.albumId }?.let { a.auf(PodcastSeite(a, it)) } ?: a.sp.hinweis("Diesen Podcast hast du nicht abonniert") }
+    b.zeile(R.drawable.i_uhr, "Tempo", "${App.einst.podTempo} %, gilt für Podcasts und Hörbücher") { tempoBlatt(a) }
     if (a.sp.titel?.id == t.id && a.sp.kapitel.isNotEmpty()) b.zeile(R.drawable.i_listen, "Kapitel", "${a.sp.kapitel.size}, tippen zum Springen") { kapitelBlatt(a) }
-    b.inhalt.addView(werbungSchalter(a))
+    if (!buch) b.inhalt.addView(werbungSchalter(a))
     if (t.beschreibung.isNotEmpty()) b.dazu(a.text(t.beschreibung, 14f, F.MATT).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(10), 0, a.dp(10)) })
     b.zeigen()
 }
 private fun folgeLaden(a: MainActivity, t: Titel) { a.bib.folgenMerken(listOf(t)); App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
-fun tempoBlatt(a: MainActivity) { val t = a.text("", 15f, F.GOLD); Blatt(a, "Tempo für Podcasts", "Die Stimme behält ihre Höhe. Musik bleibt unverändert. Auf WLAN-Anlagen wirkt das Tempo nicht.")
+fun tempoBlatt(a: MainActivity) { val t = a.text("", 15f, F.GOLD); Blatt(a, "Vorlese-Tempo", "Gilt für Podcasts und Hörbücher. Die Stimme behält ihre Höhe. Musik bleibt unverändert. Auf WLAN-Anlagen wirkt das Tempo nicht.")
     .dazu(a.waagrecht().apply { addView(a.text("Tempo", 15f), lp(0, SOVIEL, 1f)); addView(t) }).dazu(Regler(a, 50, 200, App.einst.podTempo, 100, { t.text = "$it %" }) { App.einst.podTempo = it; a.sp.tempoPassend(); a.bib.melden() }).zeigen() }
 
 private val TAG_JAHR get() = SimpleDateFormat("d. MMM yyyy", Locale.getDefault()); private val TAG get() = SimpleDateFormat("d. MMM", Locale.getDefault())
@@ -55,11 +55,11 @@ class FolgenZeile(private val a: MainActivity, private val mitName: Boolean) : L
         addView(gehoert)
         addView(a.bild(R.drawable.i_mehr, "Mehr", F.MATT, 48, 14) { t?.let { x -> folgenMenue(a, x, mitName) } }.apply { scaleType = ImageView.ScaleType.CENTER_INSIDE }, lp(a.dp(48), VOLL)) }
     fun setzen(x: Titel) { t = x; val jetzt = a.sp.titel?.id == x.id; val fertig = x.id in App.podcasts.gehoert; val ms = a.bib.stelle(x.id)
-        name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else if (fertig) F.MATT else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0); da.visibility = if (a.bib.istOffline(x)) View.VISIBLE else View.GONE
+        name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else if (fertig) F.MATT else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0); da.visibility = if (x.quelle != Quelle.BUCH && a.bib.istOffline(x)) View.VISIBLE else View.GONE
         gehoert.visibility = if (fertig) View.VISIBLE else View.GONE; cover.alpha = if (fertig) 0.45f else 1f
         anteil = if (x.dauerMs > 0) (ms / x.dauerMs.toFloat()).coerceIn(0f, 1f) else 0f; balken.visibility = if (ms > 0 && x.dauerMs > 0) View.VISIBLE else View.GONE; balken.invalidate()
         val rest = if (ms > 0 && x.dauerMs > ms) "noch ${dauerText(x.dauerMs - ms)}" else if (x.dauerMs > 0) dauerText(x.dauerMs) else ""
-        info.text = listOf(datum(x), rest, if (mitName) x.kuenstler else "").filter { it.isNotEmpty() }.joinToString(" · ")
+        info.text = listOf(if (x.istKapitel) "" else datum(x), rest, if (mitName) x.kuenstler else "").filter { it.isNotEmpty() }.joinToString(" · ")
         if (mitName) App.bilder.zeigen(cover, x.cover, x.kuenstler, a.dp(50)); contentDescription = x.name + if (fertig) ", gehört" else "" }
 }
 class FolgenListe(private val a: MainActivity, private val mitName: Boolean) : BaseAdapter() {
