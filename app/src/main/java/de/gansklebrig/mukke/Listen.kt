@@ -21,12 +21,17 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     if (!a.bib.istOffline(t)) b.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (t.quelle == Quelle.BANDCAMP) "lädt das Album in guter Qualität und behält diesen Titel" else "") { App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
     if (a.bib.angaben(t.id) != null) b.zeile(R.drawable.i_blende, "Titel, die dazu passen") { a.auf(TitelSeite(a, "Passt zu ${t.name}") { Mischung.passendZu(t, a.bib.sichtbar(emptySet())) { a.bib.angaben(it) } }) }
+    if (t.quelle == Quelle.LOKAL) b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { alsBuch(a, listOf(t), t.name) }
     if (entfernen != null) b.zeile(R.drawable.i_eimer, "Hier entfernen") { entfernen() }
     b.zeigen()
 }
+/** Musik vom Handy als Hörbuch führen; mit Rückgängig. */
+fun alsBuch(a: MainActivity, l: List<Titel>, name: String) { val o = Buecher.orteFuer(l.map { it.pfad }.filter { it.isNotEmpty() }, a.bib.titel.values.filter { it.quelle == Quelle.LOKAL }.map { it.pfad }); if (o.isEmpty()) return
+    App.podcasts.buchOrt(o, true); App.echo("Als Hörbuch ${o.joinToString()}"); a.sp.hinweis("„$name“ steht jetzt bei den Hörbüchern") { App.podcasts.buchOrt(o, false) } }
 fun plattenMenue(a: MainActivity, p: Platte) { val b = Blatt(a, p.haupt.name, p.haupt.kuenstler); b.zeile(R.drawable.i_play, "Abspielen") { spielePlatte(a, p) }.zeile(R.drawable.i_schlange, "Als Nächstes spielen") { spielePlatte(a, p) { a.sp.alsNaechstes(it) } }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { spielePlatte(a, p) { a.sp.ansEnde(it) } }.zeile(if (a.bib.istHerz(p)) R.drawable.i_herz_voll else R.drawable.i_herz, if (a.bib.istHerz(p)) "Kein Lieblingsalbum mehr" else "Lieblingsalbum") { a.bib.herz(p) }.zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { spielePlatte(a, p) { inListe(a, it) } }
     if (p.alle.any { it.quelle != Quelle.LOKAL }) b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { App.lader.album(p); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_blende, "Anhören lassen", "Tempo, Tonart und kluge Übergänge für dieses Album") { spielePlatte(a, p) { anhoeren(a, it) } }
+    p.alle.firstOrNull { it.quelle == Quelle.LOKAL }?.let { x -> b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { if (a.oben().let { it is AlbumSeite && it.zeigt(p) }) a.zurueck(); alsBuch(a, a.bib.titelVon(x), p.haupt.name) } }
     p.alle.firstOrNull { it.seite.startsWith("http") }?.let { x -> b.zeile(R.drawable.i_teilen, "Bandcamp-Link teilen") { teilen(a, x.name, x.seite) } }; b.zeigen() }
 /** Titel ausdrücklich analysieren lassen. Was nicht auf dem Handy liegt, holt Mukke dafür im WLAN, mit dem Schalter auch mobil. */
 fun anhoeren(a: MainActivity, l: List<Titel>) { val n = App.analyse.wuenschen(l)

@@ -25,7 +25,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     @Volatile var marken: Map<String, List<String>> = emptyMap(); private set
     @Synchronized fun markenNeu(album: String, l: List<String>) { marken = marken + (album to l) }
     private val offline = ConcurrentHashMap<String, String>()
-    private val stellen = ConcurrentHashMap<String, Long>()
+    private val stellen = ConcurrentHashMap<String, Long>(); private val stellenFolge = ConcurrentHashMap<String, Long>(); private val stellenZahl = java.util.concurrent.atomic.AtomicLong()      // die Folge merkt sich, was zuletzt dran war
     @Volatile var geladen = false; private set
     /** Läuft gerade ein Abgleich? Text für die Anzeige, leer = nein. */
     val laeuft = ConcurrentHashMap<Quelle, String>()
@@ -37,7 +37,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     /** Einmal beim Start (Hintergrund). */
     @Synchronized fun laden() {
         if (geladen) return
-        angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
+        angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); for ((i, ms) in db.stellen()) { stellen[i] = ms; stellenFolge[i] = stellenZahl.incrementAndGet() }
         marken = db.marken(); favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
         App.podcasts.laden(); neuAufbauen()
         geladen = true; melden()
@@ -61,7 +61,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun herz(p: Platte, an: Boolean = !istHerz(p)) { val s = p.haupt.schluessel; herzAlben = if (an) listOf(s) + herzAlben.filter { it != s } else herzAlben.filter { it != s }; App.im { db.herzAlbum(s, an) }; melden() }
     fun herzPlatten(): List<Platte> { val n = platten.associateBy { it.haupt.schluessel }; return herzAlben.mapNotNull { n[it] } }
     /** Lange Sets, die mittendrin verlassen wurden – das Neueste zuerst. */
-    fun offeneStellen(): List<Pair<Titel, Long>> = stellen.entries.mapNotNull { (i, ms) -> titel[i]?.let { Pair(it, ms) } }.reversed()
+    fun offeneStellen(): List<Pair<Titel, Long>> = stellen.entries.map { Pair(it.key, it.value) }.sortedByDescending { stellenFolge[it.first] ?: 0 }.mapNotNull { (i, ms) -> titel[i]?.let { Pair(it, ms) } }
     fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
@@ -93,7 +93,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun listeName(l: Playliste, n: String) { App.im { db.listeName(l.id, n); listenNeuLesen() } }
     fun listeWeg(l: Playliste) { App.im { db.listeWeg(l.id); listenNeuLesen() } }
     fun stelle(id: String): Long = stellen[id] ?: 0
-    fun stelleSetzen(id: String, ms: Long) { if (ms <= 0) { if (stellen.remove(id) == null) return } else stellen[id] = ms; App.im { db.stelle(id, ms) } }
+    fun stelleSetzen(id: String, ms: Long) { if (ms <= 0) { if (stellen.remove(id) == null) return } else { stellen[id] = ms; stellenFolge[id] = stellenZahl.incrementAndGet() }; App.im { db.stelle(id, ms) } }
 
     // ---- Musik auf dem Handy ----
     fun darf(): Boolean = ctx.checkSelfPermission(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED

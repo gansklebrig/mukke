@@ -121,8 +121,10 @@ class Spieler(private val ctx: Context) {
         if (v != lautZuletzt) { lautZuletzt = v; lautSeit = jetzt } else if (lautSeit > 0 && jetzt - lautSeit > 2500) { lautSeit = 0; if (v > 0) ausgangSichern(k) { it.copy(laut = v) } }
     }
 
-    fun mischen(an: Boolean) { schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
-    fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
+    /** Kapitel laufen immer der Reihe nach; Zufall und Wiederholen gelten nur für Musik. */
+    private fun imBuch(): Boolean { val b = titel?.istKapitel == true; if (b) hinweis("Hörbücher laufen immer der Reihe nach"); return b }
+    fun mischen(an: Boolean) { if (imBuch()) return; schlange.mischen(an); e.zufall = an; naechstesNeu(); melden() }
+    fun wiederholen() { if (imBuch()) return; schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
     private var dazuWas = ""; private var dazuZeit = 0L
     private fun doppelt(l: List<Titel>): Boolean { val j = android.os.SystemClock.elapsedRealtime(); val w = l.joinToString("|") { it.id }; val d = w == dazuWas && j - dazuZeit < 700; dazuWas = w; dazuZeit = j; return d || l.isEmpty() }
     fun alsNaechstes(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
@@ -195,7 +197,7 @@ class Spieler(private val ctx: Context) {
                     spur = s; laedt = false; tempoPassend()
                     if (startSpielen && !nurSprung && this.e.weichWechseln) motor.wechseln(s) { alt, ms -> if (t.wort || alt.titel.wort) Plan(0, RATE * 3 / 4, s.stimme.pos.toLong(), grund = "Gesprochenes") else planenUmschalten(this.e.blende, App.bib.angaben(alt.titel.id), App.bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) }
                     else motor.starten(s, startSpielen)
-                    App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.analyse.vorziehen(t); melden(); merken()
+                    App.echo("Spielt ${t.name} ab ${pos ?: 0}"); App.podcasts.buchLief(t); App.analyse.vorziehen(t); melden(); merken()
                 }
             } catch (x: Exception) { App.haupt.post { if (m == marke) { laedt = false; fehler(t, x.message ?: "lässt sich nicht öffnen") } } }
         }
@@ -254,11 +256,11 @@ class Spieler(private val ctx: Context) {
                 abschliessen()
                 if (schlange.kommt?.id == s.titel.id) schlange.weiter(false)
                 kapitelHolen(s.titel); spur = s; titel = s.titel; naechste = null; naechsteId = ""; gehoertMs = 0; gezaehlt = false; pechFolge = 0; tempoPassend()
-                App.echo("Wechsel ${s.titel.name} ($uebergang)"); uebergang = ""
+                App.echo("Wechsel ${s.titel.name} ($uebergang)"); App.podcasts.buchLief(s.titel); uebergang = ""
                 if (schlafNachTitel) { schlafNachTitel = false; pause(); hinweis("Gute Nacht") }
                 merken(); melden()
             }
-            Ereignis.ENDE -> { titel?.takeIf { it.wort && !laedt }?.let { fertigGehoert(it) }; abschliessen(); if (naechste == null) { if (schlange.kommt != null && spielt) { schlange.weiter(false); starten(null, true) } else { spielt = false; spur = null; wartetPos = 0; fokusLos(); App.echo("Ende"); melden() } } }
+            Ereignis.ENDE -> { titel?.takeIf { it.wort && !laedt }?.let { fertigGehoert(it) }; abschliessen(); if (naechste == null) { if (schlange.kommt != null && spielt) { schlange.weiter(false); starten(if (schlange.jetzt?.istKapitel == true) 0 else null, true) } else { spielt = false; spur = null; wartetPos = 0; fokusLos(); App.echo("Ende"); melden() } } }
             else -> melden()
         }
     }

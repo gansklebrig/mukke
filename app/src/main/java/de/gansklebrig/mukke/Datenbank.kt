@@ -86,8 +86,10 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 5) {
     fun verlauf(): List<Gehoert> = alle("SELECT zeit, id, sekunden, name, kuenstler, album FROM gehoert ORDER BY zeit") { Gehoert(it.getLong(0), it.getString(1) ?: "", it.getInt(2), it.getString(3) ?: "", it.getString(4) ?: "", it.getString(5) ?: "") }
     /** Aus einer Sicherung; was schon da ist, kommt nicht doppelt. */
     fun verlaufDazu(l: List<Gehoert>) { val da = verlauf().mapTo(HashSet()) { "${it.zeit}|${it.name}" }; inEinem { d -> for (g in l) if (g.zeit > 0 && g.sek > 0 && da.add("${g.zeit}|${g.name}")) d.insert("gehoert", null, ContentValues().apply { put("zeit", g.zeit); put("id", g.id); put("sekunden", g.sek); put("name", g.name); put("kuenstler", g.kuenstler); put("album", g.album) }) } }
-    fun zuletzt(n: Int) = alle("SELECT id, MAX(zeit) z FROM gehoert GROUP BY id ORDER BY z DESC LIMIT $n") { it.getString(0) }
-    fun oft(n: Int, seit: Long) = alle("SELECT id, COUNT(*) c FROM gehoert WHERE zeit>$seit GROUP BY id ORDER BY c DESC, MAX(zeit) DESC LIMIT $n") { Pair(it.getString(0), it.getInt(1)) }
+    // Gesprochenes zählt zur Hörzeit, steht aber nie zwischen der Musik
+    private val MUSIK = "id NOT LIKE 'pod:%' AND id NOT LIKE 'buch:%'"
+    fun zuletzt(n: Int, auchWort: Boolean = false) = alle("SELECT id, MAX(zeit) z FROM gehoert ${if (auchWort) "" else "WHERE $MUSIK"} GROUP BY id ORDER BY z DESC LIMIT $n") { it.getString(0) }
+    fun oft(n: Int, seit: Long) = alle("SELECT id, COUNT(*) c FROM gehoert WHERE zeit>$seit AND $MUSIK GROUP BY id ORDER BY c DESC, MAX(zeit) DESC LIMIT $n") { Pair(it.getString(0), it.getInt(1)) }
     fun albenZeit(): Map<String, Long> = alle("SELECT kuenstler, album, MAX(zeit) FROM gehoert GROUP BY kuenstler, album") { Pair(normTitel(it.getString(1)), it.getLong(2)) }.toMap()
     fun rang(feld: String, seit: Long, n: Int): List<Pair<String, Int>> { require(feld in setOf("kuenstler", "album", "name")); return alle("SELECT $feld, SUM(sekunden) s FROM gehoert WHERE zeit>$seit AND $feld!='' GROUP BY $feld ORDER BY s DESC LIMIT $n") { Pair(it.getString(0), it.getInt(1)) } }
     fun summe(seit: Long): Pair<Int, Int> = alle("SELECT COUNT(*), IFNULL(SUM(sekunden),0) FROM gehoert WHERE zeit>$seit") { Pair(it.getInt(0), it.getInt(1)) }.first()
