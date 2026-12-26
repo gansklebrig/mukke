@@ -370,6 +370,9 @@ def bedienung():
     # Rückmeldung
     klick("Musik"); klick("Titel"); time.sleep(1); klick("Mehr"); k = len(echos()); klick("Zu Favoriten", 0.8); foto("favorit_hinweis"); pruefe("„Zu Favoriten“ gibt eine Rückmeldung", bool(warte("Ist jetzt ein Favorit", 4, k)))
     # Doppeltipp auf Mehr ganz unten: Der zweite Tipp darf keine Zeile des Menüs treffen
+    for _ in range(8):      # die Hinweisleiste liegt kurz über den untersten Zeilen
+        if not finde("Rückgängig"): break
+        time.sleep(1)
     z = titelzeilen(baum()); k = len(echos()); a, b = z[-1][2]; adb(f"'input tap {a} {b}; input tap {a} {b}'"); time.sleep(1.5); w = menue_von(); pruefe("Doppeltipp auf Mehr löst nichts im Menü aus", w == z[-1][0] and not any("Hinweis" in e for e in echos()[k:]), f"{w} {echos()[k:]}"); w and zurueck()
     # Regler in Blättern
     klick("Suche", 1); adb("input text morgenrot"); time.sleep(2); klick("Morgenrot von Klickgans", 2); zurueck(2); klick("Laufender Titel", 1.5); klick("Equalizer", 1.2, letzte=True); m = teil("Bass, "); wert = lambda s="Bass": int(re.search(rf"{s}, (-?\d+) von", baum()).group(1))

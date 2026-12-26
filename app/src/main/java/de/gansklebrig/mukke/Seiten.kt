@@ -99,10 +99,11 @@ class CoverRaster(c: Context) : GridView(c) {
     var spalten = 2; set(v) { field = v; anpassen() }
     private fun anpassen() { val k = resources.configuration; val x = if (k.screenWidthDp > k.screenHeightDp) spalten * 2 else spalten; if (x != n) { n = x; numColumns = x } }
     override fun onConfigurationChanged(k: android.content.res.Configuration?) { super.onConfigurationChanged(k); anpassen() }
-    // Androids Raster überhört setSelectionFromTop, solange man mit dem Finger bedient, und bleibt am Anfang: erst zur Reihe, dann um den Rest weiter
-    private var rest = 0
-    override fun setSelectionFromTop(position: Int, y: Int) { rest = -y; setSelection(position) }
-    override fun layoutChildren() { super.layoutChildren(); if (rest != 0 && childCount > 0) { val r = rest; rest = 0; scrollListBy(r) } }
+    // Androids Raster überhört setSelectionFromTop, solange man mit dem Finger bedient: erst zur Reihe, dann nachmessen und nur den Unterschied ausgleichen
+    private var ziel = -1; private var zielOben = 0
+    override fun setSelectionFromTop(position: Int, y: Int) { ziel = position; zielOben = y; setSelection(position) }
+    override fun layoutChildren() { super.layoutChildren(); if (ziel < 0 || childCount == 0) return
+        val k = getChildAt(ziel - firstVisiblePosition); ziel = -1; if (k != null) { val d = k.top - paddingTop - zielOben; if (d != 0) scrollListBy(d) } }
     val schnell = Schnell(this) { maxOf(1, n) }
     override fun dispatchTouchEvent(e: MotionEvent) = schnell.beruehrt(e) { super.dispatchTouchEvent(it) }
     override fun onScrollChanged(l: Int, t: Int, x: Int, y: Int) { super.onScrollChanged(l, t, x, y); if (childCount > 0) schnell.gerollt() }

@@ -119,7 +119,7 @@ class PodcastSuche(a: MainActivity) : Seite(a) {
             val p = l[i]; App.bilder.zeigen(z.getChildAt(0) as ImageView, p.cover, p.name, a.dp(56)); (z.getChildAt(1) as LinearLayout).let { (it.getChildAt(0) as TextView).text = p.name; (it.getChildAt(1) as TextView).text = p.autor }; z.getChildAt(2).visibility = if (App.podcasts.abonniert(p.id)) View.VISIBLE else View.GONE; z.contentDescription = p.name; return z } }
     // eine Adresse beim Tippen nur anbieten, nicht mitten im Wort öffnen
     private val gleich = Runnable { val s = f.text.toString().trim(); val u = Rss.alsAdresse(s); if (u != null) { nr++; l = listOf(Podcast(Rss.kennung(u), u, "Unter dieser Adresse öffnen", u)); ad.notifyDataSetChanged(); stand.visibility = View.GONE } else if (s.length >= 3) suchen() }
-    override fun bauen(): View { f.imeOptions = EditorInfo.IME_ACTION_SEARCH; f.setOnEditorActionListener { _, _, _ -> App.haupt.removeCallbacks(gleich); a.tastaturWeg(); suchen(); true }
+    override fun bauen(): View { f.imeOptions = EditorInfo.IME_ACTION_SEARCH or OHNE_VOLLBILD; f.setOnEditorActionListener { _, _, _ -> App.haupt.removeCallbacks(gleich); a.tastaturWeg(); suchen(); true }
         // Apple erlaubt rund 20 Anfragen je Minute: erst fragen, wenn beim Tippen Ruhe ist
         f.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable?) { App.haupt.removeCallbacks(gleich); App.haupt.postDelayed(gleich, 900) }; override fun beforeTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {} })
         stand.text = "Gesucht wird im Podcast-Verzeichnis von Apple. Was es nur bei Spotify oder anderen Diensten gibt, ist dort nicht zu finden."
