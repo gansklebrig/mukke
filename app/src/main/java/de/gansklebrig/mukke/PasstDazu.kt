@@ -22,10 +22,12 @@ object Passend {
         val l = b.sichtbar(emptySet()); val w = Aehnlich(l, { je[it.albumId] ?: m[it.albumId] ?: emptyList() }, { b.angaben(it) }, ::haus, App.db.verlauf())
         App.echo("Passend ${l.size} Titel eingelesen in ${android.os.SystemClock.elapsedRealtime() - j} ms"); da = w; return w }
     fun zu(vorlage: List<Titel>, n: Int, ohne: Set<String>, liste: Long?) = werk().passend(vorlage, n, ohne, listen(liste), App.bib.favoriten.toHashSet())
-    private fun listen(ohne: Long?) = App.bib.listen.filter { it.id != ohne }
+    /** Was Mukke selbst zusammengestellt hat, ist kein Hinweis auf den Geschmack – sonst bestätigt es sich nur selbst. */
+    private fun listen(ohne: Long?) = App.bib.listen.filter { it.id != ohne && !it.name.startsWith(RUND) }
     fun strecke(vorlage: List<Titel>, start: List<Titel>, minuten: Int, nach: Titel? = null, liste: Long? = null): Pair<List<Titel>, Long> { val w = werk(); val l = w.strecke(vorlage, start, minuten * 60_000L, nach, listen(liste), App.bib.favoriten.toHashSet(), java.util.Random()); return Pair(l, l.sumOf { w.dauer(it) }) }
 }
 
+private const val RUND = "Rund um "
 private val LAENGEN = listOf(30 to "30 Min", 60 to "1 Std", 120 to "2 Std")
 private fun titelText(n: Int, ms: Long) = "$n Titel · ${dauerText(ms)}"
 
@@ -44,7 +46,7 @@ fun stundeBlatt(a: MainActivity, name: String, vorlage: List<Titel>) {
     fun mit(f: (List<Titel>) -> Unit) { val los = { l: List<Titel> -> if (l.size <= start.size) a.sp.hinweis("Dazu findet Mukke noch nichts Passendes") else { b.zu(); f(l) } }; fertig?.let(los) ?: run { info.text = "Einen Moment …"; dann = los } }
     b.dazu(a.waagrecht().apply {
         addView(a.knopf("Jetzt spielen", true, R.drawable.i_play) { mit { l -> if (a.sp.titel?.id == l[0].id) a.sp.danach(l.drop(1)) else a.sp.spiele(l) } }, lp(0, SOVIEL, 1f, r = a.dp(8)))
-        addView(a.knopf("Als Playlist", bild = R.drawable.i_listen) { mit { l -> anlegen(a, "Rund um $name".take(120), l.map { it.id }, "${l.size} Titel") } }, lp(0, SOVIEL, 1f)) })
+        addView(a.knopf("Als Playlist", bild = R.drawable.i_listen) { mit { l -> anlegen(a, "$RUND$name".take(120), l.map { it.id }, "${l.size} Titel") } }, lp(0, SOVIEL, 1f)) })
     b.zeigen(); if (b.d.isShowing) rechnen()
 }
 
