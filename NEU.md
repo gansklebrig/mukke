@@ -4,5 +4,5 @@ Nach Genre mischen: Flow, Sleep, Darkpsy, Tekk und mehr. Gedrückt halten = Favo
 Passt dazu: Zehn Vorschläge unter jeder Playlist, „Eine Stunde dazu“ im Menü von Titel und Album.
 Podcasts laden neue Folgen im WLAN von allein, Gehörtes verschwindet wieder.
 Widgets: Fläche und Rahmen durchsichtig einstellbar, das große ist kompakter.
-Bedienung: Die Blätterleiste liegt nicht mehr über den drei Punkten.
+Bedienung: Die Blätterleiste liegt nicht mehr über den drei Punkten, Alben behalten ihre Stelle, quer ist mehr Platz.
 Die Sicherung nimmt jetzt auch deinen Hörverlauf mit.
