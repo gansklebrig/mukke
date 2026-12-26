@@ -18,6 +18,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Neu auf Bandcamp:** `Bandcamp.angebot()` + `Zugaenge.neuesSuchen()`; inoffiziell, Fehler bleiben still. Nicht Gekauftes nie selbst streamen oder laden, nur bei Bandcamp öffnen.
 - Reihen auf „Start“ stehen in `START_REIHEN`; neue Reihen dort eintragen, sonst lassen sie sich nicht ordnen.
 - **Leiste** (`Dienst.eigene()`, `n_gross.xml`/`n_klein.xml`): eigene Anzeige ohne MediaStyle, Vordergrunddienst + `setColorized` hält sie oben. Höchstens 256 dp hoch samt Kopfzeile. Schalter `leisteEigen`.
+- **Für Piks** (`Freigabe.kt`): Inhalte-Anbieter, über den die Bilder-App Lieder aus der Sammlung holt. Prüft Paket UND Unterschrift des Fragenden; gibt nie Adressen, Schlüssel oder Podcasts heraus. Spalten und Aufrufe nur ergänzen, nie umbenennen (Gegenstück: `MukkeBib.kt` in `gansklebrig/piks`).
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern

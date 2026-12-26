@@ -419,6 +419,9 @@ def main():
         s = adb("dumpsys media_session"); pruefe("Mukke macht dabei Pause", bool(re.search(r"package=de\.gansklebrig\.mukke.*?state=PlaybackState \{state=(PAUSED|2)", s, re.S)))
         n8 = len(echos()); adb("input keyevent 3"); adb("input keyevent 223"); time.sleep(35); l = sum("SoundCloud läuft" in z for z in echos()[n8:]); pruefe("SoundCloud läuft bei ausgeschaltetem Bildschirm weiter", l >= 2, f"{l} Lebenszeichen in 35 s")
         adb("input keyevent 224"); adb("wm dismiss-keyguard"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3); n9 = len(echos()); adb("input keyevent 126"); pruefe("Startet Mukke, hält SoundCloud an", bool(warte("SoundCloud pause", 10, n9))); adb("input keyevent 127")
+    # Lieder für Piks: Fremde (hier die Kommandozeile) bekommen nichts
+    x = run("adb shell content query --uri content://de.gansklebrig.mukke.musik/titel 2>&1", 30) + run("adb shell content call --uri content://de.gansklebrig.mukke.musik --method holen --arg x 2>&1", 30)
+    pruefe("Freigabe für Piks weist Fremde ab", x.count("Nur Piks") >= 2 and "Row:" not in x, x[:300])
     n6 = len(echos())
     adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x' {PKG}"); pruefe("Fremde SoundCloud-Anmeldung abgewiesen", bool(warte("kam nicht von Mukke", 10, n6))); zurueck()
 
