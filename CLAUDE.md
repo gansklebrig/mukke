@@ -19,6 +19,10 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - Reihen auf „Start“ stehen in `START_REIHEN`; neue Reihen dort eintragen, sonst lassen sie sich nicht ordnen.
 - **Leiste** (`Dienst.eigene()`, `n_gross.xml`/`n_klein.xml`): eigene Anzeige ohne MediaStyle, Vordergrunddienst + `setColorized` hält sie oben. Höchstens 256 dp hoch samt Kopfzeile. Schalter `leisteEigen`.
 - **Für Piks** (`Freigabe.kt`): Inhalte-Anbieter, über den die Bilder-App Lieder aus der Sammlung holt. Prüft Paket UND Unterschrift des Fragenden; gibt nie Adressen, Schlüssel oder Podcasts heraus. Spalten und Aufrufe nur ergänzen, nie umbenennen (Gegenstück: `MukkeBib.kt` in `gansklebrig/piks`).
+- **Genre-Knöpfe** (`Stile.kt`, rein, Tests in `BuchUndStilTest.kt`): Zuordnung von Hand vor Schlagworten (`Bibliothek.marken`, Tabelle `marken`) vor Klang. Reihenfolge nur neu rechnen, wenn niemand hinsieht (`StartSeite.stilOrdnen`).
+- **Von allein laden:** `autoPlan()` in `Podcast.kt`, `Podcasts.vonAllein()`, `HolAuftrag` (JobScheduler, alle 6 h, nur WLAN). Nur Folgen aus `podAuto` dürfen von allein gelöscht werden.
+- **Widgets:** Fläche und Rahmen sind eigene Bilder (`w_flaeche`, `w_rand`), Deckkraft über `setImageAlpha`; nur Aufrufe nutzen, die RemoteViews ab Android 10 kann.
+- **Arbeitszweige:** `[nur: a, b]` in der Commit-Nachricht ruft im Emulator nur diese Funktionen aus `uitest.py` auf; Bericht in `testbericht-<zweig>`. Auf `main` läuft immer alles.
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 
 ## Prüfen und ausliefern

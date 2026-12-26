@@ -190,6 +190,8 @@ class Dienst : MediaBrowserService() {
         fun befehl(c: Context, was: String, i: Intent? = null) {
             val s = App.spieler
             when {
+                // noch nichts in der Reihe: dann soll die Taste trotzdem Musik bringen
+                was == "playpause" && s.titel == null && s.schlange.jetzt == null -> { befehl(c, "starte:alles"); return }
                 was == "playpause" -> s.umschalten()
                 was == "play" -> s.weiter()
                 was == "next" -> s.naechster()

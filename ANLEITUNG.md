@@ -32,6 +32,14 @@
 - Im Spieler: „−15“ und „+15“ springen 15 Sekunden.
 - Online-Drive und Heimserver richtest du unter Einstellungen › Musikquellen ein. Erst danach stehen sie auf „Start“.
 
+### Nach Genre mischen
+
+Ein Tipp startet einen frischen Mix aus deiner Sammlung: Flow, Sleep, Darkpsy, Tekk, Psycore, Hi-Tech, Trance, Hip-Hop, Lo-Fi, Bands, Instrumentals und Balcony Vibes, danach deine übrigen Genres.
+
+- **Flow** würfelt jedes Mal neu und nimmt gleich viel aus Breakbeat, Drum and Bass, Dubstep, Dub, Downtempo und Hip-Hop. **Sleep** nimmt nur Ruhiges und wird nach hinten immer leiser.
+- **Gedrückt halten** macht einen Knopf zum Favoriten, er steht dann vorn. Dahinter ordnet Mukke nach Nutzung, aber nie, während du hinsiehst.
+- Zugeordnet wird nach den Schlagworten der Alben, dazu Tempo und Lautstärke. Bei Bandcamp-Alben holt Mukke die Schlagworte im WLAN nach und nach. Passt etwas nicht: Album gedrückt halten › „Genre festlegen“. „Alle“ neben der Überschrift zeigt, was hinter jedem Knopf steckt. Blasse Knöpfe haben noch keine Musik.
+
 ### Startseite ordnen
 
 Eine Überschrift auf „Start“ gedrückt halten (oder Einstellungen › Bedienung › „Startseite ordnen“): Pfeile verschieben eine Reihe, tippen blendet sie aus oder wieder ein. Oben rechts geht es zurück zum Anfang. Kacheln oben und Sammlung unten bleiben an ihrem Platz.
@@ -101,6 +109,7 @@ Kachel „Podcasts“ auf „Start“.
 - **Folge gedrückt halten:** offline laden, vom Handy löschen, als gehört markieren, Beschreibung lesen.
 - **Kapitel:** Hat eine Folge welche, steht das laufende Kapitel im Spieler über dem Titel. Antippen zeigt alle, ein Tipp springt hin. Im Balken sind sie als kleine Kerben zu sehen. Lange MP3-Sets mit Kapiteln können das auch.
 - **Werbung überspringen:** geht nur, wenn der Podcast die Werbung als eigenes Kapitel kennzeichnet („Werbung“, „Anzeige: …“, „Sponsor“). „Rückgängig“ holt sie zurück. Ohne solche Kapitel helfen die 20-Sekunden-Tasten. Schalter: im Kapitel-Blatt oder im Menü einer Folge.
+- **Von allein aufs Handy:** Im WLAN lädt Mukke je Podcast die 2 neuesten ungehörten Folgen, auch wenn die App zu ist. Gehörte verschwinden wieder, selbst Geladenes bleibt. Anzahl und Schalter: Einstellungen › Offline und Daten; für einen einzelnen Podcast der Pfeil oben auf seiner Seite.
 - **Tempo:** die Uhr oben rechts, 50 bis 200 %. Gilt nur für Podcasts und nicht auf WLAN-Anlagen.
 
 ## Heimserver
