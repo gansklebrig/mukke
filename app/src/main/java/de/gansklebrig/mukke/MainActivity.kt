@@ -56,14 +56,14 @@ class MainActivity : Activity() {
         leiste = waagrecht().apply { setBackgroundColor(F.GRUND) }
         for ((k, n, b) in listOf(Triple("start", "Start", R.drawable.i_start), Triple("musik", "Musik", R.drawable.i_note), Triple("kiste", "Kiste", R.drawable.i_kiste), Triple("listen", "Listen", R.drawable.i_listen))) leiste.addView(senkrecht().apply {
             gravity = Gravity.CENTER; tag = k; background = tippbar(null, dp(28).toFloat()); contentDescription = n; isFocusable = true
-            addView(ImageView(context).apply { setImageResource(b) }, lp(dp(24), dp(24))); addView(text(n, 11f), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { zuTab(k) } }, lp(0, dp(60), 1f))
+            addView(ImageView(context).apply { setImageResource(b) }, lp(dp(24), dp(24))); addView(passend(n, 11f, F.TEXT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { zuTab(k) } }, lp(0, dp(60), 1f))
         leiste.addView(senkrecht().apply { gravity = Gravity.CENTER; tag = "suche"; background = tippbar(null, dp(28).toFloat()); contentDescription = "Suche"; isFocusable = true
-            addView(ImageView(context).apply { setImageResource(R.drawable.i_suche); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(text("Suche", 11f, F.MATT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { if (oben() !is SuchSeite) auf(SuchSeite(this@MainActivity)) } }, lp(0, dp(60), 1f))
+            addView(ImageView(context).apply { setImageResource(R.drawable.i_suche); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(passend("Suche", 11f, F.MATT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { if (oben() !is SuchSeite) auf(SuchSeite(this@MainActivity)) } }, lp(0, dp(60), 1f))
         saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(mini.v); addView(leiste) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
         setContentView(rahmen)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        rahmen.setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") saeule.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); @Suppress("DEPRECATION") run { raender = intArrayOf(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom) }
+        rahmen.setOnApplyWindowInsetsListener { _, i -> raender = raenderAus(i); saeule.setPadding(raender[0], raender[1], raender[2], raender[3])
             leiste.visibility = if (raender[3] > resources.displayMetrics.heightPixels / 4) View.GONE else View.VISIBLE; spielerSeite?.v?.setPadding(raender[0], raender[1], raender[2], raender[3]); i }
         zuTab(e.ansicht.takeIf { it in setOf("start", "musik", "kiste", "listen") } ?: "start")
         App.im { bib.laden(); bib.lokalLesen(); App.oben { sp.wiederherstellen(); App.lader.lesen(); App.im { Thread.sleep(400); App.oben { App.lader.starten() } } }; App.quellen.auffrischen(); App.analyse.anstossen(); Puffer.aufraeumen() }
@@ -99,6 +99,11 @@ class MainActivity : Activity() {
         tausch(s, 0); for (i in 0 until leiste.childCount) (leiste.getChildAt(i) as LinearLayout).takeIf { it.tag != "suche" }?.let { x -> val an = x.tag == k; (x.getChildAt(0) as ImageView).farbe(if (an) F.GOLD else F.MATT); (x.getChildAt(1) as TextView).setTextColor(if (an) F.GOLD else F.MATT); x.isSelected = an }
     }
     private var aufZeit = 0L
+    // Der zweite Tipp eines Doppeltipps soll nicht die Taste treffen, die gerade erst unter dem Finger erschienen ist
+    private var schluckt = false
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) schluckt = android.os.SystemClock.elapsedRealtime() - aufZeit < 250; return schluckt || super.dispatchTouchEvent(e) }
+    override fun onConfigurationChanged(k: android.content.res.Configuration) { super.onConfigurationChanged(k); val alt = spielerSeite ?: return
+        if (alt.passtNicht()) { spielerSeite = null; alt.ende(); rahmen.removeView(alt.v); spielerAuf(false); spielerSeite?.wieVorher(alt); meldeFeld?.bringToFront() } }
     fun auf(s: Seite) { val j = android.os.SystemClock.elapsedRealtime(); if (stapel.lastOrNull()?.javaClass == s.javaClass && j - aufZeit < 450) return; aufZeit = j; tastaturWeg(); if (spielerSeite != null) spielerZu(); stapel += s; tausch(s, 1) }
 
     private fun tausch(s: Seite, richtung: Int) {
@@ -124,12 +129,14 @@ class MainActivity : Activity() {
     private var meldeText: TextView? = null; private var meldeKnopf: TextView? = null; private var meldeFeld: LinearLayout? = null; private var meldeTat: (() -> Unit)? = null
     private val meldeWeg = Runnable { meldeFeld?.animate()?.alpha(0f)?.setDuration(160)?.withEndAction { meldeFeld?.visibility = View.GONE; meldeTat = null }?.start() }
     private fun meldung(s: String, rueck: (() -> Unit)?) {
-        val f = meldeFeld ?: waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; background = flaeche(F.FLAECHE2, dp(14).toFloat(), 0x66C9A961, dp(1)); setPadding(dp(16), dp(4), dp(6), dp(4)); minimumHeight = dp(48); isClickable = true
+        if (rueck == null && Blatt.liegtDa) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); return }          // hinter dem offenen Blatt sähe man die Leiste nicht
+        val f = meldeFeld ?: waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; background = flaeche(F.FLAECHE2, dp(14).toFloat(), 0x66C9A961, dp(1)); setPadding(dp(16), dp(4), dp(6), dp(4)); minimumHeight = dp(52); setOnClickListener { rahmen.removeCallbacks(meldeWeg); meldeWeg.run() }          // antippen räumt sie weg
             meldeText = text("", 14f, F.TEXT).also { addView(it, lp(0, SOVIEL, 1f)) }
-            meldeKnopf = text("Rückgängig", 14f, F.GOLD, MITTEL).apply { gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(12), 0, dp(12), 0); background = tippbar(null, dp(20).toFloat()); isFocusable = true
+            meldeKnopf = text("Rückgängig", 14f, F.GOLD, MITTEL).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); background = tippbar(null, dp(20).toFloat()); isFocusable = true
                 setOnClickListener { val t = meldeTat; meldeTat = null; rahmen.removeCallbacks(meldeWeg); meldeFeld?.visibility = View.GONE; t?.invoke() } }.also { addView(it) }
             rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); meldeFeld = this }
-        (f.layoutParams as FrameLayout.LayoutParams).setMargins(dp(14) + raender[0], 0, dp(14) + raender[2], raender[3] + dp(if (spielerSeite != null) 20 else 138)); f.requestLayout()
+        // im Spieler oben, sonst lägen sechs Sekunden lang die Tasten darunter; auf den Seiten über Mini-Spieler und Leiste
+        val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + (if (mini.v.visibility == View.VISIBLE) mini.v.height else 0) + (if (leiste.visibility == View.VISIBLE) leiste.height else 0)) }; f.requestLayout()
         meldeText?.text = s; meldeTat = rueck; meldeKnopf?.visibility = if (rueck != null) View.VISIBLE else View.GONE
         f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck != null) 6000 else 2300)
     }
@@ -137,7 +144,7 @@ class MainActivity : Activity() {
     // ---- Mehrfachauswahl: Leiste mit dem, was man mit den gewählten Titeln tun kann ----
     private var auswahl: TitelListe? = null; private var wahlFeld: LinearLayout? = null; private var wahlText: TextView? = null
     private fun wahlKnopf(b: Int, s: String, f: (List<Titel>, TitelListe) -> Unit) = senkrecht().apply { gravity = Gravity.CENTER; background = tippbar(null, dp(20).toFloat()); contentDescription = s; isFocusable = true
-        addView(ImageView(context).apply { setImageResource(b); farbe(F.GOLD) }, lp(dp(22), dp(22))); addView(text(s, 11f, F.TEXT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { auswahl?.let { l -> f(l.gewaehlteTitel(), l) } } }
+        addView(ImageView(context).apply { setImageResource(b); farbe(F.GOLD) }, lp(dp(22), dp(22))); addView(passend(s, 11f, F.TEXT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { auswahl?.let { l -> f(l.gewaehlteTitel(), l) } } }
     fun auswahlNeu(l: TitelListe) {
         if (auswahl != null && auswahl !== l) { val alt = auswahl; auswahl = null; alt?.auswahlWeg() }
         val n = l.gewaehlt.size
@@ -154,10 +161,10 @@ class MainActivity : Activity() {
         f.setPadding(raender[0], 0, raender[2], raender[3]); wahlText?.text = if (n == 1) "1 Titel gewählt – tippe weitere an" else "$n Titel gewählt"; f.visibility = View.VISIBLE; f.bringToFront()
     }
 
-    fun spielerAuf() {
+    fun spielerAuf(weich: Boolean = true) {
         if (spielerSeite != null || sp.titel == null) return
-        val s = SpielerSeite(this); spielerSeite = s; saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; s.v.setPadding(raender[0], raender[1], raender[2], raender[3])
-        rahmen.addView(s.v, FrameLayout.LayoutParams(VOLL, VOLL)); s.auffrischen(); s.v.translationY = rahmen.height.toFloat(); s.v.animate().translationY(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        if (weich) aufZeit = android.os.SystemClock.elapsedRealtime(); val s = SpielerSeite(this); spielerSeite = s; saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; s.v.setPadding(raender[0], raender[1], raender[2], raender[3])
+        rahmen.addView(s.v, FrameLayout.LayoutParams(VOLL, VOLL)); s.auffrischen(); if (weich) s.v.translationY = rahmen.height.toFloat(); s.v.animate().translationY(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
     }
     fun spielerZu() { val s = spielerSeite ?: return; spielerSeite = null; s.ende(); saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; s.v.animate().translationY(rahmen.height.toFloat()).setDuration(190).withEndAction { rahmen.removeView(s.v) }.start() }
 
@@ -237,7 +244,7 @@ class AnmeldeActivity : Activity() {
         val ganz = senkrecht(waagrecht(bild(R.drawable.i_zu, "Schließen") { ende(RESULT_CANCELED) }, senkrecht(text("Bei Bandcamp anmelden", 16f, F.HELL, MITTEL, 1), adresse.apply { setPadding(0, dp(3), 0, 0) }).apply { layoutParams = lp(0, SOVIEL, 1f) }, bild(R.drawable.i_mehr, "Hilfe zur Anmeldung") { hilfe() }, knopf("Fertig") { ende(RESULT_OK) }).apply { setPadding(dp(4), dp(4), dp(12), dp(4)) })
         ganz.addView(balken, lp(VOLL, dp(2))); ganz.addView(meldung); ganz.addView(feld, lp(VOLL, 0, 1f)); setContentView(ganz)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        ganz.setOnApplyWindowInsetsListener { v, i -> @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i }
+        ganz.setOnApplyWindowInsetsListener { v, i -> raenderAus(i).let { v.setPadding(it[0], it[1], it[2], it[3]) }; i }
         val neu = web == null; val w = browser(); (w.parent as? FrameLayout)?.removeView(w); feld.addView(w, FrameLayout.LayoutParams(VOLL, VOLL))
         if (neu) w.loadUrl(START) else adresse.text = Uri.parse(w.url ?: START).host
     }

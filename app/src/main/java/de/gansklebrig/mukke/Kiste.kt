@@ -34,7 +34,7 @@ class Kiste(ctx: Context, private val mitte: (Platte?) -> Unit, private val oeff
 
     private val gesten = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean { roller.forceFinished(true); ziehtNoch = true; return true }
-        override fun onScroll(a: MotionEvent?, b: MotionEvent, dx: Float, dy: Float): Boolean { parent.requestDisallowInterceptTouchEvent(true); ort = (ort + dx / (width * 0.42f)).coerceIn(-0.3f, liste.size - 0.7f); melden(); invalidate(); return true }
+        override fun onScroll(a: MotionEvent?, b: MotionEvent, dx: Float, dy: Float): Boolean { if (liste.isEmpty()) return true; parent.requestDisallowInterceptTouchEvent(true); ort = (ort + dx / (width * 0.42f)).coerceIn(-0.3f, liste.size - 0.7f); melden(); invalidate(); return true }
         override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean { ziehtNoch = false; val ziel = (ort - vx / (width * 0.42f) * 0.33f).roundToInt().coerceIn(0, maxOf(0, liste.size - 1)); roller.startScroll((ort * EINS).toInt(), 0, ((ziel - ort) * EINS).toInt(), 0, (300 + abs(ziel - ort) * 45).toInt().coerceAtMost(1300)); postInvalidateOnAnimation(); return true }
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean { val i = ort.roundToInt(); if (abs(e.x - width / 2) < seite() / 2) liste.getOrNull(i)?.let(oeffnen) else hin(i + if (e.x > width / 2) 1 else -1); return true }
         override fun onDoubleTap(e: MotionEvent): Boolean { if (abs(e.x - width / 2) < seite() / 2) liste.getOrNull(ort.roundToInt())?.let(spielen); return true }
