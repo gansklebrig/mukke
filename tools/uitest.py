@@ -239,7 +239,7 @@ def neues():
 def viele(n=150):
     """Viele winzige Titel, damit Listen und Raster wirklich lang sind."""
     from mutagen.id3 import ID3, TIT2, TPE1, TALB, TRCK, TCON
-    o = f"{OUT}/_musik/viele"; os.makedirs(o, exist_ok=True); run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=330:duration=4' -b:a 48k {o}/000.mp3"); roh = open(f"{o}/000.mp3", "rb").read(); os.remove(f"{o}/000.mp3")
+    o = f"{OUT}/_musik/viele"; os.makedirs(o, exist_ok=True); run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=330:duration=25' -b:a 32k {o}/000.mp3"); roh = open(f"{o}/000.mp3", "rb").read(); os.remove(f"{o}/000.mp3")
     for i in range(1, n + 1):
         f = f"{o}/v{i:03d}.mp3"; open(f, "wb").write(roh); t = ID3()
         for x in (TIT2(encoding=3, text=f"{chr(65 + (i * 7) % 26)}-Stück {i:03d}"), TPE1(encoding=3, text=f"{chr(65 + i % 25)}-Band {i % 50:02d}"), TALB(encoding=3, text=f"Platte {i // 3:02d}"), TRCK(encoding=3, text=str(i % 3 + 1)), TCON(encoding=3, text="Kurzware")): t.add(x)
@@ -304,7 +304,8 @@ def rundgang(kennung, dichte, tief=True):
     zurueck(); klick("Start", 1, **q); klick("Einstellungen", 1.2, **q); klick("Übergänge und Ton", 1, **q); f("einstellungen"); zurueck()
 def bedienung():
     """Bedienfehler: Mehr-Tasten unter dem Schnellblättern, streitende Gesten, kleine Flächen, große Schrift, quer."""
-    pruefe("Lange Bibliothek angelegt", bool(viele())); n = len(echos())
+    if not pruefe("Lange Bibliothek angelegt", bool(viele())): return
+    n = len(echos())
     klick("Musik"); klick("Titel"); time.sleep(1.5); mehr_tasten("Musik › Titel", alle=True); e = schnell("Musik › Titel", "titel"); e and pruefe("Schnellblättern erreicht wirklich Ende und Anfang", "Z-St" in str(e[0]) and "A-St" in str(e[1]), f"{e[0][-1:]} {e[1][:1]}")
     klick("Künstler"); time.sleep(1); schnell("Musik › Künstler", "kuenstler"); klick("Alben"); time.sleep(1); klick("Sortieren"); klick("Albumname"); time.sleep(1); schnell("Musik › Alben", "alben"); klick("Sortieren"); klick("Neueste zuerst")
     klick("Listen"); klick("Auf dem Handy"); time.sleep(1.5); mehr_tasten("Auf dem Handy")
