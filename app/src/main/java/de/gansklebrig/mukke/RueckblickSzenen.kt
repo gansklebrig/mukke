@@ -472,8 +472,9 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
     private val yG = drunter; private val yU = yG + gross.hoehe - 4; private val yT = yU + unter.hoehe + 96; private val yB = u - 34; private val hub = yB - yT
     private val himmel = verlauf(0f, yB, 0xFF3D0C16.toInt(), 0xFFA32B1C.toInt(), 0xFFEB7A2B.toInt(), 0xFFF9BE5C.toInt())
     private fun xx(i: Float) = if (n == 1) RB / 2 else rand + 8 + i * (voll - 16) / (n - 1)
+    /** Der Kamm aus kurzen Geraden statt Kurven: sieht gleich aus und bringt schwache Grafiktreiber nicht aus dem Tritt. */
     private val duene = Path().apply { fun y(i: Int) = yB - hub * (0.1f + 0.9f * v[i.coerceIn(0, n - 1)] / mx)
-        moveTo(-10f, h + 9); lineTo(-10f, y(0) + 12); lineTo(xx(0f), y(0)); for (i in 0 until n - 1) { val m = (xx(i.toFloat()) + xx(i + 1f)) / 2; cubicTo(m, y(i), m, y(i + 1), xx(i + 1f), y(i + 1)) }; lineTo(RB + 10, y(n - 1) + 12); lineTo(RB + 10, h + 9); close() }
+        moveTo(-10f, h + 9); lineTo(-10f, y(0) + 12); lineTo(xx(0f), y(0)); for (i in 0 until n - 1) for (j in 1..12) { val q = j / 12f; val g = q * q * (3 - 2 * q); lineTo(xx(i + q), y(i) + (y(i + 1) - y(i)) * g) }; lineTo(RB + 10, y(n - 1) + 12); lineTo(RB + 10, h + 9); close() }
     private val fern = Array(2) { q -> Path().apply { moveTo(-60f, h); var x = -60f; while (x <= RB + 60) { lineTo(x, yB - hub * (0.42f - q * 0.16f) - sin(x * (0.011f + q * 0.005f) + q * 2.1f) * hub * 0.13f); x += 10 }; lineTo(RB + 60, h); close() } }
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = min(13f, voll / n * 0.44f).coerceAtLeast(9f) }; private val sand = verlauf(yT, yB, 0xFF3A1210.toInt(), 0xFF140807.toInt())
     override fun malen(c: Canvas, t: Float) { grund(c, himmel); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
