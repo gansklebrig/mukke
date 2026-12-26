@@ -305,7 +305,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover("zuletzt", zuletzt)) }
         if (neu.size > 2 && zuletzt.isNotEmpty()) teil("neu", platten(neu)) { addView(ueberschrift(a, "Neu dabei")); addView(cover("neu", neu)) }
         if (a.bib.platten.isNotEmpty()) { val l = stilOrdnen(Stile.ALLE.map { it.name } + genres)
-            teil("genres", l.joinToString("|") { "$it${(stilZahl[it] ?: 1) > 0}" } + a.e.stilFavoriten) { addView(ueberschrift(a, "Nach Genre mischen", "Alle") { a.auf(StilSeite(a)) }); addView(a.reihe(l.map { stilKnopf(it) }, 20)) } }
+            teil("genres", l.joinToString("|") { "$it${Stile.von(it) == null || (stilZahl[it] ?: 0) > 0}" } + a.e.stilFavoriten) { addView(ueberschrift(a, "Nach Genre mischen", "Alle") { a.auf(StilSeite(a)) }); addView(a.reihe(l.map { stilKnopf(it) }, 20)) } }
         if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover("lange", lange)) }
         if (sammlung.isNotEmpty()) teil("sammlung", "") { addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") }) }
         // eigene Reihenfolge; die Sammlung steht immer unten, weil ihr Raster dort weitergeht
