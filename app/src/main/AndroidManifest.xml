@@ -92,6 +92,10 @@
             </intent-filter>
         </service>
         <service
+            android:name=".HolAuftrag"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
             android:name=".LadeDienst"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

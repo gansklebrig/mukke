@@ -31,14 +31,20 @@ class Lader(private val ctx: Context) {
     /** Einzelne Titel (z. B. eine Playlist): je Album ein Auftrag, abgelegt werden nur diese Titel. */
     fun titel(l: List<Titel>): Int {
         val fehlt = l.filter { !App.bib.istOffline(it) }.distinctBy { it.id }
-        if (fehlt.isNotEmpty()) App.im { val schon = App.db.auftraege().filter { it.fehler.isEmpty() }; for ((a, t) in fehlt.groupBy { it.albumId }) if (schon.none { x -> x.album == a && (x.titel.isEmpty() || x.titel.containsAll(t.map { it.id })) }) App.db.auftragNeu(a, t.mapTo(HashSet()) { it.id }, if (t.size == 1) "${t[0].kuenstler} – ${t[0].name}" else "${t[0].kuenstler} – ${t[0].album} (${t.size} Titel)"); lesen(); starten() }
+        if (fehlt.isNotEmpty()) App.im { vormerken(fehlt); starten() }
         return fehlt.size
     }
+    /** Aufträge anlegen, ohne loszuladen (Hintergrund). */
+    fun vormerken(l: List<Titel>) { val schon = App.db.auftraege().filter { it.fehler.isEmpty() }
+        for ((a, t) in l.groupBy { it.albumId }) { val ids = t.mapTo(HashSet()) { it.id }; if (schon.none { x -> x.album == a && (x.titel.isEmpty() || x.titel.containsAll(ids)) }) App.db.auftragNeu(a, ids, if (t.size == 1) "${t[0].kuenstler} – ${t[0].name}" else "${t[0].kuenstler} – ${t[0].album} (${t.size} Titel)") }
+        lesen() }
+    /** Der nächtliche Auftrag muss aufhören: nach dem laufenden Stück Schluss, der Rest kommt beim nächsten Mal. */
+    @Volatile var halt = false
     fun weg(a: Datenbank.Auftrag) { abbruch = a.nr; App.im { App.db.auftragWeg(a.nr); lesen() } }
     fun nochmal() { App.im { App.db.auftraege().forEach { if (it.fehler.isNotEmpty()) App.db.auftragFehler(it.nr, "") }; lesen(); starten() } }
 
     fun starten() {
-        if (laeuft || auftraege.none { it.fehler.isEmpty() }) return
+        halt = false; if (laeuft || auftraege.none { it.fehler.isEmpty() }) return
         try { ctx.startForegroundService(Intent(ctx, LadeDienst::class.java)) } catch (_: Exception) { }      // aus dem Hintergrund evtl. verboten – dann beim nächsten Öffnen
     }
 
@@ -48,14 +54,15 @@ class Lader(private val ctx: Context) {
         try {
             while (true) {
                 lesen(); val a = auftraege.firstOrNull { it.fehler.isEmpty() } ?: break
-                if (App.einst.nurWlan && !App.quellen.wlan()) { grund = "wartet auf WLAN"; break }
+                if (halt) break
+                if (!App.quellen.wlan() && (App.einst.nurWlan || App.podcasts.auto().let { v -> a.titel.isNotEmpty() && v.containsAll(a.titel) })) { grund = "wartet auf WLAN"; break }
                 if (!App.quellen.netzDa()) { grund = "wartet auf Internet"; break }
                 val g = App.einst.limitGb; if (g > 0 && belegt() > g * 1_000_000_000L) { grund = "Speichergrenze von $g GB erreicht"; break }
                 abbruch = -1; var letzte = -1
                 val f: (Long, Long) -> Unit = { n, von -> val p = if (von > 0) (n * 100 / von).toInt() else 0; if (p != letzte) { letzte = p; val s = Stand(a.name, p); stand = s; zeigen(s); if (p % 2 == 0) melden() } }
                 f(0, 1)
                 try { eins(a, f); if (abbruch != a.nr) App.db.auftragWeg(a.nr); App.echo("Geladen ${a.name}") }
-                catch (e: Exception) { android.util.Log.w("Mukke", "Laden ${a.name}", e); if (abbruch != a.nr) { if (!App.quellen.netzDa()) { grund = "wartet auf Internet"; break }; App.db.auftragFehler(a.nr, e.message ?: "ging nicht") } }
+                catch (e: Exception) { if (halt) break; android.util.Log.w("Mukke", "Laden ${a.name}", e); if (abbruch != a.nr) { if (!App.quellen.netzDa()) { grund = "wartet auf Internet"; break }; App.db.auftragFehler(a.nr, e.message ?: "ging nicht") } }
                 stand = null
             }
         } finally { stand = null; laeuft = false; lesen() }
@@ -75,7 +82,7 @@ class Lader(private val ctx: Context) {
             val l = App.bib.finden(a.titel.toList()); if (l.isEmpty()) throw QuellFehler("Die Folge gibt es nicht mehr")
             for ((i, t) in l.withIndex()) { if (App.bib.istOffline(t)) continue; val o = File(App.podcasts.ordner(), Puffer.datei(t.id).name + "." + sichereEndung(t.pfad.substringBefore('\n'))); platz(App.podcasts.ordner(), 300_000_000)
                 val da = Puffer.vorhanden(t.id)          // schon ganz gestreamt: nicht nochmal laden
-                if (da != null) da.copyTo(o, true) else { val teil = File(o.path + ".teil"); if (!Netz.laden(App.quellen.strom(t), teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }; if (!teil.renameTo(o)) throw QuellFehler("Ablegen ging nicht") }
+                if (da != null) da.copyTo(o, true) else { val teil = File(o.path + ".teil"); if (!Netz.laden(App.quellen.strom(t), teil, { abbruch != a.nr && !halt }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }; if (!teil.renameTo(o)) throw QuellFehler("Ablegen ging nicht") }
                 App.bib.offlineSetzen(t.id, o.path) }
             App.bib.melden(); return
         }
@@ -89,7 +96,7 @@ class Lader(private val ctx: Context) {
             val teil = File(zwischen, "bc-${alb.id.substring(3)}-${App.einst.bcFormat}")
             val url = App.quellen.bandcamp.dateiAdresse(alb.laden, alb.id.substring(3).toLong(), App.einst.bcFormat)
             platz(zwischen, 400_000_000); platz(ziel, 200_000_000)
-            try { if (!Netz.laden(Adresse(url), teil, { abbruch != a.nr }, f)) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") } }
+            try { if (!Netz.laden(Adresse(url), teil, { abbruch != a.nr && !halt }, f)) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") } }
             catch (e: java.io.IOException) { if (e.message?.contains("Webseite") == true) { teil.delete(); throw QuellFehler("Bandcamp will eine Bestätigung – den Kauf einmal im Browser laden") }; throw e }
             val istZip = teil.inputStream().use { it.read() == 'P'.code && it.read() == 'K'.code }
             if (istZip) {
@@ -114,7 +121,7 @@ class Lader(private val ctx: Context) {
                 val o = File(ziel, sauberName((if (t.nr > 0) "%02d ".format(t.nr % 1000) else "") + "${t.kuenstler} - ${t.name}", 150) + "." + sichereEndung(t.pfad))
                 val teil = File(zwischen, "t-" + t.id.hashCode())
                 val adr = if (t.quelle == Quelle.SERVER) App.quellen.server()!!.original(t.ort) else App.quellen.strom(t)
-                if (!Netz.laden(adr, teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }
+                if (!Netz.laden(adr, teil, { abbruch != a.nr && !halt }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }
                 teil.copyTo(o, true); teil.delete(); fertig += o; App.bib.offlineSetzen(t.id, o.path)
             }
         }
@@ -136,4 +143,23 @@ class LadeDienst : Service() {
     }
     override fun onTimeout(startId: Int, art: Int) { stopSelf() }
     private fun nachricht(t: String, p: Int) = Notification.Builder(this, "laden").setSmallIcon(R.drawable.i_laden).setContentTitle(t).setProgress(100, p, p == 0).setOngoing(true).setOnlyAlertOnce(true).setColor(0xFFC9A961.toInt()).setContentIntent(Dienst.oeffnen(this)).build()
+}
+
+/** Alle paar Stunden im WLAN: neue Podcast-Folgen holen, auch wenn Mukke zu ist. */
+class HolAuftrag : android.app.job.JobService() {
+    override fun onStartJob(p: android.app.job.JobParameters): Boolean {
+        App.lader.halt = false
+        Thread({ var nochmal = false
+            try { App.bib.laden(); if (App.einst.podLaden && App.podcasts.abos.isNotEmpty() && App.quellen.wlan()) { App.podcasts.nachsehen(false); App.podcasts.vonAllein(false); App.lader.abarbeiten { } } }
+            catch (e: Exception) { android.util.Log.w("Mukke", "Holen", e); nochmal = true }
+            App.echo("Holen fertig"); if (!App.lader.halt) jobFinished(p, nochmal) }, "mukke-holen").start()
+        return true
+    }
+    override fun onStopJob(p: android.app.job.JobParameters): Boolean { App.lader.halt = true; return true }
+    companion object {
+        private const val NR = 5
+        fun planen(c: Context) { val s = c.getSystemService(android.app.job.JobScheduler::class.java); val will = App.einst.podLaden
+            if (!will) { s.cancel(NR); return }; if (s.getPendingJob(NR) != null) return
+            try { s.schedule(android.app.job.JobInfo.Builder(NR, android.content.ComponentName(c, HolAuftrag::class.java)).setPeriodic(6 * 3600_000L).setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_UNMETERED).setRequiresBatteryNotLow(true).build()) } catch (e: Exception) { android.util.Log.w("Mukke", "Planen", e) } }
+    }
 }

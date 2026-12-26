@@ -206,7 +206,7 @@ def podcasts():
     frisch(); start(); klick("Podcasts"); foto("podcasts_leer"); klick("Podcast suchen"); time.sleep(1); adb("input text http://10.0.2.2:4533/feed.xml"); n = len(echos()); adb("input keyevent 66"); w = warte("Verzeichnis Gänsefunk", 15, n); time.sleep(1.5); foto("podcast"); pruefe("Podcast über die Adresse gefunden", w.endswith(" 3"), w)
     klick("Abonnieren"); pruefe("Podcast abonniert", bool(warte("Podcast Gänsefunk 3 Folgen", 8, n))); zurueck(); pruefe("Zurück führt zur Suche, nicht zu einer zweiten Podcast-Seite", not finde("Abonniert")); zurueck(); time.sleep(1); foto("podcasts"); x = baum(); pruefe("Neue Folgen stehen in der Übersicht, alte nicht", bool(finde("Folge drei", x)) and bool(finde("Folge zwei", x)) and not finde("Folge eins", x))
     klick("Folge zwei"); pruefe("Folge spielt", bool(warte("Spielt Folge zwei ab 0", 15, n))); time.sleep(28); foto("podcasts_spielt"); n = len(echos()); klick("Folge drei"); warte("Spielt Folge drei", 15, n); time.sleep(3); klick("Folge zwei"); w = warte("Spielt Folge zwei ab", 15, n); pruefe("Folge geht dort weiter, wo sie war", bool(w) and int(w.split()[-1]) > 10000, w)
-    klick("Folge drei", lang=True); time.sleep(1); foto("folge_menue"); n = len(echos()); klick("Offline verfügbar machen"); pruefe("Folge heruntergeladen", bool(warte("Geladen Gänsefunk", 25, n))); pruefe("Folgen liegen nicht bei der Musik", "nsefunk" not in adb("'ls -R /sdcard/Music'"))
+    pruefe("Neue Folgen kommen von allein aufs Handy", bool(warte("Von allein laden .*Folge drei", 5)) and bool(warte("Geladen Gänsefunk", 40)), " | ".join(z for z in echos() if "allein" in z)); klick("Folge drei", lang=True); klick("Vom Handy löschen"); time.sleep(1); klick("Folge drei", lang=True); time.sleep(1); foto("folge_menue"); n = len(echos()); klick("Offline verfügbar machen"); pruefe("Folge heruntergeladen", bool(warte("Geladen Gänsefunk", 25, n))); pruefe("Folgen liegen nicht bei der Musik", "nsefunk" not in adb("'ls -R /sdcard/Music'"))
     klick("Folge drei", lang=True); klick("Als gehört markieren"); time.sleep(1); pruefe("Gehörtes verschwindet aus den neuen Folgen", not finde("Folge drei"))
     # von allein zu Ende hören: Folge zwei kurz vor den Schluss setzen und auslaufen lassen
     klick("Gänsefunk"); time.sleep(1); foto("podcast_marken"); x = baum(); pruefe("Gehörte Folge trägt eine klare Markierung", bool(finde("Folge drei, gehört", x)) and bool(finde("Gehört", x))); klick("Laufender Titel"); time.sleep(1.5); m = finde("Stelle im Titel", letzte=True)
@@ -216,6 +216,8 @@ def podcasts():
     klick("Einstellungen"); klick("Sperrbildschirm"); n = len(echos()); klick("Ansehen", 3); foto("sperr_podcast"); x = baum(); m = finde("20 Sekunden vor", x); an = (int(m.groups()[-2]) - int(m.groups()[-4])) * (int(m.groups()[-1]) - int(m.groups()[-3])) / (1080 * 24) if m else 0
     pruefe("Bei Podcasts ist Spulen groß", an >= 14 and bool(finde("Nächster Titel", x)), f"{an:.1f} %"); pruefe("Cover liegt hinter den Tasten", bool(warte("Sperrbild Cover", 3, n)))
     klick("20 Sekunden vor", 2, rollen=False); pruefe("Großes Spulen wirkt", bool(warte("Spielt Folge zwei ab [1-9]", 5, n)))
+    # Hintergrund-Auftrag von Android: läuft durch und lässt Gehörtes verschwinden
+    adb("svc wifi enable"); n9 = len(echos()); adb(f"cmd jobscheduler run -f {PKG} 5"); pruefe("Hintergrund-Auftrag für Podcasts läuft", bool(warte("Holen fertig", 60, n9)), " | ".join(echos()[n9:][-3:]))
     lautstaerke(); zurueck(); n = len(echos()); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); time.sleep(2); start(); klick("Einstellungen"); klick("Sperrbildschirm"); klick("Ansehen", 3); foto("sperr_danach"); pruefe("Der nächste Titel steht unter dem Balken", 'content-desc="Danach: ' in baum()); zurueck(); heil("Podcasts insgesamt", n)
 def gold():
     """Die goldene Play-Taste im Bild. Die Leiste lässt sich nicht als Baum lesen, weil ihre Uhr jede Sekunde weiterläuft."""
@@ -236,6 +238,13 @@ def neues():
     zurueck(); frisch(); klick("Laufender Titel"); klick("Equalizer", letzte=True); time.sleep(1); m = re.search(r"Bass, (-?\d+)", baum()); pruefe("Klang ist nach dem Neustart noch da", bool(m) and int(m.group(1)) >= 4, m and m.group(0)); zurueck(2)
     start(); klick("Einstellungen"); klick("Bedienung"); klick("Startseite ordnen"); klick("Für jetzt nach unten"); klick("Zuletzt gehört, sichtbar"); time.sleep(0.5); foto("start_ordnen"); pruefe("Reihe ausgeblendet", bool(finde("Zuletzt gehört, ausgeblendet"))); zurueck(2); start(); time.sleep(1); foto("start_eigen"); x = baum(); p, q = finde("Playlists", x), finde("Für jetzt", x)
     pruefe("Startseite folgt der eigenen Ordnung", bool(p) and (not q or int(q.groups()[-3]) > int(p.groups()[-3])) and not finde("Zuletzt gehört", x)); klick("Einstellungen"); klick("Bedienung"); klick("Startseite ordnen"); klick("Wieder wie am Anfang"); pruefe("Zurück zur üblichen Ordnung", bool(finde("Zuletzt gehört, sichtbar"))); zurueck(2); start(); heil("Neues insgesamt", n)
+def genres():
+    """Genre-Knöpfe: ruhiger Mix, Favorit durch Halten, von Hand zuordnen."""
+    frisch(); start(); [adb("input swipe 540 1700 540 1100 250") or time.sleep(0.8) for _ in range(6) if not finde("Sleep")]; time.sleep(1); foto("genres"); n = len(echos()); klick("Sleep"); (finde("Jetzt abspielen") and klick("Jetzt abspielen")); w = warte("Spielt ", 12, n); pruefe("Sleep spielt etwas Ruhiges", "Abendnebel" in w or "Teil" in w, w)
+    klick("Tekk"); pruefe("Leeres Genre sagt, was zu tun ist", bool(warte("Hinweis Zu „Tekk“ kennt Mukke", 5, n))); m = finde("Nach Genre mischen"); a = int(m.groups()[-3]) if m else 0; klick("Darkpsy", lang=True); time.sleep(1); foto("genre_favorit"); x = baum(); m = finde("Nach Genre mischen", x); b = int(m.groups()[-3]) if m else -999
+    pruefe("Gedrückt halten macht zum Favoriten", bool(finde("Darkpsy, Favorit", x))); pruefe("Dabei springt die Seite nicht", abs(a - b) < 8, f"{a} → {b}"); klick("Alle"); time.sleep(1.5) if not finde("Playlists", x) else None; foto("genre_seite"); frisch()
+    klick("Musik"); klick("Alben"); klick("Testalbum von Klickgans", lang=True); klick("Genre festlegen"); time.sleep(1.5); foto("genre_festlegen"); klick("Tekk, aus"); time.sleep(0.5); pruefe("Von Hand zugeordnet", bool(finde("Tekk, an"))); zurueck(); start(); time.sleep(1.5); [adb("input swipe 540 1700 540 1100 250") or time.sleep(0.8) for _ in range(6) if not finde("Darkpsy, Favorit")]
+    m1 = finde("Darkpsy, Favorit"); m2 = finde("Flow"); pruefe("Favorit steht nach dem Neustart vorn", bool(m1) and bool(m2) and int(m1.groups()[0]) < int(m2.groups()[0])); n = len(echos()); klick("Tekk"); (finde("Jetzt abspielen") and klick("Jetzt abspielen")); w = warte("Spielt Morgenrot", 12, n); pruefe("Von Hand zugeordnetes Album spielt", bool(w), w); heil("Genres insgesamt", n)
 def lautstaerke():
     def zieh(ys):
         n = len(echos()); adb(f"input motionevent DOWN 1040 {ys[0]}"); [adb(f"input motionevent MOVE 1040 {y}") for y in ys[1:]]; foto("sperr_laut"); adb(f"input motionevent UP 1040 {ys[-1]}"); time.sleep(1)
@@ -442,6 +451,7 @@ def main():
     langes_set()
     podcasts()
     neues()
+    genres()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

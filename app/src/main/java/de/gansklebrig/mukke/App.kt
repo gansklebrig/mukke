@@ -16,6 +16,7 @@ class App : Application() {
         Absturz.einrichten(this)
         im { Updater.aufraeumen(this) }
         Sperre.an(this)
+        im { HolAuftrag.planen(this) }
         analyse.beobachten(this)
     }
 

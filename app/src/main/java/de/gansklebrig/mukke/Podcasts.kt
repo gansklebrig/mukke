@@ -37,18 +37,39 @@ class Podcasts {
     fun suchen(s: String): List<Podcast> { val a = Netz.ruf(Rss.suchAdresse(s, java.util.Locale.getDefault().country)); if (a.code == 403 || a.code == 429) throw QuellFehler("Die Suche ist kurz überlastet – in einer Minute nochmal"); if (a.code != 200) throw QuellFehler("Die Suche antwortet nicht (${a.code})"); return Rss.suche(a.text) }
 
     private fun jetzt() = System.currentTimeMillis() / 1000
-    fun abonnieren(v: Verzeichnis) { val p = v.podcast.copy(stand = jetzt()); abos = (abos.filter { it.id != p.id } + p).sortedBy { it.name.lowercase() }; App.im { db.podcast(p); bib.folgen(p.id, v.folgen); db.kapitelSetzen(v.kapitel, true); App.echo("Podcast ${p.name} ${v.folgen.size} Folgen"); bib.melden() }; bib.melden() }
+    fun abonnieren(v: Verzeichnis) { val p = v.podcast.copy(stand = jetzt()); abos = (abos.filter { it.id != p.id } + p).sortedBy { it.name.lowercase() }; App.im { db.podcast(p); bib.folgen(p.id, v.folgen); db.kapitelSetzen(v.kapitel, true); App.echo("Podcast ${p.name} ${v.folgen.size} Folgen"); bib.melden(); if (App.quellen.wlan()) vonAllein() }; bib.melden() }
     fun abbestellen(p: Podcast) { abos = abos.filter { it.id != p.id }; neuVon = null; App.im { db.podcastWeg(p.id); bib.melden() }; bib.melden() }
 
     /** Nach neuen Folgen sehen. Ohne [gleich] nur, was länger als drei Stunden her ist. */
-    fun auffrischen(gleich: Boolean = false, fertig: (Int) -> Unit = {}) {
-        val alt = jetzt() - if (gleich) 60 else 3 * 3600; val l = abos.filter { it.stand < alt }; if (laeuft || l.isEmpty() || !App.quellen.netzDa()) { App.oben { fertig(0) }; return }
-        laeuft = true; bib.melden()
-        App.im { var n = 0
-            try { for (p in l) try { val v = holen(p.adresse); val vorher = folgen(p.id).mapTo(HashSet()) { it.id }; n += v.folgen.count { it.id !in vorher }; if (!abonniert(p.id)) continue
-                db.kapitelSetzen(v.kapitel, true)
-                val x = v.podcast.copy(stand = jetzt()); abos = abos.map { if (it.id == x.id) x else it }; db.podcast(x); if (v.folgen.toSet() != folgen(p.id).toSet()) bib.folgen(p.id, v.folgen) } catch (e: Exception) { Log.w("Mukke", "Podcast ${p.name}", e) } }
-            finally { laeuft = false; bib.melden(); App.oben { fertig(n) } } }
+    fun auffrischen(gleich: Boolean = false, fertig: (Int) -> Unit = {}) { App.im { val n = nachsehen(gleich); if (App.quellen.wlan()) vonAllein(); App.oben { fertig(n) } } }
+    /** Wartet (Hintergrund-Faden); gibt die Zahl der neuen Folgen zurück. */
+    fun nachsehen(gleich: Boolean): Int {
+        val alt = jetzt() - if (gleich) 60 else 3 * 3600; val l = abos.filter { it.stand < alt }
+        synchronized(this) { if (laeuft || l.isEmpty() || !App.quellen.netzDa()) return 0; laeuft = true }
+        bib.melden(); var n = 0
+        try { for (p in l) try { val v = holen(p.adresse); val vorher = folgen(p.id).mapTo(HashSet()) { it.id }; n += v.folgen.count { it.id !in vorher }; if (!abonniert(p.id)) continue
+            db.kapitelSetzen(v.kapitel, true)
+            val x = v.podcast.copy(stand = jetzt()); abos = abos.map { if (it.id == x.id) x else it }; db.podcast(x); if (v.folgen.toSet() != folgen(p.id).toSet()) bib.folgen(p.id, v.folgen) } catch (e: Exception) { Log.w("Mukke", "Podcast ${p.name}", e) } }
+        finally { laeuft = false; bib.melden() }
+        return n
+    }
+
+    // ---- Von allein aufs Handy ----
+    private fun zeilen(s: String) = s.split('\n').filter { it.isNotEmpty() }
+    /** Von Mukke selbst geladen (nicht vom Nutzer): Nur das darf auch von allein wieder verschwinden. */
+    fun auto(): Set<String> = zeilen(App.einst.podAuto).toHashSet()
+    fun laedtVonAllein(id: String) = App.einst.podLaden && id !in App.einst.podLadenAus.split(',')
+    fun vonAlleinSetzen(id: String, an: Boolean) { val e = App.einst; val l = e.podLadenAus.split(',').filter { it.isNotEmpty() && it != id }; e.podLadenAus = (if (an) l else l + id).joinToString(","); if (an) { e.podLaden = true; App.im { if (App.quellen.wlan()) vonAllein() } }; bib.melden() }
+    /** Neue Folgen vormerken, Gehörtes löschen (Hintergrund, nur im WLAN rufen). [starten] = den Lade-Dienst anwerfen. */
+    @Synchronized fun vonAllein(starten: Boolean = true): Boolean {
+        val e = App.einst; if (!e.podLaden) return false
+        val f = abos.filter { laedtVonAllein(it.id) }.associate { p -> p.id to folgen(p.id) }; val auto = auto(); val alle = f.values.flatten()
+        val reihe = e.schlange.split('\n'); val jetzt = reihe.getOrNull(e.schlangeOrt); val halten = reihe.filterTo(HashSet()) { it == jetzt || it !in gehoert }; for (t in alle) if (bib.stelle(t.id) > 0 || bib.istFavorit(t)) halten += t.id
+        val (laden, weg) = autoPlan(f, gehoert, (alle.filter { bib.istOffline(it) }.map { it.id } + auto.filter { a -> bib.titel[a]?.let { bib.istOffline(it) } == true }).toHashSet(), auto, zeilen(e.podNicht).toHashSet(), halten, e.podLadenZahl, jetzt())
+        for (i in weg) { val t = bib.titel[i] ?: continue; bib.offlineDatei(t)?.delete(); bib.offlineWeg(i); App.echo("Von allein gelöscht ${t.name}") }
+        if (weg.isNotEmpty() || laden.isNotEmpty()) { e.podAuto = (zeilen(e.podAuto).filter { it !in weg && (bib.titel[it] != null) } + laden.map { it.id }).distinct().takeLast(500).joinToString("\n"); bib.melden() }
+        if (laden.isNotEmpty()) { App.echo("Von allein laden ${laden.joinToString { it.name }}"); App.lader.vormerken(laden); if (starten) App.lader.starten() }
+        return laden.isNotEmpty()
     }
 
     // ---- Kapitel ----
@@ -97,7 +118,7 @@ class Podcasts {
     // ---- Auf dem Handy ----
     /** Eigener Bereich der App, damit Folgen nicht zwischen der Musik auftauchen. */
     fun ordner() = File(App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir, "Podcasts").apply { mkdirs() }
-    fun vomHandy(t: Titel) { App.im { bib.offlineDatei(t)?.delete(); bib.offlineWeg(t.id); bib.melden() } }
+    fun vomHandy(t: Titel) { App.einst.podNicht = (zeilen(App.einst.podNicht) + t.id).distinct().takeLast(300).joinToString("\n"); App.im { bib.offlineDatei(t)?.delete(); bib.offlineWeg(t.id); bib.melden() } }
 
     /** Wohin die Adresse einer Folge am Ende führt (viele laufen erst über Zähldienste, auch von http nach https). */
     private val ziele = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()

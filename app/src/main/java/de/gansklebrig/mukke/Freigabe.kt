@@ -50,7 +50,7 @@ class Freigabe : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = darf {
         if (method != "holen" || arg == null) return@darf null
-        val b = Bundle(); val t = App.bib.titel[arg]?.takeIf { it.quelle != Quelle.PODCAST }
+        val b = Bundle(); val t = App.bib.titel[arg]?.takeIf { !it.wort }
         if (t == null) { b.putString("fehler", "Das Lied gibt es in Mukke nicht mehr"); return@darf b }
         datei(t)?.let { b.putBoolean("fertig", true); return@darf b }
         val neu = Auftrag(); val a = auftraege.putIfAbsent(t.id, neu) ?: neu.also { holen(t, it) }
@@ -71,7 +71,7 @@ class Freigabe : ContentProvider() {
 
     override fun openFile(u: Uri, mode: String): ParcelFileDescriptor = darf {
         if (mode != "r" || u.pathSegments.size != 2 || u.pathSegments[0] != "ton") throw FileNotFoundException()
-        val t = App.bib.titel[u.pathSegments[1]]?.takeIf { it.quelle != Quelle.PODCAST } ?: throw FileNotFoundException()
+        val t = App.bib.titel[u.pathSegments[1]]?.takeIf { !it.wort } ?: throw FileNotFoundException()
         ParcelFileDescriptor.open(datei(t) ?: throw FileNotFoundException(), ParcelFileDescriptor.MODE_READ_ONLY)
     }
     override fun getType(u: Uri): String = "audio/*"
