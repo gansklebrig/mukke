@@ -305,6 +305,40 @@ def wlan():
         if "Wifi is connected" in adb("cmd wifi status"): return True
         adb("svc wifi disable"); time.sleep(2); adb("svc wifi enable"); time.sleep(12)
     print("WLAN fehlt: " + adb("cmd wifi status")[:300], flush=True); return False
+def passendes():
+    """Eine Stunde dazu, Vorschläge unter der Playlist, Playlist erweitern."""
+    stuecke = [(f"Takt {i}", f"Tekkhuhn {i}", f"Platte T{i}", "Techno") for i in range(1, 15)] + [(f"Wolke {i}", f"Leisente {i}", f"Platte W{i}", "Ambient") for i in range(1, 7)] + [(f"Krach {i}", f"Rockhahn {i}", f"Platte R{i}", "Rock") for i in range(1, 5)]
+    for i, (n, k, al, g) in enumerate(stuecke):
+        p = f"{OUT}/_musik/p{i}.mp3"; run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={200 + i * 7}:duration={240 + i * 11}' -b:a 32k -metadata title='{n}' -metadata artist='{k}' -metadata album='{al}' -metadata track=1 -metadata genre='{g}' {p}"); run(f"adb push {p} /sdcard/Music/Test/p{i}.mp3")
+    adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(8); adb("logcat -b crash -c"); frisch()
+    def listen(): klick("Listen"); time.sleep(1.2)
+    def neue(name): klick("Neue Playlist"); klick("Neue leere Playlist"); time.sleep(1); adb(f"input text {name}"); time.sleep(0.6); klick("Fertig"); time.sleep(1.2)
+    def vorschlaege(z): return [(m.group(1), m.group(2)) for t in z.split("): ", 1)[-1].split(" | ") if (m := re.match(r"(.+) \[(.*)\]$", t))]
+    def lagen(x): return {m.group(1): int(m.group(2)) for m in re.finditer(r'content-desc="(Vorschlag [^"]+)"[^>]*bounds="\[-?\d+,(-?\d+)\]', x)}
+    # leere Playlist: Hinweis statt Vorschlägen
+    listen(); neue("Leer"); klick("Leer"); time.sleep(1.5); foto("passt_leer"); pruefe("Leere Playlist erklärt, woher Vorschläge kommen", "Hier ist noch nichts drin" in baum()); zurueck()
+    # Playlist aus Techno und Ambient
+    klick("Musik"); klick("Titel"); time.sleep(1.5); klick("Morgenrot von Klickgans", lang=True); klick("Abendnebel von Flächenreh"); klick("Playlist"); klick("Neue Playlist"); time.sleep(1); adb("input text Gemischt1"); time.sleep(0.6); klick("Fertig"); time.sleep(1)
+    listen(); n = len(echos()); klick("Gemischt1"); w = warte(r"Passt dazu \(Gemischt1\)", 20, n); v = vorschlaege(w); time.sleep(1); foto("passt_dazu"); print(w, flush=True); namen = [a for a, _ in v]
+    pruefe("Zehn Vorschläge unter der Playlist", len(v) == 10, w); pruefe("Vorschläge treffen beide Richtungen, nichts Fremdes", any("Takt" in a or a == "Mittagslicht" for a in namen) and any("Wolke" in a or "Teil" in a for a in namen) and not any("Krach" in a for a in namen), " ".join(namen)); pruefe("Jeder Vorschlag nennt einen Grund", bool(v) and all(g for _, g in v))
+    adb("input swipe 540 1500 540 800 500"); time.sleep(1.5); vor = lagen(baum()); foto("passt_gerollt"); k = next((a for a in sorted(vor, key=vor.get)[1:] if finde(re.match(r"Vorschlag (.+?) von ", a).group(1) + " hinzufügen")), "")
+    if pruefe("Vorschlag zum Hinzufügen da", bool(k)):
+        name = re.match(r"Vorschlag (.+?) von ", k).group(1); n = len(echos()); tippe(finde(name + " hinzufügen")); time.sleep(1.8); foto("passt_genommen"); x = baum(); nach = lagen(x); gleich = [a for a in vor if a in nach and a != k]
+        pruefe("Hinzugefügt, mit Rückgängig", bool(warte(f"Hinweis „{name}“ in „Gemischt1“", 5, n)) and bool(finde("Rückgängig", x))); pruefe("Der Hinzugefügte ist aus den Vorschlägen weg, ein neuer steht an seinem Platz", k not in nach and any(abs(y - vor[k]) < 4 for y in nach.values()), f"{vor} -> {nach}"); pruefe("Beim Hinzufügen springt nichts", len(gleich) >= 2 and all(abs(vor[a] - nach[a]) < 4 for a in gleich), f"{vor} -> {nach}")
+        r = finde("Rückgängig", x); r and tippe(r); time.sleep(1.8); z = lagen(baum()); foto("passt_zurueck"); pruefe("Rückgängig bringt den Vorschlag an seinen Platz zurück", abs(z.get(k, -99) - vor[k]) < 4, f"{z}")
+        n = len(echos()); tippe(finde(name + " hinzufügen")); time.sleep(1.5); zurueck(); time.sleep(1); pruefe("Playlist hat den Titel wirklich", "3 Titel" in baum()); klick("Gemischt1"); time.sleep(2)
+    n = len(echos()); klick("Andere Vorschläge"); w = warte("Passt dazu", 10, n); time.sleep(1); foto("passt_andere"); andere = [a for a, _ in vorschlaege(w)]; pruefe("„Andere Vorschläge“ zeigt andere", bool(andere) and not set(andere) & set(namen), " ".join(andere))
+    x = baum(); m = next(iter(lagen(x)), ""); n = len(echos()); name = re.match(r"Vorschlag (.+?) von ", m).group(1) if m else "?"; m and klick(m, rollen=False); pruefe("Tippen spielt den Vorschlag an", bool(m) and bool(warte(f"Spielt {name}", 10, n)), name)
+    # Playlist erweitern
+    adb("input swipe 540 700 540 1700 200"); time.sleep(1); n = len(echos()); klick("Mehr"); foto("passt_menue"); klick("Um passende Titel erweitern"); time.sleep(0.8); foto("erweitern"); klick("30 Minuten"); w = warte("Erweitert Gemischt1", 15, n); time.sleep(1.2); foto("erweitert"); s = re.search(r"(\d+) Titel, (\d+) s", w)
+    pruefe("Playlist um etwa 30 Minuten erweitert", bool(s) and abs(int(s.group(2)) - 1800) < 180 and "Krach" not in w, w); r = finde("Rückgängig"); r and tippe(r); time.sleep(1.5); zurueck(); time.sleep(1); foto("listen_danach"); pruefe("Erweitern lässt sich zurücknehmen", bool(r) and "3 Titel" in baum())
+    # eine Stunde rund um ein Lied: aus dem Spieler
+    klick("Laufender Titel"); time.sleep(1.5); klick("Mehr", letzte=True); time.sleep(0.8); foto("spieler_menue"); n = len(echos()); klick("Eine Stunde dazu"); w = warte("Rund um .* 60 min", 15, n); time.sleep(0.8); foto("stunde"); s = re.search(r"(\d+) Titel, (\d+) s", w); pruefe("Eine Stunde rund um ein Lied", bool(s) and 3200 < int(s.group(2)) < 3900 and "Krach" not in w, w)
+    n = len(echos()); klick("30 Min"); warte("Rund um .* 30 min", 10, n); klick("Als Playlist"); pruefe("Wird zur Playlist", bool(warte("Hinweis „Rund um .* angelegt", 8, n))); zurueck(); time.sleep(1)
+    # und um ein Album, gleich abspielen
+    klick("Musik"); klick("Alben"); time.sleep(1); klick("Am Stück von Flächenreh"); time.sleep(1); klick("Mehr"); klick("Eine Stunde dazu"); n = len(echos()); w = warte("Rund um Am Stück", 10, max(0, n - 3)); foto("stunde_album"); klick("Jetzt spielen"); pruefe("Album: beginnt mit seinem ersten Titel", bool(warte("Spielt Teil eins", 10, n)) and ": Teil eins | Teil zwei" in w, w); zurueck()
+    # Favoriten haben auch Vorschläge
+    listen(); n = len(echos()); klick("Laufender Titel"); time.sleep(1.2); f = finde("Favorit", letzte=True) or finde("Zu Favoriten", letzte=True); f and tippe(f); time.sleep(0.8); zurueck(); klick("Favoriten"); w = warte(r"Passt dazu \(Favoriten\)", 12, n); foto("passt_favoriten"); pruefe("Vorschläge unter den Favoriten", len(vorschlaege(w)) >= 3, w); zurueck(); heil("Passendes insgesamt", n)
 def verlauf_anlegen(zeilen):
     """Hörverlauf direkt in die Datenbank schreiben: [(zeit, id, sekunden, name, kuenstler, album)]. Danach ist die App beendet."""
     import sqlite3
@@ -439,6 +473,7 @@ def main():
     langes_set()
     podcasts()
     neues()
+    passendes()
     anlagen()
     fehlbedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen

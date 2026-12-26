@@ -21,12 +21,14 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     if (!a.bib.istOffline(t)) b.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (t.quelle == Quelle.BANDCAMP) "lädt das Album in guter Qualität und behält diesen Titel" else "") { App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
     if (a.bib.angaben(t.id) != null) b.zeile(R.drawable.i_blende, "Titel, die dazu passen") { a.auf(TitelSeite(a, "Passt zu ${t.name}") { Mischung.passendZu(t, a.bib.sichtbar(emptySet())) { a.bib.angaben(it) } }) }
+    if (!t.wort) b.zeile(R.drawable.i_blende, "Eine Stunde dazu", "passende Titel aus deiner Sammlung") { stundeBlatt(a, t.name, listOf(t)) }
     if (entfernen != null) b.zeile(R.drawable.i_eimer, "Hier entfernen") { entfernen() }
     b.zeigen()
 }
 fun plattenMenue(a: MainActivity, p: Platte) { val b = Blatt(a, p.haupt.name, p.haupt.kuenstler); b.zeile(R.drawable.i_play, "Abspielen") { spielePlatte(a, p) }.zeile(R.drawable.i_schlange, "Als Nächstes spielen") { spielePlatte(a, p) { a.sp.alsNaechstes(it) } }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { spielePlatte(a, p) { a.sp.ansEnde(it) } }.zeile(if (a.bib.istHerz(p)) R.drawable.i_herz_voll else R.drawable.i_herz, if (a.bib.istHerz(p)) "Kein Lieblingsalbum mehr" else "Lieblingsalbum") { a.bib.herz(p) }.zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { spielePlatte(a, p) { inListe(a, it) } }
     if (p.alle.any { it.quelle != Quelle.LOKAL }) b.zeile(R.drawable.i_laden, "Offline verfügbar machen") { App.lader.album(p); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_blende, "Anhören lassen", "Tempo, Tonart und kluge Übergänge für dieses Album") { spielePlatte(a, p) { anhoeren(a, it) } }
+    b.zeile(R.drawable.i_blende, "Eine Stunde dazu", "passende Titel aus deiner Sammlung") { spielePlatte(a, p) { stundeBlatt(a, p.haupt.name, it) } }
     p.alle.firstOrNull { it.seite.startsWith("http") }?.let { x -> b.zeile(R.drawable.i_teilen, "Bandcamp-Link teilen") { teilen(a, x.name, x.seite) } }; b.zeigen() }
 /** Titel ausdrücklich analysieren lassen. Was nicht auf dem Handy liegt, holt Mukke dafür im WLAN, mit dem Schalter auch mobil. */
 fun anhoeren(a: MainActivity, l: List<Titel>) { val n = App.analyse.wuenschen(l)
@@ -44,6 +46,7 @@ fun inListe(a: MainActivity, l: List<Titel>) { val b = Blatt(a, "Zu Playlist hin
 fun listenMenue(a: MainActivity, p: Playliste) { val l = a.bib.finden(p.titel); val b = Blatt(a, p.name, "${p.titel.size} Titel")
     b.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { a.sp.ansEnde(l) }.zeile(R.drawable.i_laden, "Offline verfügbar machen", "nur die Titel dieser Playlist") { val n = App.lader.titel(l); a.sp.hinweis(if (n == 0) "Alles schon auf dem Handy" else "$n Titel werden geladen") }
     b.zeile(R.drawable.i_blende, "Anhören lassen", "Tempo, Tonart und kluge Übergänge für diese Titel") { anhoeren(a, l) }
+    if (l.any { !it.wort }) b.zeile(R.drawable.i_plus, "Um passende Titel erweitern", if (p.herkunft == "eigen") "30 Minuten bis 2 Stunden aus deiner Sammlung" else "legt dafür eine eigene Kopie an") { erweiternBlatt(a, p) }
     val fest = a.e.widgetListen.split(',').filter { it.isNotEmpty() }; val an = p.id.toString() in fest; b.zeile(R.drawable.i_start, if (an) "Vom großen Widget nehmen" else "Aufs große Widget legen", "bis zu drei Playlists", an) { a.e.widgetListen = (if (an) fest - p.id.toString() else (listOf(p.id.toString()) + fest).take(3)).joinToString(","); Widgets.zeichnen(a, true) }
     if (p.herkunft != "eigen") b.zeile(R.drawable.i_stift, "Als eigene Playlist kopieren", "übernommene Playlists gleicht Mukke beim nächsten Abgleich wieder an") { a.bib.listeNeu(p.name + " (meine)", p.titel) }
     else b.zeile(R.drawable.i_stift, "Umbenennen") { a.eingabeFeld("Umbenennen", p.name, "Name") { a.bib.listeName(p, it) } }
@@ -72,7 +75,7 @@ class ListenSeite(a: MainActivity) : Seite(a) {
 
     override fun auffrischen() { val n = "${a.bib.listen.map { "${it.id}${it.name}${it.titel.size}" }}|${a.bib.oftListen}|${a.bib.favoriten.size}|${a.bib.herzAlben.size}|${App.lader.auftraege.size}|${App.lader.stand?.name}"; if (n == stand) return; stand = n; s.removeAllViews()
         paare(listOf(
-            kachel(R.drawable.i_herz_voll, "Favoriten", "${a.bib.favoriten.size} Titel", spielen = if (a.bib.favoriten.isEmpty()) null else ({ starte(a, "fav") })) { a.auf(TitelSeite(a, "Favoriten") { a.bib.finden(a.bib.favoriten) }) },
+            kachel(R.drawable.i_herz_voll, "Favoriten", "${a.bib.favoriten.size} Titel", spielen = if (a.bib.favoriten.isEmpty()) null else ({ starte(a, "fav") })) { a.auf(TitelSeite(a, "Favoriten", passtDazu = true) { a.bib.finden(a.bib.favoriten) }) },
             kachel(R.drawable.i_platte, "Lieblingsalben", albenText(a.bib.herzAlben.size), spielen = if (a.bib.herzAlben.isEmpty()) null else ({ starte(a, "herzalben") })) { a.auf(PlattenSeite(a, "Lieblingsalben", "Tippe bei einem Album auf das Herz, dann steht es hier.", "herzalben") { a.bib.herzPlatten() }) },
             kachel(R.drawable.i_uhr, "Zuletzt gehört", "") { a.auf(TitelSeite(a, "Zuletzt gehört") { a.bib.finden(App.db.zuletzt(200)) }) },
             kachel(R.drawable.i_balken, "Oft gehört", "") { a.auf(TitelSeite(a, "Oft gehört") { a.bib.finden(App.db.oft(100, 0).map { it.first }) }) },
