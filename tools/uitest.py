@@ -245,6 +245,19 @@ def genres():
     pruefe("Gedrückt halten macht zum Favoriten", bool(finde("Darkpsy, Favorit", x))); pruefe("Dabei springt die Seite nicht", abs(a - b) < 8, f"{a} → {b}"); klick("Alle"); time.sleep(1.5) if not finde("Playlists", x) else None; foto("genre_seite"); frisch()
     klick("Musik"); klick("Alben"); klick("Testalbum von Klickgans", lang=True); klick("Genre festlegen"); time.sleep(1.5); foto("genre_festlegen"); klick("Tekk, aus"); time.sleep(0.5); pruefe("Von Hand zugeordnet", bool(finde("Tekk, an"))); zurueck(); start(); time.sleep(1.5); [adb("input swipe 540 1700 540 1100 250") or time.sleep(0.8) for _ in range(6) if not finde("Darkpsy, Favorit")]
     m1 = finde("Darkpsy, Favorit"); m2 = finde("Flow"); pruefe("Favorit steht nach dem Neustart vorn", bool(m1) and bool(m2) and int(m1.groups()[0]) < int(m2.groups()[0])); n = len(echos()); klick("Tekk"); (finde("Jetzt abspielen") and klick("Jetzt abspielen")); w = warte("Spielt Morgenrot", 12, n); pruefe("Von Hand zugeordnetes Album spielt", bool(w), w); heil("Genres insgesamt", n)
+def widget():
+    start(); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
+    x = baum(); m = finde("Pause", x) or finde("Abspielen", x)
+    if pruefe("Widget liegt auf dem Startbildschirm", bool(m)):
+        vor = "Pause" if finde("Pause", x) else "Abspielen"; tippe(m); time.sleep(3); pruefe("Widget-Taste wirkt", bool(finde("Abspielen" if vor == "Pause" else "Pause"))); foto("widget_nach_tipp")
+        # App ganz weg: das Widget muss sie wieder wecken
+        adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
+    # Durchsichtigkeit: Regler ganz nach rechts macht die Fläche unsichtbar
+    adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3); start(); klick("Einstellungen"); klick("Bedienung"); klick("Durchsichtigkeit der Widgets"); time.sleep(1); foto("widget_regler")
+    for was, wo in (("Fläche, ", 0.7), ("Rahmen, ", 0.02)):
+        m = teil(was)
+        if pruefe(f"Regler {was[:-2]}", bool(m)): a, b, c, d = map(int, m.groups()); y = (b + d) // 2; adb(f"input swipe {(a + c) // 2} {y} {int(a + (c - a) * wo)} {y} 400"); time.sleep(0.6)
+    adb("input keyevent 3"); time.sleep(2.5); foto("widget_durchsichtig"); pruefe("Widget noch bedienbar", bool(finde("Pause") or finde("Abspielen")))
 def lautstaerke():
     def zieh(ys):
         n = len(echos()); adb(f"input motionevent DOWN 1040 {ys[0]}"); [adb(f"input motionevent MOVE 1040 {y}") for y in ys[1:]]; foto("sperr_laut"); adb(f"input motionevent UP 1040 {ys[-1]}"); time.sleep(1)
@@ -440,13 +453,7 @@ def main():
     klick("Hilfe zur Anmeldung"); time.sleep(1); foto("bandcamp_hilfe"); zurueck(); klick("Schließen")
 
     # Widget auf den Startbildschirm
-    start(); klick("Einstellungen"); klick("Bedienung"); klick("Widget auf den Startbildschirm legen"); time.sleep(1); foto("widgetwahl"); klick("Groß"); time.sleep(2.5); foto("widget_dialog"); (finde("Add to home screen") and klick("Add to home screen")) or (finde("Add automatically") and klick("Add automatically")); time.sleep(2); adb("input keyevent 3"); time.sleep(3); foto("widget")
-    x = baum(); m = finde("Pause", x) or finde("Abspielen", x)
-    if pruefe("Widget liegt auf dem Startbildschirm", bool(m)):
-        vor = "Pause" if finde("Pause", x) else "Abspielen"; tippe(m); time.sleep(3); pruefe("Widget-Taste wirkt", bool(finde("Abspielen" if vor == "Pause" else "Pause"))); foto("widget_nach_tipp")
-        # App ganz weg: das Widget muss sie wieder wecken
-        adb(f"am kill {PKG}"); adb(f"am stopservice {PKG}/.Dienst"); time.sleep(1); n5 = len(echos()); x = baum(); m = finde("Nächster Titel", x) or finde("Weiter", x); m and tippe(m); time.sleep(4); pruefe("Widget nach App-Ende", bool(lebt()), " | ".join(echos()[n5:]))
-
+    widget()
     sperrbild(); adb("locksettings clear --old 1234"); adb("locksettings set-disabled true"); adb("input keyevent 224"); adb("wm dismiss-keyguard")
     langes_set()
     podcasts()

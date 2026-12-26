@@ -27,13 +27,14 @@ object Widgets {
     fun zeichnen(c: Context, immer: Boolean = false) {
         val m = AppWidgetManager.getInstance(c) ?: return
         val s = App.spieler; val t = s.titel; val fav = t != null && App.bib.istFavorit(t)
-        val neu = "${t?.id}|${s.spielt}|$fav|${s.schlange.zufall}|${s.schlafBis > 0}|${App.einst.widgetTaste}|${App.einst.widgetListen}|${App.bib.listen.size}"
+        val neu = "${t?.id}|${s.spielt}|$fav|${s.schlange.zufall}|${s.schlafBis > 0}|${App.einst.widgetTaste}|${App.einst.widgetListen}|${App.bib.listen.size}|${App.einst.widgetGrund}|${App.einst.widgetRand}"
         if (neu == stand && !immer) return; stand = neu
         val bild = t?.let { App.bilder.da(it.cover, 200) }
         if (t != null && bild == null) App.bilder.holen(t.cover, 200) { if (App.spieler.titel?.id == t.id) { stand = ""; zeichnen(c) } }
         for ((k, l) in listOf(WidgetLeiste::class.java to R.layout.w_leiste, WidgetGross::class.java to R.layout.w_gross, WidgetMini::class.java to R.layout.w_mini)) try {
             val ids = m.getAppWidgetIds(ComponentName(c, k)); if (ids.isEmpty()) continue
             val v = RemoteViews(c.packageName, l)
+            v.setInt(R.id.w_flaeche, "setImageAlpha", App.einst.widgetGrund.coerceIn(0, 100) * 255 / 100); v.setInt(R.id.w_rand, "setImageAlpha", App.einst.widgetRand.coerceIn(0, 100) * 255 / 100)
             v.setImageViewResource(R.id.w_play, if (s.spielt) R.drawable.i_pause else R.drawable.i_play)
             v.setContentDescription(R.id.w_play, if (s.spielt) "Pause" else "Abspielen")
             v.setOnClickPendingIntent(R.id.w_play, Dienst.absicht(c, "playpause")); v.setOnClickPendingIntent(R.id.w_weiter, Dienst.absicht(c, "next"))

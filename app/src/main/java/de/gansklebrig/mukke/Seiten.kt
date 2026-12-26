@@ -241,7 +241,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         podStand?.text = App.podcasts.let { p -> val n = p.neue().size; if (p.abos.isEmpty()) "suchen und hören" else if (n == 0) "alles gehört" else if (n == 1) "1 neue Folge" else "$n neue Folgen" }
         val h = listOf(a.updateDa?.versionName, Absturz.lesen(a) != null, App.lader.stand?.name).joinToString()
         if (hinweis.tag != h) { hinweis.tag = h; if (saeule.top < 0) ruhig { hinweisBauen() } else hinweisBauen() }
-        val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}|${App.quellen.neuStand}|${a.e.startFolge}|${a.e.startWeg}|${a.e.bcNeues}"
+        val s = "${a.bib.platten.size}|${a.bib.platten.sumOf { it.alle.size }}|${a.bib.favoriten.size}|${a.bib.laeuft.isEmpty()}|${a.bib.listen.map { it.id }}|${a.bib.herzAlben.hashCode()}|${a.bib.offeneStellen().size}|${App.quellen.neuStand}|${a.e.startFolge}|${a.e.startWeg}|${a.e.stilVonHand.hashCode()}|${a.e.bcNeues}"
         if (s != stand && !holt) { stand = s; laden() }
     }
     private fun hinweisBauen() { hinweis.removeAllViews()

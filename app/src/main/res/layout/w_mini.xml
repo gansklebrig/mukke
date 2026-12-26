@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_grund" android:gravity="center" android:padding="6dp">
-    <ImageView android:id="@+id/w_play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.15" android:layout_margin="3dp" android:background="@drawable/w_play" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/i_play" android:tint="@color/grund" android:contentDescription="Abspielen" />
-    <ImageView android:id="@+id/w_weiter" style="@style/WTaste" android:src="@drawable/i_weiter" android:contentDescription="Weiter" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/w_flaeche" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_flaeche" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/w_rand" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_rand" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="6dp">
+        <ImageView android:id="@+id/w_play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.15" android:layout_margin="3dp" android:background="@drawable/w_play" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/i_play" android:tint="@color/grund" android:contentDescription="Abspielen" />
+        <ImageView android:id="@+id/w_weiter" style="@style/WTaste" android:src="@drawable/i_weiter" android:contentDescription="Weiter" />
+    </LinearLayout>
+</FrameLayout>
