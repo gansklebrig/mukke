@@ -19,8 +19,8 @@ object Sicherungsregeln {
         else -> null
     }
     /** Zeigt die Sicherung auf einen anderen Server, darf das hier gespeicherte Passwort nicht dorthin gehen: diese Geheimnisse löschen. */
-    fun vergessen(neu: Map<String, Any>, alt: (String) -> String): Set<String> { fun anders(vararg k: String) = k.any { it in neu && neu[it] != alt(it) }; val o = LinkedHashSet<String>()
-        if (anders("serverAdresse", "serverName")) o += "g_serverWort"; if (anders("davAdresse", "davName")) o += "g_davWort"; if (anders("odKennung")) o += "g_odErneuern"; return o }
+    fun vergessen(neu: Map<String, Any>, alt: (String) -> String): Set<String> { val anders = { k: String -> k in neu && neu[k] != alt(k) }; val o = LinkedHashSet<String>()
+        if (anders("serverAdresse") || anders("serverName")) o += "g_serverWort"; if (anders("davAdresse") || anders("davName")) o += "g_davWort"; if (anders("odKennung")) o += "g_odErneuern"; return o }
 
     /** Kennungen, die auf jedem Handy gleich sind. „lokal:“ gehört nicht dazu: die Nummern vergibt Android, auf einem anderen Handy ist es ein anderes Lied. */
     fun bleibtGleich(id: String) = listOf("bct:", "srv:", "dav:", "od:", "pod:", "buch:").any { id.startsWith(it) }
