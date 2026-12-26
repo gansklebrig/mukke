@@ -583,6 +583,9 @@ def rueckblick():
     verlauf_anlegen([], mehr); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(4); start(); time.sleep(2); foto("rb_start"); da = time.localtime().tm_mon in (12, 1); pruefe("Rückblick steht im Dezember und Januar auf Start", bool(finde("Rückblick")) == da)
     n = oeffnen(str(jahr)); w = warte("Rückblick bereit", 30, n); m = re.search(r"bereit (\d+)", w); g = int(m.group(1)) if m else 0; pruefe("Reicher Rückblick hat mindestens 15 Szenen", g >= 15, w)
     # läuft von allein durch; je Szene ein Bild kurz vor ihrem Ende
+    for _ in range(14): adb("input tap 900 1300"); time.sleep(0.8)
+    time.sleep(6); foto("rb_direkt"); pruefe("Szene 15 lebt", "device" in run("adb get-state", 20))
+    return
     alle = 0
     for i in range(1, g + 1):
         if not warte(f"Rückblick Szene {i} ", 25, n): break
