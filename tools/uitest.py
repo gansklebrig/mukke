@@ -20,6 +20,7 @@ def adb(c, t=60): return run(f"adb shell {c}", t)
 def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
+NUR = [x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else []
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
     offen.append((name, ok, info)); print(("OK     " if ok else "OFFEN  ") + name + (" – " + info if info else ""), flush=True); return ok
@@ -304,6 +305,13 @@ def wlan():
         if "Wifi is connected" in adb("cmd wifi status"): return True
         adb("svc wifi disable"); time.sleep(2); adb("svc wifi enable"); time.sleep(12)
     print("WLAN fehlt: " + adb("cmd wifi status")[:300], flush=True); return False
+def verlauf_anlegen(zeilen):
+    """Hörverlauf direkt in die Datenbank schreiben: [(zeit, id, sekunden, name, kuenstler, album)]. Danach ist die App beendet."""
+    import sqlite3
+    db = f"/data/data/{PKG}/databases/mukke.db"; adb(f"am force-stop {PKG}"); run("adb root"); time.sleep(3); run("adb wait-for-device", 60)
+    for e in ("", "-wal", "-shm"): run(f"rm -f /tmp/m.db{e}; adb pull {db}{e} /tmp/m.db{e}")
+    c = sqlite3.connect("/tmp/m.db"); c.executemany("INSERT INTO gehoert(zeit, id, sekunden, name, kuenstler, album) VALUES(?,?,?,?,?,?)", zeilen); c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); n = c.execute("SELECT COUNT(*) FROM gehoert").fetchone()[0]; c.close()
+    wer = adb(f"stat -c %U:%G {db}").strip(); adb(f"rm -f {db}-wal {db}-shm"); run(f"adb push /tmp/m.db {db}"); adb(f"chown {wer} {db}"); adb(f"chmod 660 {db}"); adb(f"restorecon {db}"); run("adb unroot"); time.sleep(3); run("adb wait-for-device", 60); return n
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
@@ -312,6 +320,9 @@ def main():
     run("adb logcat -G 16M"); run("adb logcat -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("erster_start")
     klick("Handy"); time.sleep(1); foto("zugriff"); (finde("Allow") and klick("Allow")); (finde("Allow") and klick("Allow"))
     pruefe("Musik auf dem Handy gefunden", bool(warte(r"Bibliothek [5-9] Titel", 25)), " | ".join(echos()[-3:])); time.sleep(2); foto("start")
+    if NUR:          # auf Arbeitszweigen: nur einzelne Abschnitte, „[nur: a, b]“ in der Commit-Nachricht
+        for n in NUR: globals()[n]()
+        return bericht()
     a = [warte(rf"Analyse {n}", 90) for n in ("Morgenrot", "Mittagslicht", "Abendnebel")]
     pruefe("Tempo erkannt", "bpm=124.0" in a[0] and "bpm=126.0" in a[1] and "bpm=0.0" in a[2], " | ".join(a)); pruefe("Tonart erkannt", "ton=Am" in a[2], a[2])
 
@@ -435,6 +446,8 @@ def main():
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
         abst = run("adb logcat -d -b crash", 60); pruefe(f"3000 zufällige Eingaben ohne Absturz (Folge {saat})", PKG not in abst, abst[-1500:] if PKG in abst else "")
     foto("nach_zufall"); adb("settings put system user_rotation 0")
+    bericht()
+def bericht():
     haenger = [z for z in run("adb logcat -d", 60).splitlines() if f"ANR in {PKG}" in z]; pruefe("Nie eingefroren", not haenger, " | ".join(haenger[:3]))
     run(f"adb logcat -d > {OUT}/protokoll.txt", 60); t = open(OUT + "/protokoll.txt", errors="replace").read().splitlines(); open(OUT + "/protokoll.txt", "w").write("\n".join([z for z in t if "Mukke" in z or "AndroidRuntime" in z or PKG in z][-1500:]))
     fehler = [e for e in erg if not e[1]]

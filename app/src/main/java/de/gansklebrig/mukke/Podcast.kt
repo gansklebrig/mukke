@@ -16,14 +16,14 @@ class Verzeichnis(val podcast: Podcast, val folgen: List<Titel>,
     val kapitel: Map<String, String> = emptyMap())
 
 /** Gesprochenes (Podcast, Hörbuch): Hier zählt vor- und zurückspulen mehr als der Titelwechsel. */
-fun gesprochen(t: Titel): Boolean = t.quelle == Quelle.PODCAST || t.genre.lowercase().let { g -> listOf("podcast", "hörbuch", "hoerbuch", "audiobook", "hörspiel", "speech", "spoken").any { it in g } }
+fun gesprochen(t: Titel): Boolean = t.wort || t.genre.lowercase().let { g -> listOf("podcast", "hörbuch", "hoerbuch", "audiobook", "hörspiel", "speech", "spoken").any { it in g } }
 
 /** Liest Podcast-Verzeichnisse (RSS). Kein Android, darum testbar. */
 object Rss {
     const val HOECHSTENS = 300
     private class Genug : org.xml.sax.SAXException()
     fun kennung(adresse: String) = "pod:" + kurz(adresse.trim().substringAfter("://").trimEnd('/'))
-    private fun kurz(s: String) = java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
+    fun kurz(s: String) = java.security.MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
 
     /** Ist die Datei mittendrin kaputt, zählt, was bis dahin zu lesen war. */
     fun lesen(ein: InputStream, adresse: String): Verzeichnis {
@@ -89,3 +89,13 @@ fun folgeFertigAb(dauerMs: Long): Long = if (dauerMs <= 0) Long.MAX_VALUE else d
 /** Ab [t] in der Reihenfolge des Erscheinens weiter; schon Gehörtes wird übersprungen. */
 fun folgenAb(t: Titel, alle: List<Titel>, gehoert: Set<String>): List<Titel> = listOf(t) + alle.filter { it.albumId == t.albumId && it.id != t.id && it.hinzu > t.hinzu && it.id !in gehoert }.sortedBy { it.hinzu }
 val Titel.beschreibung: String get() = if (quelle == Quelle.PODCAST) pfad.substringAfter('\n', "") else ""
+
+/**
+ * Was soll von allein aufs Handy, was darf wieder weg? Je Podcast die [zahl] neuesten ungehörten Folgen der letzten 30 Tage.
+ * Gelöscht wird nur, was Mukke selbst geladen hat ([auto]): Gehörtes und, was von neueren Folgen abgelöst wurde – nie etwas aus [halten].
+ */
+fun autoPlan(folgen: Map<String, List<Titel>>, gehoert: Set<String>, daheim: Set<String>, auto: Set<String>, nicht: Set<String>, halten: Set<String>, zahl: Int, jetztS: Long): Pair<List<Titel>, List<String>> {
+    val soll = folgen.values.flatMap { l -> l.filter { it.id !in gehoert && it.hinzu > jetztS - 30 * 86400L }.sortedByDescending { it.hinzu }.take(zahl) }
+    val ids = soll.mapTo(HashSet()) { it.id }
+    return Pair(soll.filter { it.id !in daheim && it.id !in nicht }, auto.filter { it in daheim && it !in halten && (it in gehoert || it !in ids) })
+}

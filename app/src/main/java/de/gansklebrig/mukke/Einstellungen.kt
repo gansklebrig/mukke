@@ -42,6 +42,13 @@ class Einstellungen(ctx: Context) {
     var werbungWeg by an(true)                 // Kapitel überspringen, die als Werbung benannt sind
     var ausgangMerken by an(true)              // Lautstärke und Klang je Kopfhörer, Box und Anlage
     var ausgaenge by text(""); var ausgangZuletzt by text("")
+    var buchOrte by text("")                   // eigene Hörbücher: Ordner oder einzelne Dateien, je Zeile einer
+    var buchSprache by text("de")
+    var podLaden by an(true); var podLadenZahl by zahl(2)      // neue Podcast-Folgen im WLAN von allein laden, je Podcast so viele
+    var podLadenAus by text("")                // Podcasts, die das nicht sollen (Kennungen, mit Komma)
+    var podAuto by text(""); var podNicht by text("")          // von allein geladene Folgen; von Hand gelöschte, die nicht wiederkommen sollen (je Zeile)
+    var stilNutzung by text(""); var stilFavoriten by text(""); var stilVonHand by text("")      // Genre-Knöpfe: wie oft, Favoriten (mit Komma), Zuordnung von Hand
+    var albumPreis by zahl(8)                  // Annahme für den Rückblick, Euro je Album
     var podTempo by zahl(100)                  // Tempo für Podcasts in Prozent
 
     // Ansichten

@@ -213,7 +213,7 @@ class Dienst : MediaBrowserService() {
 
         /** Benannte Titellisten – für Widget, Auto und Startseite. Hintergrund-Faden. */
         fun liste(w: String): List<Titel> { val b = App.bib; return when {
-            w == "fav" -> b.finden(b.favoriten).filter { it.quelle != Quelle.PODCAST }
+            w == "fav" -> b.finden(b.favoriten).filter { !it.wort }
             w == "zuletzt" -> b.finden(App.db.zuletzt(100))
             w == "herzalben" -> b.herzPlatten().shuffled().take(40).flatMap { titelHolen(it) }
             w == "oft" -> b.finden(App.db.oft(100, 0).map { it.first })

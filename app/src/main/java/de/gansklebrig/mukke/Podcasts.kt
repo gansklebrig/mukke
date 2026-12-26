@@ -6,12 +6,14 @@ import java.io.File
 /** Abonnierte Podcasts. Die Folgen liegen als Titel in der [Bibliothek], bleiben aber aus den Musiklisten heraus. */
 class Podcasts {
     @Volatile var abos: List<Podcast> = emptyList(); private set
+    /** Gespeicherte Hörbücher aus dem freien Archiv. */
+    @Volatile var regal: List<Podcast> = emptyList(); private set
     @Volatile var gehoert: Set<String> = emptySet(); private set
     @Volatile var laeuft = false; private set
     private val bib get() = App.bib; private val db get() = App.db
 
     /** Einmal beim Start (Hintergrund): lesen und Folgen wegräumen, die zu nichts mehr gehören. */
-    fun laden() { abos = db.podcasts(); gehoert = db.gehoerteFolgen(); db.folgenAufraeumen(App.einst.schlange.split('\n').filter { it.startsWith("pod:") }) }
+    fun laden() { val p = db.podcasts(); abos = p.filter { !it.istBuch }; regal = p.filter { it.istBuch }; gehoert = db.gehoerteFolgen(); db.folgenAufraeumen(App.einst.schlange.split('\n').filter { it.startsWith("pod:") }) }
 
     fun abonniert(id: String) = abos.any { it.id == id }
     fun folgen(id: String): List<Titel> = bib.titel.values.filter { it.quelle == Quelle.PODCAST && it.albumId == id }.sortedByDescending { it.hinzu }
@@ -23,7 +25,7 @@ class Podcasts {
             neuListe = bib.titel.values.filter { it.quelle == Quelle.PODCAST && it.albumId in da && it.hinzu > ab && it.id !in gehoert }.groupBy { it.albumId }.values.flatMap { l -> l.sortedByDescending { it.hinzu }.take(5) }.sortedByDescending { it.hinzu }; neuVon = bib.titel; neuGehoert = gehoert }
         return neuListe
     }
-    fun angefangen(): List<Titel> = bib.offeneStellen().map { it.first }.filter { it.quelle == Quelle.PODCAST }
+    fun angefangen(): List<Titel> = bib.offeneStellen().map { it.first }.filter { it.quelle == Quelle.PODCAST && !it.albumId.startsWith(Buecher.VORSATZ) }
 
     // ---- Netz (Hintergrund) ----
     fun holen(adresse: String): Verzeichnis { val c = Netz.oeffnen(adresse); try { val k = c.responseCode; if (k != 200) throw QuellFehler("Der Podcast antwortet nicht ($k)")
@@ -52,7 +54,8 @@ class Podcasts {
     // ---- Kapitel ----
     /** Kapitel einer Folge oder eines langen eigenen Titels (Hintergrund): aus dem Verzeichnis, sonst aus der MP3 selbst, sonst aus der Beschreibung. */
     fun kapitel(t: Titel): List<Kapitel> {
-        if (t.quelle == Quelle.LOKAL) return if (t.dauerMs < 10 * 60_000) emptyList() else App.ctx.contentResolver.openInputStream(android.net.Uri.parse(t.ort))?.use { Kapitelwerk.ausId3(kopf(it)) } ?: emptyList()
+        if (t.quelle == Quelle.BUCH && t.pfad.substringAfterLast('.').lowercase() in setOf("m4b", "m4a", "mp4")) return App.ctx.contentResolver.openFileDescriptor(android.net.Uri.parse(t.ort), "r")?.use { d -> java.io.FileInputStream(d.fileDescriptor).channel.let { c -> M4bKapitel.lesen(c.size()) { ab, n -> val b = java.nio.ByteBuffer.allocate(n); c.read(b, ab); b.array().copyOf(b.position()) } } } ?: emptyList()
+        if (t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH) return if (t.dauerMs < 10 * 60_000) emptyList() else App.ctx.contentResolver.openInputStream(android.net.Uri.parse(t.ort))?.use { Kapitelwerk.ausId3(kopf(it)) } ?: emptyList()
         if (t.quelle != Quelle.PODCAST) return emptyList()
         val roh = db.kapitel(t.id); if (roh != null && !roh.startsWith("~") && !roh.startsWith("@")) return Kapitelwerk.lesen(roh)
         var l = emptyList<Kapitel>(); var sicher = true
@@ -65,6 +68,28 @@ class Podcasts {
     /** Nur der ID3-Kopf, höchstens 3 MB (darin steckt oft auch ein großes Bild). */
     private fun kopf(e: java.io.InputStream): ByteArray { val a = hoechstens(e, 10); val n = Kapitelwerk.id3Laenge(a); return if (n <= 10) ByteArray(0) else a + hoechstens(e, minOf(n - 10, 3_000_000)) }
     private fun hoechstens(e: java.io.InputStream, n: Int): ByteArray { val o = java.io.ByteArrayOutputStream(minOf(n, 65536)); val b = ByteArray(minOf(n, 16384)); while (o.size() < n) { val k = e.read(b, 0, minOf(b.size, n - o.size())); if (k < 0) break; o.write(b, 0, k) }; return o.toByteArray() }
+
+    // ---- Hörbücher ----
+    /** Alles im Regal, das zuletzt Gehörte zuerst: gespeicherte aus dem Archiv und eigene Dateien. */
+    fun buecher(): List<Buch> {
+        val t = bib.titel.values.filter { it.wort }.groupBy { it.albumId }; val zuletzt = bib.offeneStellen().withIndex().associate { (i, x) -> x.first.albumId to i }
+        val l = regal.map { p -> Buch(p.id, p.name, p.autor, p.cover, p.info, (t[p.id] ?: emptyList()).sortedBy { it.nr }, p.adresse) } + t.filterKeys { it.startsWith("buch:") }.map { (id, x) -> val k = x.sortedBy { it.nr }; Buch(id, k[0].album, k[0].kuenstler, k[0].cover, "", k) }
+        return l.sortedWith(compareBy({ zuletzt[it.id] ?: Int.MAX_VALUE }, { it.name.lowercase() }))
+    }
+    fun buch(id: String): Buch? = buecher().firstOrNull { it.id == id }
+    fun weiterBei(b: Buch) = Buecher.weiterBei(b.kapitel, gehoert) { bib.stelle(it) }
+    fun anteil(b: Buch) = Buecher.anteil(b.kapitel, gehoert) { bib.stelle(it) }
+    /** Im Archiv suchen (Hintergrund): Treffer und ob es weitere Seiten gibt. */
+    fun buchSuche(frage: String, sprache: String, neueste: Boolean, seite: Int): Pair<List<BuchFund>, Boolean> { val a = try { Netz.ruf(Buecher.suchAdresse(frage, sprache, neueste, seite)) } catch (_: java.io.IOException) { throw QuellFehler("Das Hörbuch-Archiv ist nicht erreichbar") }; if (a.code != 200) throw QuellFehler("Das Hörbuch-Archiv antwortet gerade nicht (${a.code})"); return Buecher.sucheLesen(a.text, seite) }
+    fun buchHolen(kennung: String): Buch { val a = try { Netz.ruf(Buecher.buchAdresse(kennung)) } catch (_: java.io.IOException) { throw QuellFehler("Das Hörbuch-Archiv ist nicht erreichbar") }; if (a.code != 200) throw QuellFehler("Das Hörbuch-Archiv antwortet gerade nicht (${a.code})"); return Buecher.buchLesen(a.text, kennung) }
+    /** Ins Regal stellen; danach sind die Kapitel sofort bekannt und abspielbar. */
+    fun insRegal(b: Buch) { val p = Podcast(b.id, b.name, b.autor, b.seite, b.cover, b.info, jetzt()); regal = regal.filter { it.id != b.id } + p; bib.folgenMerken(b.kapitel); App.im { db.podcast(p); bib.folgen(b.id, b.kapitel); App.echo("Regal ${b.name} ${b.kapitel.size} Kapitel") }; bib.melden() }
+    fun ausRegal(b: Buch) { regal = regal.filter { it.id != b.id }; App.im { db.podcastWeg(b.id); bib.melden() }; bib.melden() }
+    /** Ab Kapitel [i] spielen; ein neues Buch kommt dabei von allein ins Regal. */
+    fun buchSpielen(b: Buch, i: Int = weiterBei(b)) { if (!b.eigen && regal.none { it.id == b.id }) insRegal(b); App.spieler.spiele(b.kapitel, i) }
+    fun vonVorn(b: Buch) { for (t in b.kapitel) { if (t.id in gehoert) gehoertSetzen(t, false); bib.stelleSetzen(t.id, 0) }; bib.melden() }
+    /** Eigene Ordner oder Dateien als Hörbuch führen (oder wieder als Musik). */
+    fun buchOrt(pfade: Collection<String>, an: Boolean) { val l = App.einst.buchOrte.split('\n').filter { it.isNotEmpty() && it !in pfade }; App.einst.buchOrte = (if (an) l + pfade else l).joinToString("\n"); App.im { bib.lokalLesen() } }
 
     // ---- Gehört ----
     fun gehoertSetzen(t: Titel, an: Boolean) { if (an == (t.id in gehoert)) return; gehoert = if (an) gehoert + t.id else gehoert - t.id; App.im { db.folgeGehoert(t.id, an) }; if (an) bib.stelleSetzen(t.id, 0); bib.melden() }

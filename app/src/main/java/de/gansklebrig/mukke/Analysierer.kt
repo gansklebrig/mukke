@@ -26,14 +26,14 @@ class Analysierer {
     @Volatile var jetzt: String = ""; private set
     val gewuenscht: Int get() = synchronized(riegel) { wunsch.size + wartet.size }
 
-    fun vorziehen(t: Titel) { if (t.quelle == Quelle.PODCAST || App.bib.angaben(t.id) != null) return; synchronized(riegel) { dringend.removeAll { it.id == t.id }; dringend.addFirst(t); pech.remove(t.id); while (dringend.size > 8) dringend.removeLast(); los() } }
+    fun vorziehen(t: Titel) { if (t.wort || App.bib.angaben(t.id) != null) return; synchronized(riegel) { dringend.removeAll { it.id == t.id }; dringend.addFirst(t); pech.remove(t.id); while (dringend.size > 8) dringend.removeLast(); los() } }
     fun anstossen() = synchronized(riegel) { lesen(); wunsch.addAll(wartet); wartet.clear(); los() }
     private fun los() { if (faden?.isAlive != true) faden = Thread({ lauf() }, "mukke-analyse").apply { isDaemon = true; start() } else riegel.notifyAll() }
 
     /** Diese Titel sollen angehört werden, auch wenn sie dafür erst geholt werden müssen. Rückgabe: wie viele neu dazukamen. */
     fun wuenschen(l: List<Titel>): Int = synchronized(riegel) {
         lesen(); val da = HashSet<String>(); wunsch.mapTo(da) { it.id }; wartet.mapTo(da) { it.id }
-        val neu = l.filter { it.quelle != Quelle.PODCAST && App.bib.angaben(it.id) == null && da.add(it.id) }
+        val neu = l.filter { !it.wort && App.bib.angaben(it.id) == null && da.add(it.id) }
         for (t in neu) pech.remove(t.id)
         wunsch.addAll(neu); wunsch.addAll(wartet); wartet.clear(); merken(); los(); neu.size
     }

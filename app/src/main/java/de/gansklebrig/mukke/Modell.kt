@@ -1,9 +1,11 @@
 package de.gansklebrig.mukke
 
 /** Woher Musik kommt. Reihenfolge = welche Fassung bei Doppelten gewinnt (Handy zuerst). */
-enum class Quelle(val text: String, val kurz: String) { LOKAL("Handy", "H"), SERVER("Heimserver", "S"), DRIVE("Online-Drive", "D"), BANDCAMP("Bandcamp", "B"), PODCAST("Podcasts", "P") }
+enum class Quelle(val text: String, val kurz: String) { LOKAL("Handy", "H"), SERVER("Heimserver", "S"), DRIVE("Online-Drive", "D"), BANDCAMP("Bandcamp", "B"), PODCAST("Podcasts", "P"), BUCH("Hörbücher", "A") }
 /** Quellen für Musik. Podcasts haben eine eigene Seite und tauchen zwischen der Musik nicht auf. */
-val MUSIKQUELLEN = Quelle.entries.filter { it != Quelle.PODCAST }
+val MUSIKQUELLEN = Quelle.entries.filter { it != Quelle.PODCAST && it != Quelle.BUCH }
+/** Gesprochenes aus Podcasts und Hörbüchern: nie zwischen der Musik, nie analysiert, Stelle immer gemerkt. */
+val Titel.wort: Boolean get() = quelle == Quelle.PODCAST || quelle == Quelle.BUCH
 
 /**
  * Ein Titel. [id] ist über alle Quellen eindeutig („lokal:12“, „bc:991“, „srv:ab“, „dav:/Musik/x.mp3“, „od:…“).

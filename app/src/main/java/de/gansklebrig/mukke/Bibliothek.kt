@@ -21,6 +21,9 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     @Volatile var listen: List<Playliste> = emptyList(); private set
     @Volatile var favoriten: List<String> = emptyList(); private set
     private val angabenMap = ConcurrentHashMap<String, Angaben>()
+    /** Alle Schlagworte je Album (Bandcamp nennt meist mehrere), für die Genre-Knöpfe. */
+    @Volatile var marken: Map<String, List<String>> = emptyMap(); private set
+    @Synchronized fun markenNeu(album: String, l: List<String>) { marken = marken + (album to l) }
     private val offline = ConcurrentHashMap<String, String>()
     private val stellen = ConcurrentHashMap<String, Long>()
     @Volatile var geladen = false; private set
@@ -35,7 +38,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     @Synchronized fun laden() {
         if (geladen) return
         angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
-        favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
+        marken = db.marken(); favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
         App.podcasts.laden(); neuAufbauen()
         geladen = true; melden()
         App.oben { beobachten() }
@@ -62,9 +65,9 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
-    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else if (t.quelle == Quelle.PODCAST) null else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
+    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH) t else if (t.quelle == Quelle.PODCAST) null else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
     fun offlineDatei(t: Titel): File? = offline[t.id]?.let { p -> File(p).takeIf { it.isFile } ?: run { offline.remove(t.id); App.im { db.offline(t.id, null) }; null } }
-    fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || offline.containsKey(t.id) || zwilling(t) != null
+    fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH || offline.containsKey(t.id) || zwilling(t) != null
     fun offlineWeg(id: String) { offline.remove(id); db.offline(id, null) }
     fun offlineSetzen(id: String, pfad: String) { offline[id] = pfad; db.offline(id, pfad) }
 
@@ -75,7 +78,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 
     /** Titel für die gemeinsame Liste; [aus] = ausgeblendete Quellen. */
-    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus && it.quelle != Quelle.PODCAST })
+    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus && !it.wort })
 
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
@@ -108,12 +111,14 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         if (!darf()) return
         val neu30 = Build.VERSION.SDK_INT >= 30
         val spalten = arrayListOf("_id", "title", "artist", "album", "album_id", "track", "duration", "year", "date_added", "_data", "is_music").apply { if (neu30) { add("album_artist"); add("genre") } }
+        val eigene = App.einst.buchOrte.split('\n').filter { it.isNotEmpty() }; val b = ArrayList<Titel>()
         val t = ArrayList<Titel>(); val alb = HashMap<String, ArrayList<Pair<Titel, String>>>()
         ctx.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, spalten.toTypedArray(), "duration>=20000 AND is_ringtone=0 AND is_notification=0 AND is_alarm=0", null, null)?.use { c ->
             fun s(i: Int) = (c.getString(i) ?: "").let { if (it == "<unknown>") "" else it }
             while (c.moveToNext()) {
                 val pfad = s(9)
-                if (c.getInt(10) == 0 && !pfad.contains("/Music", true) && !pfad.contains("/Download", true)) continue      // Sprachnachrichten, Anruf-Mitschnitte
+                val buch = Buecher.buchVon(pfad, eigene) != null
+                if (c.getInt(10) == 0 && !buch && !pfad.contains("/Music", true) && !pfad.contains("/Download", true)) continue      // Sprachnachrichten, Anruf-Mitschnitte
                 if (pfad.contains("/WhatsApp", true) || pfad.contains("/Recordings/", true)) continue
                 val id = "lokal:" + c.getLong(0); val albumId = "lokal:" + c.getLong(4)
                 val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)).toString()
@@ -121,16 +126,18 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
                 var name = s(1); var kuenstler = s(2)
                 if (kuenstler.isEmpty() && name.contains(" - ")) { kuenstler = name.substringBefore(" - ").trim(); name = name.substringAfter(" - ").trim() }
                 val x = Titel(id, Quelle.LOKAL, name, kuenstler, s(3), albumId, if (nr >= 2000) nr - 1000 else nr % 1000, c.getLong(6), if (neu30) s(12) else "", c.getInt(7), c.getLong(8), uri, "bild:" + c.getLong(4), pfad)
+                if (buch) { b += x; continue }
                 t += x; alb.getOrPut(albumId) { ArrayList() } += Pair(x, if (neu30) s(11) else "")
             }
         } ?: return
         val a = alb.map { (id, l) -> val e = l[0].first
             val k = l.firstOrNull { it.second.isNotEmpty() }?.second ?: l.groupingBy { it.first.kuenstler }.eachCount().maxByOrNull { it.value }!!.let { if (it.value * 2 > l.size) it.key else "Verschiedene" }
             Album(id, Quelle.LOKAL, e.album.ifEmpty { "Einzelne Titel" }, k, e.cover, l.maxOf { it.first.jahr }, l.maxOf { it.first.hinzu }, l.firstOrNull { it.first.genre.isNotEmpty() }?.first?.genre ?: "") }
-        val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
-        if (alt.size == t.size && alt.toSet() == t.toSet()) return
-        db.ersetzen(Quelle.LOKAL, a, t); neuAufbauen(); melden()
-        App.echo("Bibliothek ${t.size} Titel, ${a.size} Alben auf dem Handy")
+        val buecher = Buecher.ausDateien(b, eigene); val altBuch = titel.values.filter { it.quelle == Quelle.BUCH }; val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
+        val buchNeu = altBuch.toSet() != buecher.toSet(); val musikNeu = alt.size != t.size || alt.toSet() != t.toSet(); if (!buchNeu && !musikNeu) return
+        if (buchNeu) db.ersetzen(Quelle.BUCH, emptyList(), buecher)
+        if (musikNeu) db.ersetzen(Quelle.LOKAL, a, t); neuAufbauen(); melden()
+        App.echo("Bibliothek ${t.size} Titel, ${a.size} Alben auf dem Handy" + if (buecher.isEmpty()) "" else ", ${buecher.map { it.albumId }.distinct().size} Hörbücher")
         App.analyse.anstossen()
     }
 

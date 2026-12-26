@@ -11,7 +11,7 @@ class Zugaenge {
     fun server(): Subsonic? = if (e.serverAdresse.isBlank()) null else Subsonic(e.serverAdresse, e.serverName, e.serverWort)
     fun dav(): WebDav? = if (e.davAdresse.isBlank()) null else WebDav(e.davAdresse, e.davName, e.davWort)
     val odAktiv: Boolean get() = e.odKennung.isNotBlank() && e.odErneuern.isNotEmpty()
-    fun eingerichtet(q: Quelle) = when (q) { Quelle.LOKAL, Quelle.PODCAST -> true; Quelle.BANDCAMP -> e.bcFan.isNotEmpty(); Quelle.SERVER -> e.serverAdresse.isNotBlank(); Quelle.DRIVE -> e.davAdresse.isNotBlank() || odAktiv }
+    fun eingerichtet(q: Quelle) = when (q) { Quelle.LOKAL, Quelle.PODCAST, Quelle.BUCH -> true; Quelle.BANDCAMP -> e.bcFan.isNotEmpty(); Quelle.SERVER -> e.serverAdresse.isNotBlank(); Quelle.DRIVE -> e.davAdresse.isNotBlank() || odAktiv }
 
     private var odZugang: OneDrive.Schluessel? = null
     @Synchronized fun odSchluessel(): String {
@@ -29,7 +29,7 @@ class Zugaenge {
             var f: String? = null
             try {
                 when (q) {
-                    Quelle.LOKAL -> App.bib.lokalLesen()
+                    Quelle.LOKAL, Quelle.BUCH -> App.bib.lokalLesen()
                     Quelle.PODCAST -> App.podcasts.auffrischen(true)
                     Quelle.SERVER -> { App.bib.ersetzen(q, server()!!.alles { stand(q, it) }, "srv:"); e.serverStand = jetzt() }
                     Quelle.DRIVE -> {
@@ -67,6 +67,7 @@ class Zugaenge {
     /** Titel eines Bandcamp-Albums von seiner Seite holen (Hintergrund). */
     fun albumLaden(a: Album): List<Titel> = synchronized(sperren.getOrPut(a.id) { Any() }) {
         val s = bandcamp.albumSeite(a.seite); val bis = System.currentTimeMillis() + 3 * 3600_000
+        App.db.marken(a.id, s.schlagworte); App.bib.markenNeu(a.id, s.schlagworte)
         val genre = s.schlagworte.firstOrNull()?.replaceFirstChar { it.uppercase() } ?: ""
         val l = s.titel.mapIndexed { i, t -> val id = "bct:" + (if (t.id > 0) t.id else "${a.id}-$i"); if (t.strom.isNotEmpty()) stroeme[id] = Pair(bis, t.strom)
             Titel(id, Quelle.BANDCAMP, t.titel, t.kuenstler.ifEmpty { a.kuenstler }, a.name, a.id, t.nr, (t.dauerS * 1000).toLong(), genre, s.jahr, a.hinzu, a.seite, a.cover) }
@@ -76,7 +77,7 @@ class Zugaenge {
 
     /** Stream-Adresse (Hintergrund). [neu] = die alte ging nicht mehr. */
     fun strom(t: Titel, neu: Boolean = false): Adresse = when (t.quelle) {
-        Quelle.LOKAL -> throw QuellFehler("Datei fehlt")
+        Quelle.LOKAL, Quelle.BUCH -> throw QuellFehler("Datei fehlt")
         Quelle.PODCAST -> App.podcasts.strom(t, neu)
         Quelle.SERVER -> (server() ?: throw QuellFehler("Heimserver ist nicht eingerichtet")).strom(t.ort, if (wlan()) 0 else e.serverKbit)
         Quelle.DRIVE -> if (t.id.startsWith("od:")) OneDrive(e.odKennung).datei(t.ort, odSchluessel()) else Adresse(t.ort, (dav() ?: throw QuellFehler("Das Laufwerk ist nicht eingerichtet")).kopf)
@@ -147,7 +148,7 @@ class Zugaenge {
 
     // ---- Songtext: eigene Datei, eingebettet, Server, dann das Netz ----
     fun songtext(t: Titel): Songtext? {
-        if (t.quelle == Quelle.PODCAST) return null
+        if (t.wort) return null
         App.db.songtext(t.id)?.let { return it }
         val l = App.bib.zwilling(t)
         val datei = App.bib.offlineDatei(t)?.path ?: l?.pfad ?: ""

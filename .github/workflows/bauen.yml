@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   bauen:
-    if: github.ref_name != 'testbericht'
+    if: "!startsWith(github.ref_name, 'testbericht')"
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -78,6 +78,9 @@ jobs:
       - name: Werkzeuge
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q numpy mutagen pillow
       - name: Emulator-Test
+        env:
+          NACHRICHT: ${{ github.event.head_commit.message }}
+          ZWEIG: ${{ github.ref_name }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
@@ -98,7 +101,8 @@ jobs:
           git config user.name "mukke-ci"; git config user.email "ci@users.noreply.github.com"
           echo "Build ${{ github.run_number }} · ${{ github.ref_name }} · ${{ github.sha }}" > LAUF.txt
           git add -A && git commit -qm "Testbericht ${{ github.run_number }}"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" testbericht
+          ZIEL=testbericht; [ "${{ github.ref_name }}" = main ] || ZIEL="testbericht-${{ github.ref_name }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:$ZIEL"
 
   # Nur auf main und nur mit fester Signatur: Release, aus dem sich die App ihre Updates holt
   ausgabe:
