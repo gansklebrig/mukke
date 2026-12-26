@@ -245,7 +245,7 @@ fun lautWeg(tempo: Float, fein: Float, grob: Float): Float = fein + (grob - fein
 /** Was sich Mukke zu einem Ausgang merkt. [laut] = halbe Prozent beim Handy, 0…100 bei Anlagen, -1 = noch nichts. Klang in dB. */
 data class Ausgang(val laut: Int = -1, val bass: Int = 0, val mitte: Int = 0, val hoehen: Int = 0)
 object Ausgaenge {
-    fun lesen(s: String): LinkedHashMap<String, Ausgang> { val m = LinkedHashMap<String, Ausgang>(); for (z in s.split('\n')) { val t = z.split('\t'); if (t.size == 5) { val n = t.drop(1).map { it.toIntOrNull() ?: 0 }; m[t[0]] = Ausgang(n[0], n[1], n[2], n[3]) } }; return m }
+    fun lesen(s: String): LinkedHashMap<String, Ausgang> { val m = LinkedHashMap<String, Ausgang>(); for (z in s.split('\n')) { val t = z.split('\t'); if (t.size == 5) { val n = t.drop(1).map { it.toIntOrNull() ?: 0 }; m[t[0]] = Ausgang(n[0].coerceIn(-1, 200), n[1].coerceIn(-12, 12), n[2].coerceIn(-12, 12), n[3].coerceIn(-12, 12)) } }; return m }
     /** Der zuletzt geänderte steht vorn, mehr als 40 braucht niemand. */
     fun setzen(s: String, wer: String, a: Ausgang): String { val m = lesen(s); m.remove(wer); return (listOf(wer to a) + m.entries.map { it.key to it.value }).take(40).joinToString("\n") { (k, x) -> "$k\t${x.laut}\t${x.bass}\t${x.mitte}\t${x.hoehen}" } }
     fun schluessel(art: String, name: String) = "$art:${name.replace('\t', ' ').replace('\n', ' ').trim()}"

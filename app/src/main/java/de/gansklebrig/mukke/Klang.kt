@@ -369,7 +369,7 @@ class Mischer {
                 if (m < stueck) {
                     if (a.fertig) {
                         if (b != null) { weiter(b); melden(Ereignis.WECHSEL); melden(Ereignis.UEBERGANG_FERTIG) }
-                        else { laufend = null; melden(Ereignis.ENDE) }
+                        else { melden(Ereignis.ENDE); laufend = null }
                     } else if (sofort && b != null && (b.strom.bereit > RATE / 2 || b.strom.gesamt >= 0)) { weiter(b); einblenden = 0; einblendenLang = 1500; melden(Ereignis.UEBERGANG_FERTIG) }          // das alte stockt: nicht darauf warten
                     else { melden(Ereignis.PUFFERT); break }
                 }

@@ -65,7 +65,7 @@ object Rss {
     }
 
     /** „1:02:03“, „62:03“ oder Sekunden → Millisekunden. */
-    fun dauer(s: String): Long { val t = s.trim().split(':').map { it.trim().toDoubleOrNull() ?: return 0 }; return if (t.size > 3) 0 else (t.fold(0.0) { a, b -> a * 60 + b } * 1000).toLong().coerceAtLeast(0) }
+    fun dauer(s: String): Long { val t = s.trim().split(':').map { it.trim().toDoubleOrNull() ?: return 0 }; return if (t.size > 3) 0 else (t.fold(0.0) { a, b -> a * 60 + b } * 1000).toLong().coerceIn(0, 360_000_000) }
     fun zeit(s: String): Long {
         for (m in arrayOf("EEE, d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss zzz", "EEE, d MMM yyyy HH:mm Z", "d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss zzz", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd"))
             try { return SimpleDateFormat(m, Locale.US).parse(s.trim())!!.time / 1000 } catch (_: Exception) { }

@@ -24,15 +24,17 @@ sealed class Eingabe {
     class Strom(val quelle: StromDatei) : Eingabe() { val blick = quelle.Blick() }
     fun an(ex: MediaExtractor) { when (this) { is Inhalt -> ex.setDataSource(App.ctx, uri, null); is Datei -> ex.setDataSource(datei.path); is Strom -> ex.setDataSource(blick) } }
     fun zu() { if (this is Strom) blick.close() }
+    /** Ist die Quelle weggebrochen (Netz weg, Datei gelöscht, SD-Karte draußen)? Der Dekoder merkt das nicht, für ihn ist es einfach das Ende. */
+    fun weggebrochen(): Boolean = when (this) { is Strom -> quelle.grund != null; is Datei -> !datei.isFile; is Inhalt -> try { App.ctx.contentResolver.openFileDescriptor(uri, "r")!!.close(); false } catch (_: Exception) { true } }
 }
 
 /** Dekodiert eine Eingabe häppchenweise nach 48-kHz-Stereo. [stueck] liefert false = aufhören. Rückgabe: Frame, bei dem es losging. */
-fun dekodieren(e: Eingabe, abFrame: Long, laeuft: () -> Boolean, beginn: (Long) -> Unit = {}, stueck: (FloatArray, Int) -> Boolean) {
+fun dekodieren(e: Eingabe, abFrame: Long, laeuft: () -> Boolean, beginn: (Long) -> Unit = {}, laenge: (Long) -> Unit = {}, stueck: (FloatArray, Int) -> Boolean) {
     val ex = MediaExtractor(); var c: MediaCodec? = null
     try {
         e.an(ex)
         val spur = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: throw IllegalStateException("keine Musik in der Datei")
-        val f = ex.getTrackFormat(spur); ex.selectTrack(spur)
+        val f = ex.getTrackFormat(spur); ex.selectTrack(spur); if (f.containsKey(MediaFormat.KEY_DURATION)) laenge(f.getLong(MediaFormat.KEY_DURATION) * 6 / 125)          // µs → Frames
         var rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); var kan = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); var art = AudioFormat.ENCODING_PCM_16BIT
         val vonNull = abFrame <= 40L * RATE                              // nah am Anfang: von vorn zählen, dann stimmt es auf den Frame genau
         if (!vonNull) ex.seekTo(abFrame * 1_000_000 / RATE, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -91,13 +93,20 @@ class Spur(val titel: Titel, private val e: Eingabe, abFrame: Long, gain: Float,
     @Volatile private var zu = false
     val stimme = Stimme(ring, abFrame, gain, this)
     val gesamt: Long get() = ring.gesamt
+    /** Länge laut Datei (Frames), 0 = unbekannt. */
+    @Volatile var laenge = 0L; private set
+    /** Hörte mittendrin auf, weil die Quelle wegbrach – das ist kein gehörtes Ende. */
+    @Volatile var abgerissen = false; private set
+    /** Warum gar nichts kam. */
+    @Volatile var fehlschlag: String? = null; private set
     init {
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
             var n = abFrame
-            try { dekodieren(e, abFrame, { !zu }) { b, k -> n += k; ring.schreiben(b, k) }; if (!zu && n == abFrame && abFrame == 0L) throw IllegalStateException("leer") }
-            catch (x: Throwable) { if (!zu) { Log.w("Mukke", "Dekoder ${titel.name}", x); if (n == abFrame) fehler(this, (e as? Eingabe.Strom)?.quelle?.grund ?: "lässt sich nicht abspielen") } }
-            ring.beenden(n)
+            try { dekodieren(e, abFrame, { !zu }, laenge = { laenge = it }) { b, k -> n += k; ring.schreiben(b, k) }; if (!zu && n == abFrame && (abFrame == 0L || e.weggebrochen())) throw IllegalStateException("leer") }
+            catch (x: Throwable) { if (!zu) { Log.w("Mukke", "Dekoder ${titel.name}", x); if (n == abFrame) { fehlschlag = (e as? Eingabe.Strom)?.quelle?.grund ?: "lässt sich nicht abspielen"; fehler(this, fehlschlag!!) } } }
+            if (!zu && n > abFrame && (laenge <= 0 || n < laenge - RATE * 5) && e.weggebrochen()) abgerissen = true
+            ring.beenden(if (abgerissen) -1 else n)
         }, "mukke-dekoder").apply { isDaemon = true; start() }
     }
     fun schliessen() { if (zu) return; zu = true; ring.schliessen(); e.zu() }
@@ -261,7 +270,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                 if (netz != null && spielt && (netzStill || !uhr.laeuft && netz.anzahl == 0 && System.nanoTime() - netzSeit < 10_000_000_000L)) { Thread.sleep(10); continue }       // erst losspielen, wenn die Anlage zuhört – sonst fehlt der Anfang
                 if (!spielt || mischer.laufend == null) {
                     if (netz != null && netz.anzahl > 0 && !netzStill) { java.util.Arrays.fill(b, 0f); senden(netz, b, 960) }       // Verbindung zur Anlage offen halten
-                    else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(1000) }
+                    else synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(if (netz == null) 0 else 1000) }
                     continue
                 }
                 val s0 = mischer.gilt; val alt = mischer.laufend; val wartete = mischer.wartet

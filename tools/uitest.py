@@ -99,7 +99,7 @@ def musik():
 
 class Server(http.server.BaseHTTPRequestHandler):
     """Kleiner nachgebauter Subsonic-Server mit einem Album und einer Playlist."""
-    log = []
+    log = []; stau = False
     def log_message(self, *a): pass
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; w = u.path.rsplit("/", 1)[-1]; Server.log.append(w)
@@ -108,6 +108,14 @@ class Server(http.server.BaseHTTPRequestHandler):
             kap = '<psc:chapters version="1.2"><psc:chapter start="00:00:00.000" title="Begrüßung"/><psc:chapter start="00:00:08" title="Werbung"/><psc:chapter start="00:00:40" title="Das Thema"/><psc:chapter start="00:02:00" title="Verabschiedung"/></psc:chapters>'
             def item(n, name, tage): return f'<item><title>{name}</title>{kap if n == 1 else ""}<guid>gf{n}</guid><pubDate>{time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(time.time() - tage * 86400))}</pubDate><itunes:duration>3:00</itunes:duration><description>&lt;p&gt;Worum es geht: Gans {n}&lt;/p&gt;</description><enclosure url="http://10.0.2.2:4533/weiter/{n}.mp3" type="audio/mpeg" length="1"/></item>'
             return self.aus(f'<?xml version="1.0" encoding="UTF-8"?><rss xmlns:psc="http://podlove.org/simple-chapters" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel><title>Gänsefunk</title><itunes:author>Gans und Ente</itunes:author><description>Alles rund um Gänse.</description><itunes:image href="http://10.0.2.2:4533/rest/getCoverArt"/>{item(3, "Folge drei", 1)}{item(2, "Folge zwei", 3)}{item(1, "Folge eins", 60)}</channel></rss>'.encode(), "text/xml")
+        if w == "kern.xml": return self.aus('<?xml version="1.0"?><rss version="2.0"><channel><title>Kernfunk</title><item><title>Lange Leitung</title><guid>k1</guid><enclosure url="http://10.0.2.2:4533/stau/1.mp3" type="audio/mpeg" length="1"/></item></channel></rss>'.encode(), "text/xml")
+        if u.path.startswith("/stau/"):          # liefert nur den Anfang, solange Server.stau an ist
+            b = open(OUT + "/_musik/stau.mp3", "rb").read(); m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "")); ab = int(m.group(1)) if m else 0
+            if Server.stau and ab >= 393216: self.send_response(503); self.send_header("Content-Length", "0"); self.end_headers(); return
+            self.send_response(206 if m else 200); self.send_header("Content-Type", "audio/mpeg"); self.send_header("Content-Length", str(len(b) - ab)); self.end_headers()
+            try: self.wfile.write(b[ab:393216] if Server.stau else b[ab:])
+            except OSError: pass
+            self.close_connection = True; return
         if u.path.startswith("/weiter/"): self.send_response(302); self.send_header("Location", "/ton/" + w); self.send_header("Content-Length", "0"); self.end_headers(); return
         if u.path.startswith("/ton/"): return self.aus(open(OUT + "/_musik/pod.mp3", "rb").read(), "audio/mpeg")
         r = {"ping": {}, "getAlbumList2": {"albumList2": {"album": [{"id": "a1", "name": "Aus dem Netz", "artist": "Netzdachs", "coverArt": "a1", "created": "2026-12-01T10:00:00Z", "genre": "Downtempo"}]}}, "search3": {"searchResult3": {"song": [song(1), song(2)]}},
@@ -334,6 +342,23 @@ def verlauf_anlegen(zeilen):
     for e in ("", "-wal", "-shm"): run(f"rm -f /tmp/m.db{e}; adb pull {db}{e} /tmp/m.db{e}")
     c = sqlite3.connect("/tmp/m.db"); c.executemany("INSERT INTO gehoert(zeit, id, sekunden, name, kuenstler, album) VALUES(?,?,?,?,?,?)", zeilen); c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); n = c.execute("SELECT COUNT(*) FROM gehoert").fetchone()[0]; c.close()
     wer = adb(f"stat -c %U:%G {db}").strip(); adb(f"rm -f {db}-wal {db}-shm"); run(f"adb push /tmp/m.db {db}"); adb(f"chown {wer} {db}"); adb(f"chmod 660 {db}"); adb(f"restorecon {db}"); run("adb unroot"); time.sleep(3); run("adb wait-for-device", 60); return n
+def kern():
+    """Der Kern in ungemütlichen Lagen: Strom reißt ab, Länge unbekannt, App wird beendet, Ruhe nach der Pause, große Sicherung."""
+    run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=360:duration=180' -b:a 64k '{OUT}/_musik/stau.mp3'")
+    Server.stau = True; frisch(); start(); klick("Podcasts"); klick("Podcast suchen"); time.sleep(1); adb("input text http://10.0.2.2:4533/kern.xml"); n = len(echos()); adb("input keyevent 66"); warte("Verzeichnis Kernfunk", 15, n); time.sleep(1.5); klick("Abonnieren"); warte("Podcast Kernfunk", 8, n)
+    klick("Lange Leitung"); pruefe("Folge ohne Längenangabe spielt", bool(warte("Spielt Lange Leitung ab 0", 15, n))); time.sleep(3); n = len(echos()); adb("input keyevent 90"); w = warte("Spielt Lange Leitung ab", 10, n); pruefe("Spulen geht auch ohne bekannte Länge", bool(w) and int(w.split()[-1]) > 14000, w)
+    w = warte("Abgerissen Lange Leitung", 110, n); pruefe("Abgerissener Strom wird erkannt", bool(w), " | ".join(echos()[n:][-4:])); w2 = warte("ist bei .* abgerissen|Hinweis Lange Leitung", 110, n); time.sleep(2); foto("kern_abgerissen"); pruefe("Danach steht die Folge und gilt nicht als gehört", bool(w2) and not finde("Lange Leitung, gehört"), w2)
+    Server.stau = False; n = len(echos()); adb("input keyevent 126"); w = warte("Spielt Lange Leitung ab", 15, n); pruefe("Play macht an der Abrissstelle weiter", bool(w) and int(w.split()[-1]) > 25000, w)
+    # Titel eins mit einer Schlange, dann beenden wie Android es täte
+    start(); klick("Musik"); klick("Titel"); n = len(echos()); klick("Morgenrot von Klickgans"); warte("Spielt Morgenrot", 10, n); time.sleep(24); frisch(); n = len(echos()); adb("input keyevent 126"); w = warte("Spielt .* ab", 10, n); pruefe("Nach dem Beenden geht es an derselben Stelle weiter", bool(re.search(r"Spielt Morgenrot ab (1\d|2\d)\d{3}$", w)), w)
+    adb("input keyevent 3"); time.sleep(2); n = len(echos()); adb("input keyevent 127"); pruefe("Nach der Pause läuft im Hintergrund kein Takt mehr", bool(warte("Takt aus", 5, n))); x = adb("dumpsys power"); pruefe("Kein Wachhalter nach der Pause", "mukke:ton" not in x.split("Wake Locks:")[-1].split("Suspend Blockers")[0]); n = len(echos()); adb("input keyevent 126"); time.sleep(3); pruefe("Aus dem Hintergrund geht es wieder los", "state=PLAYING" in adb("dumpsys media_session") or "state=3" in adb("dumpsys media_session")); adb("input keyevent 127")
+    # Sicherung mit einem langen Hörverlauf hin und zurück
+    j = int(time.time()) - 86400 * 900; vorher = verlauf_anlegen([(j + i * 1200, "lokal:999999", 180, f"Altes Lied {i % 500}", "Klickgans", "Früher") for i in range(45000)])
+    frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen"); n = len(echos()); klick("Sicherung speichern"); time.sleep(3); foto("kern_speichern"); (finde("SAVE") and klick("SAVE")) or klick("Save"); pruefe("Große Sicherung gespeichert", bool(warte("Hinweis Gesichert", 40, n)), " | ".join(echos()[n:][-3:]))
+    klick("Hörzeit löschen"); klick("Löschen", letzte=True); time.sleep(2); foto("kern_geloescht")
+    for mal in ("nach dem Löschen", "ein zweites Mal"):          # der Name selbst, nicht die Vorschau-Taste daneben
+        n = len(echos()); klick("Sicherung einspielen"); time.sleep(3); foto("kern_oeffnen"); m = re.search(r'text="Mukke-Sicherung[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', baum()); m and tippe(m); pruefe(f"Große Sicherung eingespielt, {mal}", bool(warte("Sicherung eingespielt", 60, n)), " | ".join(echos()[n:][-3:])); time.sleep(3); heil("Nach dem Einspielen", n)
+    nachher = verlauf_anlegen([]); pruefe("Hörverlauf ist vollständig und nicht doppelt", vorher - 1 <= nachher <= vorher + 5, f"{vorher} → {nachher}"); frisch(); heil("Kern insgesamt", 0)
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")

@@ -26,11 +26,17 @@ class BcWeb(private val ctx: Context) : BcNetz {
     @Volatile private var apiBereit = CountDownLatch(1)
     @Volatile private var seiteLatch: CountDownLatch? = null
     @Volatile private var seiteHtml: String? = null
-    private val einLatch = CountDownLatch(1)
+    @Volatile private var einLatch = CountDownLatch(1)
 
     private inner class Bruecke {
         @JavascriptInterface fun antwort(id: Int, text: String?) { antworten[id]?.let { it.second[0] = text; it.first.countDown() } }
         @JavascriptInterface fun html(text: String?) { seiteHtml = text; seiteLatch?.countDown() }
+    }
+
+    /** Android räumt den unsichtbaren Browser bei wenig Speicher weg. Ohne diese Antwort beendete es die ganze App samt Musik. */
+    private fun weggeraeumt(v: WebView): Boolean {
+        if (v === api || v === seiten) { val l = listOfNotNull(api, seiten); api = null; seiten = null; einLatch = CountDownLatch(1); apiBereit = CountDownLatch(1); l.forEach { it.destroy() }; seiteLatch?.countDown(); antworten.values.forEach { it.first.countDown() } }
+        return true
     }
 
     private fun browser(): WebView = WebView(ctx).apply {
@@ -41,11 +47,12 @@ class BcWeb(private val ctx: Context) : BcNetz {
 
     private fun einrichten() {
         if (einLatch.count == 0L) return
-        App.oben {
+        App.oben { try {
             if (api == null) {
                 CookieManager.getInstance().setAcceptCookie(true)
-                api = browser().apply { webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { apiBereit.countDown() } }; loadUrl("https://bandcamp.com/robots.txt") }
+                api = browser().apply { webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { apiBereit.countDown() }; override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail) = weggeraeumt(v) }; loadUrl("https://bandcamp.com/robots.txt") }
                 seiten = browser().apply { webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail) = weggeraeumt(v)
                     override fun onPageFinished(v: WebView, url: String) {
                         if (seiteLatch == null || url == "about:blank") return
                         // Bandcamp prüft manchmal erst und leitet dann weiter – dann auf die nächste Seite warten
@@ -54,7 +61,7 @@ class BcWeb(private val ctx: Context) : BcNetz {
                 } }
                 einLatch.countDown()
             }
-        }
+        } catch (e: Exception) { android.util.Log.w("Mukke", "Browser fehlt", e) } }          // wird das Browser-Modul gerade aktualisiert, gibt es kurz keins
         einLatch.await(20, TimeUnit.SECONDS)
     }
 
@@ -72,6 +79,7 @@ class BcWeb(private val ctx: Context) : BcNetz {
         App.oben { api?.evaluateJavascript("fetch(${Json.text(url)},$opt).then(function(r){return r.text()}).then(function(t){Mukke.antwort($id,t)}).catch(function(e){Mukke.antwort($id,null)});", null) }
         val ok = latch.await(60, TimeUnit.SECONDS)
         val r = antworten.remove(id)?.second?.get(0)
+        if (!ok || r == null) neu()          // die Seite dahinter kann eine Fehlerseite von vorhin ohne Netz sein: von dort ginge es nie wieder
         return if (ok) r else null
     }
 

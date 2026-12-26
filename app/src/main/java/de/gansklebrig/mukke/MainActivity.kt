@@ -252,6 +252,7 @@ class AnmeldeActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         w.webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView, p: Int) { balken.scaleX = if (p >= 100) 0f else p / 100f } }       // zeigt nebenbei auch Meldungsfenster der Seite
         w.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { feld.removeView(v); v.destroy(); web = null; huelle = null; ende(RESULT_CANCELED); return true }          // sonst risse er die ganze App mit
             override fun onPageStarted(v: WebView, url: String, f: Bitmap?) { adresse.text = Uri.parse(url).host; meldung.visibility = View.GONE }
             override fun onPageFinished(v: WebView, url: String) { if (!url.contains("/login") && url.startsWith("https://bandcamp.com") && App.bcWeb.angemeldet()) ende(RESULT_OK) }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, x: WebResourceError) {

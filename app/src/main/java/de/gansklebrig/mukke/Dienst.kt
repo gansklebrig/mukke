@@ -75,6 +75,7 @@ class Dienst : MediaBrowserService() {
                 .putString(MediaMetadata.METADATA_KEY_GENRE, t.genre).putLong(MediaMetadata.METADATA_KEY_DURATION, sp.dauerMs).putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, bild ?: App.bilder.ersatz(t.album)).build())
         }
         val laeuft = sp.spielt
+        App.haupt.removeCallbacks(ruheNochmal); ruheNr = 0
         if (laeuft) { App.haupt.removeCallbacks(ruhe); vorne(); wach?.acquire(6 * 3600_000L); if (sp.box != null || t?.let { !App.bib.istOffline(it) } == true) wlan?.acquire() else wlan?.release() }
         else { wach?.release(); wlan?.release(); App.haupt.removeCallbacks(ruhe); App.haupt.postDelayed(ruhe, 10 * 60_000L); if (t != null) getSystemService(NotificationManager::class.java).notify(1, nachricht()) }
         App.haupt.removeCallbacks(nachziehen); if (laeuft && App.einst.leisteEigen) App.haupt.postDelayed(nachziehen, 5000)
@@ -82,7 +83,9 @@ class Dienst : MediaBrowserService() {
     }
 
     /** Erst zehn Minuten nach der Pause in den Hintergrund: so geht es nach einem Anruf oder per Kopfhörer sicher weiter. */
-    private val ruhe = Runnable { if (!sp.spielt) { stopForeground(STOP_FOREGROUND_DETACH) } }
+    private val ruhe: Runnable = Runnable { if (!sp.spielt) { if (sp.kommtWieder && ++ruheNr < 12) App.haupt.postDelayed(ruheNochmal, 10 * 60_000L) else stopForeground(STOP_FOREGROUND_DETACH) } }
+    /** Langer Anruf: bis zu zwei Stunden bereitbleiben, denn aus dem Hintergrund dürfte Mukke danach nicht wieder anfangen. */
+    private var ruheNr = 0; private val ruheNochmal = Runnable { ruhe.run() }
 
     /** Balken und Uhr der eigenen Anzeige nachziehen, solange jemand hinsehen kann. */
     private val nachziehen = object : Runnable { override fun run() { if (!sp.spielt || !App.einst.leisteEigen) return; if (getSystemService(PowerManager::class.java).isInteractive) getSystemService(NotificationManager::class.java).notify(1, nachricht()); App.haupt.postDelayed(this, 5000) } }
@@ -178,7 +181,7 @@ class Dienst : MediaBrowserService() {
     }
 
     override fun onTaskRemoved(i: Intent?) { if (!sp.spielt) { sp.pause(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
-    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); App.haupt.removeCallbacks(nachziehen); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
+    override fun onDestroy() { App.haupt.removeCallbacks(ruhe); App.haupt.removeCallbacks(ruheNochmal); App.haupt.removeCallbacks(nachziehen); sp.hoerer -= neu; try { unregisterReceiver(leiser) } catch (_: Exception) { }; wach?.release(); wlan?.release(); sitzung.isActive = false; sitzung.release(); super.onDestroy() }
 
     companion object {
         private const val KANAL = "spielt"

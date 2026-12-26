@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -24,6 +25,10 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     /** Alle Schlagworte je Album (Bandcamp nennt meist mehrere), für die Genre-Knöpfe. */
     @Volatile var marken: Map<String, List<String>> = emptyMap(); private set
     @Synchronized fun markenNeu(album: String, l: List<String>) { marken = marken + (album to l) }
+    /** Schützt nur den kurzen Tausch von [titel]; der Haupt-Faden darf nie auf einen ganzen Abgleich warten. */
+    private val tausch = Any()
+    /** Gemerkte Folgen, die noch nicht in der Datenbank stehen. */
+    private val unterwegs = HashMap<String, Titel>()
     private val offline = ConcurrentHashMap<String, String>()
     private val stellen = ConcurrentHashMap<String, Long>()
     @Volatile var geladen = false; private set
@@ -39,14 +44,18 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         if (geladen) return
         angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); stellen.putAll(db.stellen())
         marken = db.marken(); favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
-        App.podcasts.laden(); neuAufbauen()
+        App.podcasts.laden(); neuAufbauen(); offenesNachtragen()
         geladen = true; melden()
         App.oben { beobachten() }
     }
 
+    /** Was lief, als Android die App beendet hat, gehört auch zur Hörzeit. */
+    private fun offenesNachtragen() { val z = App.einst.offenGehoert.split('\t'); if (z.size != 3) return; App.einst.offenGehoert = ""
+        val s = z[1].toIntOrNull() ?: return; val zeit = z[2].toLongOrNull() ?: return; titel[z[0]]?.let { db.gehoert(it, s, zeit) } }
+
     @Synchronized private fun neuAufbauen() {
         val t = db.titel(); val a = db.alben()
-        titel = t.associateBy { it.id }; alben = a.associateBy { it.id }
+        synchronized(tausch) { titel = unterwegs + t.associateBy { it.id } }; alben = a.associateBy { it.id }
         jeAlbum = t.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }
         lokalNach = t.filter { it.quelle == Quelle.LOKAL }.groupBy { it.schluessel }
         platten = zusammenlegen(a)
@@ -58,7 +67,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     /** Alben mit Herz (Schlüssel aus Künstler und Name, gilt für alle Quellen zugleich), neuestes zuerst. */
     @Volatile var herzAlben: List<String> = emptyList(); private set
     fun istHerz(p: Platte) = herzAlben.contains(p.haupt.schluessel)
-    fun herz(p: Platte, an: Boolean = !istHerz(p)) { val s = p.haupt.schluessel; herzAlben = if (an) listOf(s) + herzAlben.filter { it != s } else herzAlben.filter { it != s }; App.im { db.herzAlbum(s, an) }; melden() }
+    fun herz(p: Platte, an: Boolean = !istHerz(p)) { val s = p.haupt.schluessel; herzAlben = if (an) listOf(s) + herzAlben.filter { it != s } else herzAlben.filter { it != s }; App.merken { db.herzAlbum(s, an) }; melden() }
     fun herzPlatten(): List<Platte> { val n = platten.associateBy { it.haupt.schluessel }; return herzAlben.mapNotNull { n[it] } }
     /** Lange Sets, die mittendrin verlassen wurden – das Neueste zuerst. */
     fun offeneStellen(): List<Pair<Titel, Long>> = stellen.entries.mapNotNull { (i, ms) -> titel[i]?.let { Pair(it, ms) } }.reversed()
@@ -66,7 +75,9 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
     fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH) t else if (t.quelle == Quelle.PODCAST) null else lokalNach[t.schluessel]?.firstOrNull { t.dauerMs == 0L || it.dauerMs == 0L || kotlin.math.abs(it.dauerMs - t.dauerMs) < 4000 }
-    fun offlineDatei(t: Titel): File? = offline[t.id]?.let { p -> File(p).takeIf { it.isFile } ?: run { offline.remove(t.id); App.im { db.offline(t.id, null) }; null } }
+    fun offlineDatei(t: Titel): File? = offline[t.id]?.let { p -> File(p).takeIf { it.isFile } ?: run { if (karteDa(p)) { offline.remove(t.id); App.merken { db.offline(t.id, null) } }; null } }
+    /** Ist nur die SD-Karte gerade draußen, sind die Downloads nicht weg. */
+    private fun karteDa(p: String) = !p.startsWith("/storage/") || p.startsWith("/storage/emulated/") || Environment.getExternalStorageState(File(p)) == Environment.MEDIA_MOUNTED
     fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH || offline.containsKey(t.id) || zwilling(t) != null
     fun offlineWeg(id: String) { offline.remove(id); db.offline(id, null) }
     fun offlineSetzen(id: String, pfad: String) { offline[id] = pfad; db.offline(id, pfad) }
@@ -99,18 +110,20 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
 
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
-    fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.im { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
+    fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.merken { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
     /** Playlists, die oft gespielt werden und darum oben stehen. */
     @Volatile var oftListen: Set<Long> = emptySet(); private set
     private fun listenSetzen(l: List<Playliste>) { val (o, f) = listenOrdnen(l, db.listenLaeufe()); listen = o; oftListen = f }
-    fun listenNeuLesen() { listenSetzen(db.listen()); melden() }
-    fun listeGespielt(id: Long) { App.im { db.listeGespielt(id); listenNeuLesen(); Widgets.zeichnen(ctx) } }
-    fun listeNeu(name: String, ids: List<String>, herkunft: String = "eigen") { App.im { db.listeNeu(name, herkunft, ids); listenNeuLesen() } }
-    fun listeSetzen(l: Playliste, ids: List<String>) { listen = listen.map { if (it.id == l.id) it.copy(titel = ids) else it }; melden(); App.im { db.listeSetzen(l.id, ids) } }
-    fun listeName(l: Playliste, n: String) { App.im { db.listeName(l.id, n); listenNeuLesen() } }
-    fun listeWeg(l: Playliste) { App.im { db.listeWeg(l.id); listenNeuLesen() } }
+    private fun listenLesen() { listenSetzen(db.listen()); melden() }
+    /** Immer hinter dem, was noch zu speichern ist: sonst käme der alte Stand zurück. */
+    fun listenNeuLesen() = App.merken { listenLesen() }
+    fun listeGespielt(id: Long) { App.merken { db.listeGespielt(id); listenLesen(); Widgets.zeichnen(ctx) } }
+    fun listeNeu(name: String, ids: List<String>, herkunft: String = "eigen") { App.merken { db.listeNeu(name, herkunft, ids); listenLesen() } }
+    fun listeSetzen(l: Playliste, ids: List<String>) { listen = listen.map { if (it.id == l.id) it.copy(titel = ids) else it }; melden(); App.merken { db.listeSetzen(l.id, ids); listenLesen() } }
+    fun listeName(l: Playliste, n: String) { App.merken { db.listeName(l.id, n); listenLesen() } }
+    fun listeWeg(l: Playliste) { App.merken { db.listeWeg(l.id); listenLesen() } }
     fun stelle(id: String): Long = stellen[id] ?: 0
-    fun stelleSetzen(id: String, ms: Long) { if (ms <= 0) { if (stellen.remove(id) == null) return } else stellen[id] = ms; App.im { db.stelle(id, ms) } }
+    fun stelleSetzen(id: String, ms: Long) { if (ms <= 0) { if (stellen.remove(id) == null) return } else stellen[id] = ms; App.merken { db.stelle(id, ms) } }
 
     // ---- Musik auf dem Handy ----
     fun darf(): Boolean = ctx.checkSelfPermission(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -159,13 +172,14 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     }
 
     // ---- Podcasts ----
-    /** Neuer Stand eines Podcasts. Was aus seinem Verzeichnis gefallen ist, bleibt nur, wenn es angefangen oder offline ist. */
+    /** Neuer Stand eines Podcasts. Was aus seinem Verzeichnis gefallen ist, bleibt nur, wenn es noch gebraucht wird (angefangen, offline, Favorit, Playlist, Warteschlange). */
     @Synchronized fun folgen(podcast: String, neu: List<Titel>) {
-        val da = neu.mapTo(HashSet()) { it.id }; val weg = titel.values.filter { it.albumId == podcast && it.id !in da && stelle(it.id) <= 0 && !offline.containsKey(it.id) && !favoriten.contains(it.id) && it.id != App.spieler.titel?.id }.map { it.id }
-        db.folgen(neu, weg); titel = titel - weg.toSet() + neu.associateBy { it.id }; melden()
+        val da = neu.mapTo(HashSet()) { it.id }; val halten = listen.flatMapTo(HashSet()) { it.titel } + App.einst.schlange.split('\n'); val weg = titel.values.filter { it.albumId == podcast && it.id !in da && stelle(it.id) <= 0 && !offline.containsKey(it.id) && !favoriten.contains(it.id) && it.id !in halten && it.id != App.spieler.titel?.id }.map { it.id }
+        db.folgen(neu, weg); synchronized(tausch) { titel = titel - weg.toSet() + neu.associateBy { it.id } }; melden()
     }
     /** Folgen ohne Abo müssen bekannt sein, sobald sie spielen oder geladen werden: sonst findet sie nach einem Neustart niemand. */
-    fun folgenMerken(l: List<Titel>) { val neu = l.filter { it.quelle == Quelle.PODCAST && it.id !in titel }; if (neu.isEmpty()) return; synchronized(this) { titel = titel + neu.associateBy { it.id } }; App.im { db.titelDazu(neu) } }
+    fun folgenMerken(l: List<Titel>) { val neu = l.filter { it.quelle == Quelle.PODCAST && it.id !in titel }; if (neu.isEmpty()) return; val m = neu.associateBy { it.id }; synchronized(tausch) { titel = titel + m; unterwegs += m }; App.im { gemerkteSpeichern(neu) } }
+    @Synchronized private fun gemerkteSpeichern(l: List<Titel>) { db.titelDazu(l); synchronized(tausch) { for (t in l) unterwegs -= t.id } }
 
     // ---- Online-Quellen ----
     fun ersetzen(q: Quelle, b: Bestand, vorsatz: String) {
@@ -182,7 +196,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     }
     @Synchronized fun albumTitel(a: Album, neu: List<Titel>) {
         db.albumTitel(a, neu)
-        titel = titel.filterValues { it.albumId != a.id } + neu.associateBy { it.id }
+        synchronized(tausch) { titel = titel.filterValues { it.albumId != a.id } + neu.associateBy { it.id } }
         alben = alben + (a.id to a); jeAlbum = jeAlbum + (a.id to neu)
         platten = platten.map { p -> if (p.alle.any { it.id == a.id }) { val l = p.alle.map { if (it.id == a.id) a else it }; Platte(l[0], l) } else p }
         melden()

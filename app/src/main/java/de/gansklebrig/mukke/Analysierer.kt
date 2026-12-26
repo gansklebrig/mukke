@@ -41,7 +41,9 @@ class Analysierer {
     private fun lesen() { if (gelesen || !App.bib.geladen) return; gelesen = true; wunsch.addAll(App.bib.finden(App.einst.analyseWunsch.split('\n').filter { it.isNotEmpty() })) }
     private fun merken() { App.einst.analyseWunsch = (wunsch + wartet).take(4000).joinToString("\n") { it.id } }
 
-    fun offen(): Int = App.bib.titel.values.count { it.quelle == Quelle.LOKAL && App.bib.angaben(it.id) == null && it.id !in pech }
+    /** Nebenbei höchstens anderthalb Stunden lange Titel. */
+    private fun nebenbei(t: Titel) = t.quelle == Quelle.LOKAL && t.dauerMs in 20_000..5_400_000 && t.id !in pech && App.bib.angaben(t.id) == null
+    fun offen(): Int = App.bib.titel.values.count { nebenbei(it) }
 
     private fun darfNebenbei(): Boolean { if (!App.einst.allesAnalysieren) return false; val b = App.ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager; return b.isCharging || b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) > 40 }
 
@@ -55,7 +57,7 @@ class Analysierer {
             }
         }
         if (!darfNebenbei()) return null
-        return App.bib.titel.values.firstOrNull { it.quelle == Quelle.LOKAL && it.id !in pech && it.dauerMs in 20_000..5_400_000 && App.bib.angaben(it.id) == null }?.let { Auftrag(it, false, false) }
+        return App.bib.titel.values.firstOrNull { nebenbei(it) }?.let { Auftrag(it, false, false) }
     }
 
     private fun quelle(t: Titel): Eingabe? = App.bib.offlineDatei(t)?.let { Eingabe.Datei(it) } ?: App.bib.zwilling(t)?.let { Eingabe.Inhalt(Uri.parse(it.ort)) } ?: Puffer.vorhanden(t.id)?.let { Eingabe.Datei(it) }
