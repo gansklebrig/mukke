@@ -116,12 +116,14 @@ class RueckblickActivity : Activity() {
     private fun laden(von: Long, bis: Long): RbDaten { val bib = App.bib; bib.laden(); val nach = HashMap<String, Platte>(); for (p in bib.platten) for (x in p.alle) nach[x.id] = p
         val kaeufe = bib.alben.values.filter { it.quelle == Quelle.BANDCAMP && it.hinzu > 0 }.map { Kauf(it.hinzu, it.name, it.kuenstler, it.cover, it.schluessel) }
         val r = Rueckblick.rechnen(titel, App.db.verlauf(), von, bis, TimeZone.getDefault(), { bib.angaben(it) }, { i -> bib.titel[i]?.let { t -> t.genre.ifEmpty { nach[t.albumId]?.genre ?: "" } } ?: "" }, App.einst.handpan, kaeufe, bib.platten.map { it.haupt.schluessel })
-        lieder = bib.finden(r.topLieder.map { it.id }).filter { !it.wort }.distinctBy { it.id }
-        fun cover(id: String?) = bib.titel[id]?.let { t -> t.cover.ifEmpty { nach[t.albumId]?.cover ?: "" } } ?: ""
+        val alle0 = bib.sichtbar(emptySet()); val jeLied = alle0.associateBy { it.schluessel }; val jeAlbum = bib.platten.associateBy { it.haupt.schluessel }; val jeKuenstler = bib.platten.groupBy { normName(it.haupt.kuenstler) }
+        // was unter dieser Kennung nicht mehr da ist (neu geladen, andere Quelle), findet sich über Künstler und Namen
+        lieder = r.topLieder.mapNotNull { bib.titel[it.id] ?: jeLied[normName(it.wer) + "|" + normTitel(it.name)] }.filter { !it.wort }.distinctBy { it.id }
+        fun cover(x: Rang?): String = if (x == null) "" else bib.titel[x.id]?.let { t -> t.cover.ifEmpty { nach[t.albumId]?.cover ?: "" } }?.ifEmpty { null } ?: jeAlbum[normName(x.wer) + "|" + normTitel(x.name)]?.cover?.ifEmpty { null } ?: jeLied[normName(x.wer) + "|" + normTitel(x.name)]?.cover?.ifEmpty { null } ?: jeKuenstler[normName(x.wer.ifEmpty { x.name })]?.firstOrNull { it.cover.isNotEmpty() }?.cover ?: ""
         class Wunsch(val cover: String, val name: String, val px: Int)
-        val alben = r.topAlben.take(5).map { Wunsch(cover(it.id), it.name, 480) }; val held = r.topKuenstler.firstOrNull(); val lied = r.topLieder.firstOrNull()
-        val wand = (r.topAlben.map { Wunsch(cover(it.id), it.name, 480) } + bib.platten.sortedByDescending { it.hinzu }.map { Wunsch(it.cover, it.haupt.name, 480) }).distinctBy { it.cover.ifEmpty { it.name } }.sortedBy { it.cover.isEmpty() }.take(20)
-        val alle = alben + listOf(Wunsch(cover(held?.id), held?.name ?: titel, 480), Wunsch(cover(lied?.id), lied?.name ?: titel, 480)) + wand
+        val alben = r.topAlben.take(5).map { Wunsch(cover(it), it.name, 480) }; val held = r.topKuenstler.firstOrNull(); val lied = r.topLieder.firstOrNull()
+        val wand = (r.topAlben.map { Wunsch(cover(it), it.name, 480) } + bib.platten.sortedByDescending { it.hinzu }.map { Wunsch(it.cover, it.haupt.name, 480) }).distinctBy { it.cover.ifEmpty { it.name } }.sortedBy { it.cover.isEmpty() }.take(20)
+        val alle = alben + listOf(Wunsch(cover(held), held?.name ?: titel, 480), Wunsch(cover(lied), lied?.name ?: titel, 480)) + wand
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6); val f = try { pool.invokeAll(alle.map { w -> java.util.concurrent.Callable { App.bilder.laden(w.cover, w.px) } }, 7, TimeUnit.SECONDS) } finally { pool.shutdownNow() }
         val bilder = alle.mapIndexed { i, w -> Bild((if (f[i].isCancelled) null else try { f[i].get() } catch (_: Exception) { null }) ?: App.bilder.ersatz(w.name)) }; val n = alben.size
         return RbDaten(r, bilder.drop(n + 2).ifEmpty { listOf(Bild(App.bilder.ersatz(titel))) }, bilder[n], bilder[n + 1], bilder.take(n), lied?.let { bib.angaben(it.id)?.welle } ?: ByteArray(0), App.einst.albumPreis.coerceIn(1, 50), App.einst.handpan, resources.configuration.fontScale.coerceIn(1f, 1.2f), System.currentTimeMillis() / 1000) }

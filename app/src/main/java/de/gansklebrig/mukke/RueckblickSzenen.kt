@@ -545,5 +545,5 @@ internal class SzSchluss(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
         zahl.malen(c, rand - 2, yM, ein(t, 0.6f, 1.4f)); wort.malen(c, rand, yM + zahl.hoehe + 3, ein(t, 0.9f))
         if (nK > 0) k1.malen(c, rand, yL, ein(t, 1f)); if (nL > 0) k2.malen(c, rand + sp + 18, yL, ein(t, 1f))
         for (i in a.indices) a[i].malen(c, rand, yL + 22 + i * zh, ein(t, 1.1f + i * 0.08f)); for (i in b.indices) b[i].malen(c, rand + sp + 18, yL + 22 + i * zh, ein(t, 1.2f + i * 0.08f))
-        c.drawRect(rand, yU - 9, rand + voll * ein(t, 1.3f, 1f), yU - 7.5f, fuellen(Rf.NACHT)); for ((i, x) in unten1.withIndex()) x.malen(c, rand, yU + i * 25, ein(t, 1.6f + i * 0.12f)) }
+        if (unten1.isNotEmpty()) c.drawRect(rand, yU - 9, rand + voll * ein(t, 1.3f, 1f), yU - 7.5f, fuellen(Rf.NACHT)); for ((i, x) in unten1.withIndex()) x.malen(c, rand, yU + i * 25, ein(t, 1.6f + i * 0.12f)) }
 }

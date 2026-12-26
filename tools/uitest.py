@@ -320,8 +320,8 @@ def rueckblick():
     for i, k in enumerate(kue):
         c = f"{OUT}/_musik/r{i}"; b = [z.choice(far) for _ in range(5)]; form = ",".join(f"drawbox=x={z.randint(0, 400)}:y={z.randint(0, 400)}:w={z.randint(60, 380)}:h={z.randint(40, 300)}:color={x}:t={'fill' if n % 2 else 18}" for n, x in enumerate(b[1:]))
         run(f"ffmpeg -loglevel error -y -f lavfi -i 'color={far[i]}:s=600x600:d=1,{form}' -frames:v 1 {c}.jpg")
-        for n in range(3): run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={200 + 30 * i + 9 * n}:duration=12' -i {c}.jpg -map 0 -map 1 -b:a 96k -id3v2_version 3 -disposition:v attached_pic -metadata title='{['Flussbett', 'Unter dem Nussbaum im Regen', 'Zenit'][n]} {i + 1}' -metadata artist='{k}' -metadata album='{['Moor', 'Kessel und Kohle', 'Halbdunkel', 'Tief', 'Lampenfieber', 'Ebbe', 'Glühen', 'Waldkante'][i]}' -metadata track={n + 1} -metadata genre='{gen[i % 5]}' {c}_{n}.mp3; adb push {c}_{n}.mp3 /sdcard/Music/Test/r{i}_{n}.mp3")
-    adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(6); frisch(); time.sleep(6)
+        for n in range(3): run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={200 + 30 * i + 9 * n}:duration=25' -i {c}.jpg -map 0 -map 1 -b:a 96k -id3v2_version 3 -disposition:v attached_pic -metadata title='{['Flussbett', 'Unter dem Nussbaum im Regen', 'Zenit'][n]} {i + 1}' -metadata artist='{k}' -metadata album='{['Moor', 'Kessel und Kohle', 'Halbdunkel', 'Tief', 'Lampenfieber', 'Ebbe', 'Glühen', 'Waldkante'][i]}' -metadata track={n + 1} -metadata genre='{gen[i % 5]}' {c}_{n}.mp3; adb push {c}_{n}.mp3 /sdcard/Music/Test/r{i}_{n}.mp3")
+    adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(6); n = len(echos()); frisch(); w = warte(r"Bibliothek \d\d Titel", 25, n); pruefe("Zusätzliche Testlieder gefunden", bool(w), w); time.sleep(5)
     def oeffnen(was):
         frisch(); klick("Listen"); time.sleep(1); n = len(echos()); klick("Rückblick"); time.sleep(1.5); foto("rueckblick_zeitraum"); klick(was, 0.2); return n
     # ganz wenig: ein einziges Lied
