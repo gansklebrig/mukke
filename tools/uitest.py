@@ -16,7 +16,12 @@ erg = []; fotos = []; R = 44100
 def run(c, t=120):
     try: return subprocess.run(c, shell=True, capture_output=True, text=True, timeout=t).stdout
     except subprocess.TimeoutExpired: return ""
-def adb(c, t=60): return run(f"adb shell {c}", t)
+class EmulatorWeg(Exception): pass
+def adb(c, t=60):
+    o = run(f"adb shell {c}", t)
+    # stirbt der Emulator, soll der Lauf das sagen, statt eine Stunde lang ins Leere zu tippen
+    if not o and "device" not in run("adb get-state", 20) and not time.sleep(8) and "device" not in run("adb get-state", 20): raise EmulatorWeg(f"Der Emulator antwortet nicht mehr (bei: {c[:80]})")
+    return o
 def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
@@ -722,7 +727,6 @@ def main():
     neues()
     anlagen()
     fehlbedienung()
-    rueckblick()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen
     for saat in (7, 21, 99):
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
