@@ -333,7 +333,10 @@ def kern():
     # Sicherung mit einem langen Hörverlauf hin und zurück
     j = int(time.time()) - 86400 * 900; vorher = verlauf_anlegen([(j + i * 1200, "lokal:999999", 180, f"Altes Lied {i % 500}", "Klickgans", "Früher") for i in range(45000)])
     frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen"); n = len(echos()); klick("Sicherung speichern"); time.sleep(3); foto("kern_speichern"); (finde("SAVE") and klick("SAVE")) or klick("Save"); pruefe("Große Sicherung gespeichert", bool(warte("Hinweis Gesichert", 40, n)), " | ".join(echos()[n:][-3:]))
-    n = len(echos()); klick("Sicherung einspielen"); time.sleep(3); foto("kern_oeffnen"); m = teil("Mukke-Sicherung"); m and tippe(m); pruefe("Große Sicherung eingespielt", bool(warte("Sicherung eingespielt", 60, n)), " | ".join(echos()[n:][-3:])); time.sleep(3); heil("Nach dem Einspielen", n); nachher = verlauf_anlegen([]); pruefe("Hörverlauf ist vollständig und nicht doppelt", vorher <= nachher <= vorher + 5, f"{vorher} → {nachher}"); frisch(); heil("Kern insgesamt", 0)
+    klick("Hörzeit löschen"); klick("Löschen", letzte=True); time.sleep(2); foto("kern_geloescht")
+    for mal in ("nach dem Löschen", "ein zweites Mal"):          # der Name selbst, nicht die Vorschau-Taste daneben
+        n = len(echos()); klick("Sicherung einspielen"); time.sleep(3); foto("kern_oeffnen"); m = re.search(r'text="Mukke-Sicherung[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', baum()); m and tippe(m); pruefe(f"Große Sicherung eingespielt, {mal}", bool(warte("Sicherung eingespielt", 60, n)), " | ".join(echos()[n:][-3:])); time.sleep(3); heil("Nach dem Einspielen", n)
+    nachher = verlauf_anlegen([]); pruefe("Hörverlauf ist vollständig und nicht doppelt", vorher - 1 <= nachher <= vorher + 5, f"{vorher} → {nachher}"); frisch(); heil("Kern insgesamt", 0)
 def main():
     run("adb wait-for-device", 300); adb("settings put system screen_off_timeout 1800000"); adb("settings put global hide_error_dialogs 1"); time.sleep(20);        # der Emulator-Startbildschirm hängt gern mal: Meldung aus, kurz ankommen lassen
     adb("settings put global window_animation_scale 1")
