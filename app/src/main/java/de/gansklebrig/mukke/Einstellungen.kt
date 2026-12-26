@@ -25,7 +25,7 @@ class Einstellungen(ctx: Context) {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = try { p.getString(property.name, grund) ?: grund } catch (_: ClassCastException) { grund }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) = p.edit().putString(property.name, value).apply() }
     private fun geheim() = object : ReadWriteProperty<Any?, String> {
-        override fun getValue(thisRef: Any?, property: KProperty<*>) = p.getString("g_" + property.name, null)?.let { Tresor.auf(it) } ?: ""
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = try { p.getString("g_" + property.name, null)?.let { Tresor.auf(it) } ?: "" } catch (_: ClassCastException) { "" }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) = p.edit().putString("g_" + property.name, if (value.isEmpty()) null else Tresor.zu(value)).apply() }
 
     // Übergänge und Ton
@@ -96,7 +96,12 @@ class Einstellungen(ctx: Context) {
     var updateAuto by an(true)
 
     // Zustand
-    var schlange by text(""); var schlangeOrt by zahl(0); var schlangeMs by zahl(0); var wiederholung by text("AUS"); var zufall by an(false)
+    // was sich alle paar Sekunden ändert, liegt in einer eigenen kleinen Datei: sonst schriebe das Handy jedes Mal alle Einstellungen samt Warteschlange neu
+    private val lauf = ctx.getSharedPreferences("lauf", Context.MODE_PRIVATE)
+    var schlangeMs: Int get() = lauf.getInt("ms", try { p.getInt("schlangeMs", 0) } catch (_: ClassCastException) { 0 }); set(v) = lauf.edit().putInt("ms", v).apply()
+    /** Angefangene Hörzeit („Kennung, Sekunden, Zeitpunkt“), falls Android die App mittendrin beendet. */
+    var offenGehoert: String get() = lauf.getString("gehoert", "") ?: ""; set(v) = lauf.edit().putString("gehoert", v).apply()
+    var schlange by text(""); var schlangeOrt by zahl(0); var wiederholung by text("AUS"); var zufall by an(false)
 }
 
 /** Passwörter liegen verschlüsselt auf dem Handy; der Schlüssel dazu steckt im Android-Schlüsselspeicher. */

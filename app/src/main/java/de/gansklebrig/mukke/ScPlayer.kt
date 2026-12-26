@@ -58,6 +58,7 @@ class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
         w.settings.mediaPlaybackRequiresUserGesture = false                 // der Tipp auf den Titel in Mukke war die Geste
         w.setBackgroundColor(F.FLAECHE); w.addJavascriptInterface(Bruecke(nr), "Mukke")
         w.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(x: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { if (x === web) { ende(); zu() }; return true }          // sonst risse er die ganze App mit
             override fun shouldOverrideUrlLoading(x: WebView, r: WebResourceRequest): Boolean {
                 if (!r.isForMainFrame) return false
                 if (r.hasGesture() && r.url.scheme == "https") scOeffnen(a, r.url.toString())       // Links im Player gehören nach draußen

@@ -57,12 +57,12 @@ class Bilder(private val ctx: Context) {
                 try { c.inputStream.use { it.readBytes() }.let { BitmapFactory.decodeByteArray(it, 0, it.size) } } finally { c.disconnect() }
             } else {
                 val f = File(ordner, "%08x%08x_%d".format(cover.hashCode(), cover.reversed().hashCode(), if (s <= 480) 480 else 1000))
-                if (!f.isFile) { val t = File(f.path + "." + System.nanoTime()); if (Netz.laden(adresse(cover, s), t)) t.renameTo(f) else t.delete() }
+                if (!f.isFile) { val t = File(f.path + "." + System.nanoTime()); try { if (Netz.laden(adresse(cover, s), t)) t.renameTo(f) } finally { t.delete() } }
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)
                 var teil = 1; while (minOf(o.outWidth, o.outHeight) / (teil * 2) >= s) teil *= 2
-                BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = teil; inPreferredConfig = if (s <= 200) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888 }) ?: run { f.delete(); null }
+                BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = teil; inPreferredConfig = if (s <= 200) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888 }) ?: run { f.delete(); fehlt += cover; null }          // kein lesbares Bild: nicht bei jedem Blättern neu laden
             }
-        } catch (e: java.io.FileNotFoundException) { fehlt += cover; null } catch (e: Exception) { if (cover.startsWith("bild:")) fehlt += cover; null }
+        } catch (e: java.io.FileNotFoundException) { fehlt += cover; null } catch (e: Exception) { if (cover.startsWith("bild:") || e.message?.startsWith("Server meldet 4") == true) fehlt += cover; null }
         if (b != null) speicher.put("$s|$cover", b)
         return b
     }
@@ -76,6 +76,8 @@ class Bilder(private val ctx: Context) {
         else -> Adresse(c)
     }
 
+    /** Beim Start (Hintergrund): Auf dem Handy bleiben höchstens 300 MB Cover, die ältesten gehen zuerst. */
+    fun aufraeumen() { var s = 0L; for (f in ordner.listFiles()?.sortedByDescending { it.lastModified() } ?: return) { s += f.length(); if (s > 300_000_000 || f.name.contains('.')) f.delete() } }
     fun netzWiederDa() { fehlt.removeAll { !it.startsWith("bild:") } }
 
     /** Schlichtes Ersatzbild: dunkle Fläche mit goldenen Rillen und dem Anfangsbuchstaben. */

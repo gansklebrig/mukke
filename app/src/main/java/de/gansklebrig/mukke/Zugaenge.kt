@@ -25,7 +25,7 @@ class Zugaenge {
     fun abgleichen(q: Quelle, fertig: (String?) -> Unit = {}) {
         if (App.bib.laeuft.putIfAbsent(q, "wird abgeglichen …") != null) return
         App.bib.melden()
-        App.im {
+        App.lang {
             var f: String? = null
             try {
                 when (q) {

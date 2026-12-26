@@ -14,13 +14,13 @@ object Json {
     }
 
     private class Leser(val s: String) {
-        var i = 0
+        var i = 0; private var tiefe = 0
         fun leer() { while (i < s.length && s[i].isWhitespace()) i++ }
         fun wert(): Any? {
             leer()
             if (i >= s.length) throw IllegalArgumentException("JSON zu Ende")
             return when (val c = s[i]) {
-                '{' -> objekt(); '[' -> liste(); '"' -> zeichen()
+                '{', '[' -> { if (++tiefe > 200) throw IllegalArgumentException("zu tief verschachtelt"); (if (c == '{') objekt() else liste()).also { tiefe-- } }; '"' -> zeichen()
                 't' -> wort("true", true); 'f' -> wort("false", false); 'n' -> wort("null", null)
                 else -> if (c == '-' || c.isDigit()) zahl() else throw IllegalArgumentException("unerwartet: $c")
             }

@@ -22,7 +22,12 @@ class Lader(private val ctx: Context) {
     val hoerer = CopyOnWriteArrayList<() -> Unit>()
     @Volatile private var laeuft = false
     @Volatile private var abbruch = -1L
-    var grund = ""; private set
+    @Volatile private var halt = false
+    @Volatile var grund = ""; private set
+    /** Android nimmt dem Dienst die Zeit: aufhören, ohne den Auftrag als gescheitert abzuhaken. */
+    fun unterbrechen() { halt = true }
+    private fun soll(a: Datenbank.Auftrag) = abbruch != a.nr && !halt
+    private fun fehltNetz() = if (!App.quellen.netzDa()) "wartet auf Internet" else if (App.einst.nurWlan && !App.quellen.wlan()) "wartet auf WLAN" else ""
 
     fun melden() { App.oben { hoerer.forEach { it() } } }
     fun lesen() { auftraege = App.db.auftraege(); melden() }
@@ -39,23 +44,23 @@ class Lader(private val ctx: Context) {
 
     fun starten() {
         if (laeuft || auftraege.none { it.fehler.isEmpty() }) return
+        fehltNetz().let { if (it.isNotEmpty()) { if (grund != it) { grund = it; melden() }; return } }
         try { ctx.startForegroundService(Intent(ctx, LadeDienst::class.java)) } catch (_: Exception) { }      // aus dem Hintergrund evtl. verboten – dann beim nächsten Öffnen
     }
 
     /** Vom [LadeDienst] im Hintergrund-Faden. */
     fun abarbeiten(zeigen: (Stand) -> Unit) {
-        if (laeuft) return; laeuft = true; grund = ""
+        synchronized(this) { if (laeuft) return; laeuft = true }; halt = false; grund = ""
         try {
             while (true) {
                 lesen(); val a = auftraege.firstOrNull { it.fehler.isEmpty() } ?: break
-                if (App.einst.nurWlan && !App.quellen.wlan()) { grund = "wartet auf WLAN"; break }
-                if (!App.quellen.netzDa()) { grund = "wartet auf Internet"; break }
+                fehltNetz().let { grund = it }; if (grund.isNotEmpty()) break
                 val g = App.einst.limitGb; if (g > 0 && belegt() > g * 1_000_000_000L) { grund = "Speichergrenze von $g GB erreicht"; break }
                 abbruch = -1; var letzte = -1
                 val f: (Long, Long) -> Unit = { n, von -> val p = if (von > 0) (n * 100 / von).toInt() else 0; if (p != letzte) { letzte = p; val s = Stand(a.name, p); stand = s; zeigen(s); if (p % 2 == 0) melden() } }
                 f(0, 1)
                 try { eins(a, f); if (abbruch != a.nr) App.db.auftragWeg(a.nr); App.echo("Geladen ${a.name}") }
-                catch (e: Exception) { android.util.Log.w("Mukke", "Laden ${a.name}", e); if (abbruch != a.nr) { if (!App.quellen.netzDa()) { grund = "wartet auf Internet"; break }; App.db.auftragFehler(a.nr, e.message ?: "ging nicht") } }
+                catch (e: Exception) { android.util.Log.w("Mukke", "Laden ${a.name}", e); if (abbruch != a.nr) { if (halt) { grund = "macht weiter, sobald du Mukke wieder öffnest"; break }; grund = fehltNetz(); if (grund.isNotEmpty()) break; App.db.auftragFehler(a.nr, e.message ?: "ging nicht") } }
                 stand = null
             }
         } finally { stand = null; laeuft = false; lesen() }
@@ -75,7 +80,7 @@ class Lader(private val ctx: Context) {
             val l = App.bib.finden(a.titel.toList()); if (l.isEmpty()) throw QuellFehler("Die Folge gibt es nicht mehr")
             for ((i, t) in l.withIndex()) { if (App.bib.istOffline(t)) continue; val o = File(App.podcasts.ordner(), Puffer.datei(t.id).name + "." + sichereEndung(t.pfad.substringBefore('\n'))); platz(App.podcasts.ordner(), 300_000_000)
                 val da = Puffer.vorhanden(t.id)          // schon ganz gestreamt: nicht nochmal laden
-                if (da != null) da.copyTo(o, true) else { val teil = File(o.path + ".teil"); if (!Netz.laden(App.quellen.strom(t), teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }; if (!teil.renameTo(o)) throw QuellFehler("Ablegen ging nicht") }
+                if (da != null) ganz(o) { da.copyTo(o, true) } else { val teil = File(o.path + ".teil"); if (!Netz.laden(App.quellen.strom(t), teil, { soll(a) }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }; if (!teil.renameTo(o)) throw QuellFehler("Ablegen ging nicht") }
                 App.bib.offlineSetzen(t.id, o.path) }
             App.bib.melden(); return
         }
@@ -89,7 +94,7 @@ class Lader(private val ctx: Context) {
             val teil = File(zwischen, "bc-${alb.id.substring(3)}-${App.einst.bcFormat}")
             val url = App.quellen.bandcamp.dateiAdresse(alb.laden, alb.id.substring(3).toLong(), App.einst.bcFormat)
             platz(zwischen, 400_000_000); platz(ziel, 200_000_000)
-            try { if (!Netz.laden(Adresse(url), teil, { abbruch != a.nr }, f)) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") } }
+            try { if (!Netz.laden(Adresse(url), teil, { soll(a) }, f)) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") } }
             catch (e: java.io.IOException) { if (e.message?.contains("Webseite") == true) { teil.delete(); throw QuellFehler("Bandcamp will eine Bestätigung – den Kauf einmal im Browser laden") }; throw e }
             val istZip = teil.inputStream().use { it.read() == 'P'.code && it.read() == 'K'.code }
             if (istZip) {
@@ -100,11 +105,11 @@ class Lader(private val ctx: Context) {
                         val name = sauberName(e.name.replace('\\', '/').substringAfterLast('/'), 150); val n = normName(name.substringBeforeLast('.'))
                         val t = titel.filter { n.endsWith(normName(it.name)) }.maxByOrNull { it.name.length } ?: titel.firstOrNull { it.nr == i + 1 }
                         if (a.titel.isNotEmpty() && (t == null || t.id !in a.titel)) continue
-                        val o = File(ziel, name); z.getInputStream(e).use { ein -> o.outputStream().use { ein.copyTo(it) } }
+                        val o = File(ziel, name); ganz(o) { z.getInputStream(e).use { ein -> o.outputStream().use { ein.copyTo(it) } } }
                         fertig += o; if (t != null) App.bib.offlineSetzen(t.id, o.path)
                     }
                 }
-            } else { val t = soll.firstOrNull() ?: titel.firstOrNull(); val o = File(ziel, sauberName("${alb.kuenstler} - ${t?.name ?: alb.name}") + "." + endung()); teil.copyTo(o, true); fertig += o; if (t != null) App.bib.offlineSetzen(t.id, o.path) }
+            } else { val t = soll.firstOrNull() ?: titel.firstOrNull(); val o = File(ziel, sauberName("${alb.kuenstler} - ${t?.name ?: alb.name}") + "." + endung()); ganz(o) { teil.copyTo(o, true) }; fertig += o; if (t != null) App.bib.offlineSetzen(t.id, o.path) }
             teil.delete()
         } else {
             val l = App.bib.titelVon(alb).filter { a.titel.isEmpty() || it.id in a.titel }
@@ -114,8 +119,8 @@ class Lader(private val ctx: Context) {
                 val o = File(ziel, sauberName((if (t.nr > 0) "%02d ".format(t.nr % 1000) else "") + "${t.kuenstler} - ${t.name}", 150) + "." + sichereEndung(t.pfad))
                 val teil = File(zwischen, "t-" + t.id.hashCode())
                 val adr = if (t.quelle == Quelle.SERVER) App.quellen.server()!!.original(t.ort) else App.quellen.strom(t)
-                if (!Netz.laden(adr, teil, { abbruch != a.nr }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }
-                teil.copyTo(o, true); teil.delete(); fertig += o; App.bib.offlineSetzen(t.id, o.path)
+                if (!Netz.laden(adr, teil, { soll(a) }) { n, von -> f(i * 1000L + (if (von > 0) n * 1000 / von else 0), l.size * 1000L) }) { if (abbruch == a.nr) teil.delete(); throw QuellFehler("Download brach ab") }
+                ganz(o) { teil.copyTo(o, true) }; teil.delete(); fertig += o; App.bib.offlineSetzen(t.id, o.path)
             }
         }
         if (fertig.isEmpty() && a.titel.isNotEmpty()) throw QuellFehler("Der Titel war im Download nicht dabei")
@@ -123,17 +128,25 @@ class Lader(private val ctx: Context) {
         App.bib.melden()
     }
     private fun endung() = when (App.einst.bcFormat) { "flac" -> "flac"; "aac-hi" -> "m4a"; "vorbis" -> "ogg"; "wav" -> "wav"; "aiff-lossless" -> "aiff"; else -> "mp3" }
+    /** Ganz oder gar nicht: Ein halbes Lied bliebe sonst bei voller Karte in der Musik liegen. */
+    private fun ganz(o: File, f: () -> Unit) = try { f() } catch (e: Exception) { o.delete(); throw if (o.parentFile?.usableSpace ?: Long.MAX_VALUE < 20_000_000) QuellFehler("Der Speicher ist voll") else e }
     private fun platz(o: File, braucht: Long) { if (o.usableSpace < braucht) throw QuellFehler("Zu wenig Platz: noch ${o.usableSpace / 1_000_000} MB frei") }
 }
 
 class LadeDienst : Service() {
+    private var laeufe = 0          // nur Haupt-Faden: Erst wenn der letzte Lauf fertig ist, darf der Dienst gehen
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("laden", "Downloads", NotificationManager.IMPORTANCE_LOW))
         try { startForeground(2, nachricht("Musik wird geladen", 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
-        Thread({ App.bib.laden(); App.lader.abarbeiten { s -> getSystemService(NotificationManager::class.java).notify(2, nachricht(s.name, s.prozent)) }; App.oben { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }, "mukke-laden").start()
+        laeufe++
+        Thread({
+            // ohne Wachhalter schläft das Handy bei ausgeschaltetem Bildschirm mitten im Album ein
+            val wach = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "mukke:laden").apply { setReferenceCounted(false); acquire(6 * 3600_000L) }
+            try { App.bib.laden(); App.lader.abarbeiten { s -> getSystemService(NotificationManager::class.java).notify(2, nachricht(s.name, s.prozent)) } } catch (e: Throwable) { android.util.Log.w("Mukke", "Laden", e) }
+            finally { wach.release(); App.oben { if (--laeufe == 0) { stopForeground(STOP_FOREGROUND_REMOVE); getSystemService(NotificationManager::class.java).cancel(2); stopSelf() } } } }, "mukke-laden").start()
         return START_NOT_STICKY
     }
-    override fun onTimeout(startId: Int, art: Int) { stopSelf() }
+    override fun onTimeout(startId: Int, art: Int) { App.lader.unterbrechen(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     private fun nachricht(t: String, p: Int) = Notification.Builder(this, "laden").setSmallIcon(R.drawable.i_laden).setContentTitle(t).setProgress(100, p, p == 0).setOngoing(true).setOnlyAlertOnce(true).setColor(0xFFC9A961.toInt()).setContentIntent(Dienst.oeffnen(this)).build()
 }

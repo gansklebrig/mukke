@@ -100,6 +100,7 @@ class StromDatei(val ziel: File, private val adresse: (Boolean) -> Adresse, priv
                 } finally { c.disconnect() }
             } catch (e: Exception) {
                 if (++pech > 5 || (e is QuellFehler && pech > 1) || e is BcFehler) { synchronized(riegel) { fehler = e.message ?: "Netzfehler"; riegel.notifyAll() }; return }
+                if (e !is QuellFehler && (teil.parentFile?.usableSpace ?: Long.MAX_VALUE) < 1_000_000) { synchronized(riegel) { fehler = "Der Speicher des Handys ist voll"; riegel.notifyAll() }; return }
                 try { Thread.sleep(500L * pech * pech) } catch (_: InterruptedException) { return }
             }
         }

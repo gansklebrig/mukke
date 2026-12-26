@@ -37,17 +37,18 @@ class Podcasts {
     fun suchen(s: String): List<Podcast> { val a = Netz.ruf(Rss.suchAdresse(s, java.util.Locale.getDefault().country)); if (a.code == 403 || a.code == 429) throw QuellFehler("Die Suche ist kurz überlastet – in einer Minute nochmal"); if (a.code != 200) throw QuellFehler("Die Suche antwortet nicht (${a.code})"); return Rss.suche(a.text) }
 
     private fun jetzt() = System.currentTimeMillis() / 1000
-    fun abonnieren(v: Verzeichnis) { val p = v.podcast.copy(stand = jetzt()); abos = (abos.filter { it.id != p.id } + p).sortedBy { it.name.lowercase() }; App.im { db.podcast(p); bib.folgen(p.id, v.folgen); db.kapitelSetzen(v.kapitel, true); App.echo("Podcast ${p.name} ${v.folgen.size} Folgen"); bib.melden() }; bib.melden() }
-    fun abbestellen(p: Podcast) { abos = abos.filter { it.id != p.id }; neuVon = null; App.im { db.podcastWeg(p.id); bib.melden() }; bib.melden() }
+    @Synchronized private fun abosAendern(f: (List<Podcast>) -> List<Podcast>) { abos = f(abos) }
+    fun abonnieren(v: Verzeichnis) { val p = v.podcast.copy(stand = jetzt()); abosAendern { l -> (l.filter { it.id != p.id } + p).sortedBy { it.name.lowercase() } }; App.im { db.podcast(p); bib.folgen(p.id, v.folgen); db.kapitelSetzen(v.kapitel, true); App.echo("Podcast ${p.name} ${v.folgen.size} Folgen"); bib.melden() }; bib.melden() }
+    fun abbestellen(p: Podcast) { abosAendern { l -> l.filter { it.id != p.id } }; neuVon = null; App.im { db.podcastWeg(p.id); bib.melden() }; bib.melden() }
 
     /** Nach neuen Folgen sehen. Ohne [gleich] nur, was länger als drei Stunden her ist. */
     fun auffrischen(gleich: Boolean = false, fertig: (Int) -> Unit = {}) {
         val alt = jetzt() - if (gleich) 60 else 3 * 3600; val l = abos.filter { it.stand < alt }; if (laeuft || l.isEmpty() || !App.quellen.netzDa()) { App.oben { fertig(0) }; return }
         laeuft = true; bib.melden()
-        App.im { var n = 0
+        App.lang { var n = 0
             try { for (p in l) try { val v = holen(p.adresse); val vorher = folgen(p.id).mapTo(HashSet()) { it.id }; n += v.folgen.count { it.id !in vorher }; if (!abonniert(p.id)) continue
                 db.kapitelSetzen(v.kapitel, true)
-                val x = v.podcast.copy(stand = jetzt()); abos = abos.map { if (it.id == x.id) x else it }; db.podcast(x); if (v.folgen.toSet() != folgen(p.id).toSet()) bib.folgen(p.id, v.folgen) } catch (e: Exception) { Log.w("Mukke", "Podcast ${p.name}", e) } }
+                val x = v.podcast.copy(stand = jetzt()); abosAendern { l -> l.map { if (it.id == x.id) x else it } }; db.podcast(x); if (!abonniert(p.id)) { db.podcastWeg(p.id); continue }; if (v.folgen.toSet() != folgen(p.id).toSet()) bib.folgen(p.id, v.folgen) } catch (e: Exception) { Log.w("Mukke", "Podcast ${p.name}", e) } }
             finally { laeuft = false; bib.melden(); App.oben { fertig(n) } } }
     }
 

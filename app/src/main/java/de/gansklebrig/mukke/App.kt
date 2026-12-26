@@ -14,7 +14,7 @@ class App : Application() {
         super.onCreate()
         ctx = this
         Absturz.einrichten(this)
-        im { Updater.aufraeumen(this) }
+        im { Updater.aufraeumen(this) }; im { bilder.aufraeumen() }
         Sperre.an(this)
         analyse.beobachten(this)
     }
@@ -26,6 +26,9 @@ class App : Application() {
         private val allgemein = faeden("mukke-arbeit", 4, android.os.Process.THREAD_PRIORITY_BACKGROUND)
         /** Dringendes (Titel öffnen) – wartet nie hinter langen Abgleichen. */
         val eilig = faeden("mukke-eilig", 2, android.os.Process.THREAD_PRIORITY_DEFAULT)
+
+        private val ordnung = faeden("mukke-merken", 1, android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        private val lange = Executors.newCachedThreadPool { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "mukke-lang").apply { isDaemon = true } }
 
         val einst by lazy { Einstellungen(ctx) }
         val db by lazy { Datenbank(ctx) }
@@ -40,6 +43,10 @@ class App : Application() {
 
         /** Im Hintergrund ausführen; Fehler landen im Protokoll statt abzustürzen. */
         fun im(was: () -> Unit) { allgemein.execute { try { was() } catch (e: Throwable) { Log.w("Mukke", "Hintergrund", e) } } }
+        /** Was gemerkt werden soll (Favoriten, Playlists, Stellen …): streng nacheinander, sonst gewinnt bei zwei schnellen Änderungen mal die ältere. */
+        fun merken(was: () -> Unit) { ordnung.execute { try { was() } catch (e: Throwable) { Log.w("Mukke", "Merken", e) } } }
+        /** Was lange auf fremde Geräte oder das Netz wartet: eigener Faden, damit [im] frei bleibt. */
+        fun lang(was: () -> Unit) { lange.execute { try { was() } catch (e: Throwable) { Log.w("Mukke", "Hintergrund", e) } } }
         fun oben(was: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) was() else haupt.post(was) }
         /** Zeile fürs Protokoll; der Emulator-Test liest mit. */
         fun echo(s: String) { Log.i("Mukke", "ECHO $s") }
