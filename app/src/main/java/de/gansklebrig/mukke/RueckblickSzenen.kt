@@ -472,16 +472,19 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
     private val yG = drunter; private val yU = yG + gross.hoehe - 4; private val yT = yU + unter.hoehe + 96; private val yB = u - 34; private val hub = yB - yT
     private val himmel = verlauf(0f, yB, 0xFF3D0C16.toInt(), 0xFFA32B1C.toInt(), 0xFFEB7A2B.toInt(), 0xFFF9BE5C.toInt())
     private fun xx(i: Float) = if (n == 1) RB / 2 else rand + 8 + i * (voll - 16) / (n - 1)
-    /** Der Kamm aus kurzen Geraden statt Kurven: sieht gleich aus und bringt schwache Grafiktreiber nicht aus dem Tritt. */
+    /** Der Kamm, weich von Monat zu Monat. */
     private val duene = Path().apply { fun y(i: Int) = yB - hub * (0.1f + 0.9f * v[i.coerceIn(0, n - 1)] / mx)
         moveTo(-10f, h + 9); lineTo(-10f, y(0) + 12); lineTo(xx(0f), y(0)); for (i in 0 until n - 1) for (j in 1..12) { val q = j / 12f; val g = q * q * (3 - 2 * q); lineTo(xx(i + q), y(i) + (y(i + 1) - y(i)) * g) }; lineTo(RB + 10, y(n - 1) + 12); lineTo(RB + 10, h + 9); close() }
     private val fern = Array(2) { q -> Path().apply { moveTo(-60f, h); var x = -60f; while (x <= RB + 60) { lineTo(x, yB - hub * (0.42f - q * 0.16f) - sin(x * (0.011f + q * 0.005f) + q * 2.1f) * hub * 0.13f); x += 10 }; lineTo(RB + 60, h); close() } }
-    // Einmal gemalt, dann nur noch geschoben: Große Umrisse in jedem Bild neu zu rechnen kostet unnötig Kraft
+    // Himmel und Dünen einmal gemalt, dann nur noch geschoben. Der Verlauf direkt unter den Dünen gezeichnet reißt den Grafiktreiber
+    // des Emulators mit (jeder Teil für sich geht) – darum auch der Himmel als fertiges Bild.
+    private val himmelBild = android.graphics.Bitmap.createBitmap(64, (h * 1.8f).toInt(), android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = Canvas(b); c.scale(64 / RB, 1.8f); himmel.isDither = true; grund(c, himmel) }
+    private val ganz = RectF(0f, 0f, RB, h)
     private val wo = RectF(-62f, 0f, RB + 62, h + 10); private val blatt = Paint(Paint.FILTER_BITMAP_FLAG)
     private val ebenen = Array(3) { q -> val m = 1.8f; android.graphics.Bitmap.createBitmap((wo.width() * m).toInt(), (wo.height() * m).toInt(), android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = Canvas(b); c.scale(m, m); c.translate(62f, 0f); val x = Paint(Paint.ANTI_ALIAS_FLAG)
         if (q < 2) { x.color = if (q == 0) 0xFFB8441F.toInt() else 0xFF7A2418.toInt(); c.drawPath(fern[q], x) } else { x.shader = LinearGradient(0f, yT, 0f, yB, 0xFF3A1210.toInt(), 0xFF140807.toInt(), Shader.TileMode.CLAMP); c.drawPath(duene, x) } } }
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = min(13f, voll / n * 0.44f).coerceAtLeast(9f) }
-    override fun malen(c: Canvas, t: Float) { grund(c, himmel); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
+    override fun malen(c: Canvas, t: Float) { c.drawBitmap(himmelBild, null, ganz, blatt); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
         c.drawCircle(sx, sy, 58f, fuellen(0x30FFF0C8)); c.drawCircle(sx, sy, 38f, fuellen(0xFFFFEBC0.toInt()))
         for (q in 0..1) { c.save(); c.translate(sin(t * 0.25f + q) * 14, (1 - ein(t, 0.1f + q * 0.15f, 1.4f)) * 160); c.drawBitmap(ebenen[q], null, wo, blatt); c.restore() }
         c.save(); c.translate(0f, (1 - e) * (h - yT)); c.drawBitmap(ebenen[2], null, wo, blatt); c.restore()
