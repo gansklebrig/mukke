@@ -44,7 +44,7 @@ private fun misch(a: Int, b: Int, x: Float): Int { val g = x.coerceIn(0f, 1f); f
 private fun ein(t: Float, ab: Float, d: Float = 0.8f): Float { val x = ((t - ab) / d).coerceIn(0f, 1f); val y = 1 - x; return 1 - y * y * y }
 /** Wie [ein], schwingt aber etwas über. */
 private fun feder(t: Float, ab: Float, d: Float = 0.9f): Float { val x = ((t - ab) / d).coerceIn(0f, 1f); return if (x >= 1f) 1f else (1 - 2.0.pow(-9.0 * x) * cos(x * PI * 2.2)).toFloat() }
-private fun datum(t: LocalDate) = "${t.dayOfMonth}. ${Rf.MONATE[t.monthValue - 1]}"
+private fun datum(t: LocalDate) = "${t.dayOfMonth}.\u00A0${Rf.MONATE[t.monthValue - 1]}"
 private fun mal(n: Int) = "${Rueckblick.zahl(n.toLong())}-mal"
 private fun geld(x: Double): String = if (x >= 1000) Rueckblick.zahl(Math.round(x)) + " €" else "%.2f €".format(java.util.Locale.GERMAN, x)
 /** „3 Künstler“, „1 Album“: ohne „1 Alben“. */
@@ -170,9 +170,9 @@ internal class SzMinuten(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     private val punkt = klein("Jeder Punkt ist " + (if (je == 1) "eine Minute" else if (je == 15) "eine Viertelstunde" else "eine Stunde") + (if (r.minuten >= 120) ", zusammen ${Rueckblick.dauer(r.sek)}" else ""), Rf.NACHT, 2, g = 13.5f)
     private val vergleich = Rueckblick.vergleiche(r.minuten).let { v -> if (r.gesprochenSek >= 1800) v.take(2) + "Dazu ${Rueckblick.dauer(r.gesprochenSek)} Podcasts und Hörbücher" else v.take(3) }.map { klein(it, Rf.NACHT, 2, schrift = Rf.KLAR) }
     override val sagt = "Bei dir lief ${viele(r.minuten, "Minute", "Minuten")} Musik. " + Rueckblick.vergleiche(r.minuten).joinToString(". ")
-    private val yT: Float; private val mitte: Float; private val gr: Array<FloatArray>; private val bis: Array<IntArray>; private val dick: Float
-    init { yT = u - 6 - punkt.hoehe - vergleich.sumOf { it.hoehe + 13.0 }.toFloat(); val r1 = min(236f, (yT - 10 - (o + 34)) / 2); mitte = yT - 12 - r1
-        val c = min(13f, sqrt((r1 * r1 - innen * innen) / n)); val n0 = innen * innen / (c * c); dick = min(9f, c * 1.32f); val f3 = arrayOf(intArrayOf(0, 1, 2, 3, 4), intArrayOf(5, 6, 7, 8), intArrayOf(9, 10, 11, 12))
+    private val yT: Float; private var mitte: Float; private val gr: Array<FloatArray>; private val bis: Array<IntArray>; private val dick: Float
+    init { yT = u - 6 - punkt.hoehe - vergleich.sumOf { it.hoehe + 13.0 }.toFloat(); val r1 = min(236f, (yT - 10 - (o + 44)) / 2); mitte = yT - 12 - r1
+        val c = min(if (n < 60) 20f else 13f, sqrt((r1 * r1 - innen * innen) / n)); val n0 = innen * innen / (c * c); dick = min(if (n < 60) 16f else 9f, c * 1.32f); if (n < 200) mitte = (yT + o + 44) / 2; val f3 = arrayOf(intArrayOf(0, 1, 2, 3, 4), intArrayOf(5, 6, 7, 8), intArrayOf(9, 10, 11, 12))
         val ort = Array(3) { ArrayList<Float>() }; bis = Array(3) { IntArray(n + 1) }
         for (i in 0 until n) { val w = i * 2.399963f; val rr = c * sqrt(i + n0); val g = f3.indexOfFirst { i % 13 in it }; ort[g].add(cos(w) * rr); ort[g].add(sin(w) * rr); for (k in 0..2) bis[k][i + 1] = bis[k][i] + if (k == g) 1 else 0 }
         gr = Array(3) { ort[it].toFloatArray() } }
@@ -541,7 +541,7 @@ internal class SzSchluss(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h,
     override fun malen(c: Canvas, t: Float) { grund(c, papier); titel.steigen(c, rand - 5, yT, t, 0.1f)
         // viel Platz: ein großes Cover und drei daneben; wenig Platz: ein schmales Band
         if (frei >= 130 && cover.size >= 4) { val g = min(frei, 268f); val y = yC + (frei - g) * 0.4f; for (i in 0..3) { val e = ein(t, 0.3f + i * 0.12f); val l = if (i == 0) 0f else g + 3; val o = if (i == 0) y else y + (i - 1) * g / 3 + (if (i > 1) 1.5f else 0f); val b = if (i == 0) g else RB - g - 3; val hh = if (i == 0) g else g / 3 - 1.5f; val s = max(b, hh); c.save(); c.clipRect(l, o, l + b * e, o + hh); bild(c, cover[i], l + (b - s) / 2, o + (hh - s) / 2, s); c.restore() } }
-        else if (frei > 40) { val n = cover.size; val b = RB / n; val hh = min(frei, if (n == 1) 200f else b); for (i in 0 until n) { val e = ein(t, 0.3f + i * 0.1f); c.save(); c.clipRect(i * b, yC, (i + 1) * b + 0.5f, yC + hh * e); bild(c, cover[i], i * b, yC + (hh - b) / 2, b); c.restore() } }
+        else if (frei > 40) { val n = cover.size; val b = RB / n; val hh = min(frei, if (n == 1) 300f else b); for (i in 0 until n) { val e = ein(t, 0.3f + i * 0.1f); c.save(); c.clipRect(i * b, yC, (i + 1) * b + 0.5f, yC + hh * e); bild(c, cover[i], i * b, yC + (hh - max(b, hh)) / 2, max(b, hh)); c.restore() } }
         zahl.malen(c, rand - 2, yM, ein(t, 0.6f, 1.4f)); wort.malen(c, rand, yM + zahl.hoehe + 3, ein(t, 0.9f))
         if (nK > 0) k1.malen(c, rand, yL, ein(t, 1f)); if (nL > 0) k2.malen(c, rand + sp + 18, yL, ein(t, 1f))
         for (i in a.indices) a[i].malen(c, rand, yL + 22 + i * zh, ein(t, 1.1f + i * 0.08f)); for (i in b.indices) b[i].malen(c, rand + sp + 18, yL + 22 + i * zh, ein(t, 1.2f + i * 0.08f))
