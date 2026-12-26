@@ -20,7 +20,9 @@ def adb(c, t=60): return run(f"adb shell {c}", t)
 def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
-NUR = [x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else []
+# Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern"], "3": ["bedienung", "rueckblick"]}
+NUR = TEILE.get(os.environ.get("TEIL", "1")) or [x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else []
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
     offen.append((name, ok, info)); print(("OK     " if ok else "OFFEN  ") + name + (" – " + info if info else ""), flush=True); return ok
@@ -614,11 +616,8 @@ def main():
     langes_set()
     podcasts()
     neues()
-    genres()
-    passendes()
     anlagen()
     fehlbedienung()
-    bedienung()
     # wild herumtippen: drei verschiedene Folgen, auch mit zwei Fingern und Drehen
     for saat in (7, 21, 99):
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
