@@ -657,6 +657,7 @@ def main():
         x = baum(); m = finde("Zuletzt gehört", x)
         if not m: return []
         o = int(m.groups()[-1]); return [(d, int(l), int(p)) for d, l, p, r2, u in re.findall(r'content-desc="([^"]+ von [^"]+)"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x) if o <= int(p) < o + 120]
+    adb("input keyevent 127"); time.sleep(3)      # sonst rückt „Zuletzt gehört“ von selbst weiter, während verglichen wird
     for _ in range(4):
         if reihe(): break
         adb("input swipe 540 1500 540 1050 400"); time.sleep(1)
