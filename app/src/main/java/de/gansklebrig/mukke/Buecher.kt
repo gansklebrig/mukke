@@ -78,7 +78,7 @@ object Buecher {
     fun orteVon(pfade: Collection<String>, eigene: Collection<String>) = eigene.filter { o -> pfade.any { it == o || it.startsWith("$o/") } }
     /** Eigene Dateien zu Kapiteln machen: ein Buch je Schlüssel, geordnet wie im Dateinamen. */
     fun ausDateien(l: List<Titel>, eigene: Collection<String>): List<Titel> = l.groupBy { buchVon(it.pfad, eigene)!!.let { k -> if (k == it.pfad && it.album.isNotEmpty()) it.pfad.substringBeforeLast('/') + "|" + it.album else k } }.flatMap { (k, x) ->
-        val album = x.map { it.album }.distinct().singleOrNull()?.takeIf { it.isNotEmpty() && x.size > 1 }; val name = album ?: if (x.size == 1) x[0].name else k.substringBefore('|').substringAfterLast('/')
+        val album = x.map { it.album }.distinct().singleOrNull()?.takeIf { it.isNotEmpty() }; val name = album ?: if (x.size == 1) x[0].name else k.substringBefore('|').substringAfterLast('/')
         val wer = x.map { it.kuenstler }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""; val id = "buch:" + Rss.kurz(k)
         x.sortedBy { NatuerlicheFolge.schluessel(it.pfad) }.mapIndexed { i, t -> t.copy(id = "buch:" + Rss.kurz(t.pfad), quelle = Quelle.BUCH, album = name, albumId = id, kuenstler = t.kuenstler.ifEmpty { wer }, nr = i + 1, genre = "Hörbuch") } }
 

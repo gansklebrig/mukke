@@ -55,7 +55,7 @@ class FolgenZeile(private val a: MainActivity, private val mitName: Boolean) : L
         addView(gehoert)
         addView(a.bild(R.drawable.i_mehr, "Mehr", F.MATT, 48, 14) { t?.let { x -> folgenMenue(a, x, mitName) } }) }
     fun setzen(x: Titel) { t = x; val jetzt = a.sp.titel?.id == x.id; val fertig = x.id in App.podcasts.gehoert; val ms = a.bib.stelle(x.id)
-        name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else if (fertig) F.MATT else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0); da.visibility = if (a.bib.istOffline(x)) View.VISIBLE else View.GONE
+        name.text = x.name; name.setTextColor(if (jetzt) F.GOLD else if (fertig) F.MATT else F.TEXT); laeuft.setBackgroundColor(if (jetzt) F.GOLD else 0); da.visibility = if (x.quelle != Quelle.BUCH && a.bib.istOffline(x)) View.VISIBLE else View.GONE
         gehoert.visibility = if (fertig) View.VISIBLE else View.GONE; cover.alpha = if (fertig) 0.45f else 1f
         anteil = if (x.dauerMs > 0) (ms / x.dauerMs.toFloat()).coerceIn(0f, 1f) else 0f; balken.visibility = if (ms > 0 && x.dauerMs > 0) View.VISIBLE else View.GONE; balken.invalidate()
         val rest = if (ms > 0 && x.dauerMs > ms) "noch ${dauerText(x.dauerMs - ms)}" else if (x.dauerMs > 0) dauerText(x.dauerMs) else ""

@@ -21,7 +21,7 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     if (!a.bib.istOffline(t)) b.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (t.quelle == Quelle.BANDCAMP) "lädt das Album in guter Qualität und behält diesen Titel" else "") { App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
     if (a.bib.angaben(t.id) != null) b.zeile(R.drawable.i_blende, "Titel, die dazu passen") { a.auf(TitelSeite(a, "Passt zu ${t.name}") { Mischung.passendZu(t, a.bib.sichtbar(emptySet())) { a.bib.angaben(it) } }) }
-    if (t.quelle == Quelle.LOKAL) b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { alsBuch(a, listOf(t), t.name) }
+    if (t.quelle == Quelle.LOKAL) b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { alsBuch(a, listOf(t), t.album.ifEmpty { t.name }) }
     if (entfernen != null) b.zeile(R.drawable.i_eimer, "Hier entfernen") { entfernen() }
     b.zeigen()
 }
