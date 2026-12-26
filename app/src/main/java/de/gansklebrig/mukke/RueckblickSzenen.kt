@@ -483,8 +483,6 @@ internal class SzDuenen(d: RbDaten, h: Float, o: Float, u: Float) : Szene(d, h, 
     private val buch = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Rf.KLAR; textSize = min(13f, voll / n * 0.44f).coerceAtLeast(9f) }
     override fun malen(c: Canvas, t: Float) { grund(c, himmel); val e = ein(t, 0.4f, 2f); val sx = xx(hoch.toFloat()); val sy = yT - 2 + (1 - e) * hub
         c.drawCircle(sx, sy, 58f, fuellen(0x30FFF0C8)); c.drawCircle(sx, sy, 38f, fuellen(0xFFFFEBC0.toInt()))
-        for (q in 0..1) { c.save(); c.translate(sin(t * 0.25f + q) * 14, (1 - ein(t, 0.1f + q * 0.15f, 1.4f)) * 160); c.drawBitmap(ebenen[q], null, wo, blatt); c.restore() }
-        c.save(); c.translate(0f, (1 - e) * (h - yT)); c.drawBitmap(ebenen[2], null, wo, blatt); c.restore()
         kopf.malen(c, rand, oben + 8, ein(t, 0f)); gross.steigen(c, rand - 4, yG, t, 0.6f); unter.malen(c, rand, yU, ein(t, 1.1f))
         val jede = if (n <= 12) 1 else 2; for (i in 0 until n step jede) { buch.color = deck(if (i == hoch) Rf.BERNSTEIN else Rf.KNOCHEN, 0.9f * ein(t, 1.4f + i * 0.05f)); c.drawText(k.second[i], xx(i.toFloat()), yB + 24, buch) } }
 }
