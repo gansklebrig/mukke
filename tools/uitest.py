@@ -339,6 +339,7 @@ def passendes():
     klick("Musik"); klick("Alben"); time.sleep(1); klick("Am Stück von Flächenreh"); time.sleep(1); klick("Mehr"); klick("Eine Stunde dazu"); n = len(echos()); w = warte("Rund um Am Stück", 10, max(0, n - 3)); foto("stunde_album"); klick("Jetzt spielen"); pruefe("Album: beginnt mit seinem ersten Titel", bool(warte("Spielt Teil eins", 10, n)) and ": Teil eins | Teil zwei" in w, w); zurueck()
     # Favoriten haben auch Vorschläge
     listen(); n = len(echos()); klick("Laufender Titel"); time.sleep(1.2); f = finde("Favorit", letzte=True) or finde("Zu Favoriten", letzte=True); f and tippe(f); time.sleep(0.8); zurueck(); klick("Favoriten"); w = warte(r"Passt dazu \(Favoriten\)", 12, n); foto("passt_favoriten"); pruefe("Vorschläge unter den Favoriten", len(vorschlaege(w)) >= 3, w); zurueck(); heil("Passendes insgesamt", n)
+    adb("'rm /sdcard/Music/Test/p*.mp3'"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(4); frisch()
 def verlauf_anlegen(zeilen):
     """Hörverlauf direkt in die Datenbank schreiben: [(zeit, id, sekunden, name, kuenstler, album)]. Danach ist die App beendet."""
     import sqlite3
