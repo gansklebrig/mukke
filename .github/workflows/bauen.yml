@@ -105,6 +105,9 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 tools/uitest.py testbericht Mukke.apk
+      - name: Protokoll des Rechners
+        if: failure()
+        run: sudo dmesg | tail -40; free -m; ls -la /tmp/android-runner | head -20
       - name: Bericht in Zweig „testbericht“ ablegen
         if: always()
         run: |
