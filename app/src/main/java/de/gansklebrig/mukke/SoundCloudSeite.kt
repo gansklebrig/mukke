@@ -115,7 +115,7 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
         return a.senkrecht(kopfzeile(a, "SoundCloud", true, a.bild(R.drawable.i_neu, "Neu laden") { if (ScSitzung.verbunden) { ScSitzung.listen.clear(); seiten.clear(); holen() } else a.sp.hinweis("Verbinde zuerst SoundCloud") }, a.bild(R.drawable.i_mehr, "Mehr") { soundCloudBlatt(a) { linkSpielen() } })).apply { addView(feld, lp(VOLL, 0, 1f)); addView(player.v)
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(x: View) {}; override fun onViewDetachedFromWindow(x: View) { App.haupt.removeCallbacks(ruhe); if (a.liegtNoch(this@SoundCloudSeite)) player.pause() else player.ende() } }) }
     }
-    private val inhalt by lazy { val bar = a.waagrecht().apply { setPadding(a.dp(8), 0, a.dp(8), 0); for ((k, n) in listOf("suche" to "Suche", "meine" to "Meine Uploads", "likes" to "Likes", "listen" to "Playlists", "leute" to "Leute")) addView(a.text(n, 16f, F.MATT, MITTEL, 1).apply { setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12)); background = tippbar(null, a.dp(20).toFloat()); reiter[k] = this; setOnClickListener { wechseln { person = null; was = k; letzter = k } } }) }
+    private val inhalt by lazy { val bar = a.waagrecht().apply { setPadding(a.dp(8), 0, a.dp(8), 0); for ((k, n) in listOf("suche" to "Suche", "meine" to "Meine Uploads", "likes" to "Likes", "listen" to "Playlists", "leute" to "Leute")) addView(a.text(n, 16f, F.MATT, MITTEL, 1).apply { setPadding(a.dp(9), a.dp(12), a.dp(9), a.dp(12)); background = tippbar(null, a.dp(20).toFloat()); reiter[k] = this; setOnClickListener { wechseln { person = null; was = k; letzter = k } } }) }
         a.senkrecht(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
             f.apply { layoutParams = lp(VOLL, SOVIEL, l = a.dp(16), o = a.dp(4), r = a.dp(16)) }, artReihe,
             a.waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(48); setPadding(a.dp(20), 0, a.dp(6), 0); addView(info, lp(0, SOVIEL, 1f)); addView(nacheinander) }).apply { addView(liste, lp(VOLL, 0, 1f)) } }
@@ -148,7 +148,8 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
         if (da != null || p == null && frage.length < 2) { filtern(); springen(stelle, k); return }
         weiter = p?.let { try { SoundCloud.titelVon(it.urn) } catch (_: Exception) { null } } ?: if (p == null) SoundCloud.finden(art, frage) else null; filtern(); springen(false, k); mehr()
     }
-    private fun springen(alt: Boolean, k: String) { val s = stellen[k]; if (alt && s != null && s[0] < l.size) liste.setSelectionFromTop(s[0], s[1]) else liste.setSelectionFromTop(0, 0) }
+    /** Der Adapter wird neu gesetzt: Kurz nach einer Änderung des Inhalts überhört die Liste sonst die Stelle und beginnt oben. */
+    private fun springen(alt: Boolean, k: String) { liste.adapter = ad; val s = stellen[k]; if (alt && s != null && s[0] < l.size) liste.setSelectionFromTop(s[0], s[1]) else liste.setSelectionFromTop(0, 0) }
     /** Nächste Seite, sobald das Ende in Sicht kommt; hängt nur hinten an. */
     private fun mehr() { val u = weiter ?: return; if (laedt) return; laedt = true; val n = nr; val k = ansicht(); filtern(false)
         App.im { val s = try { ScSitzung.seite(u) } catch (z: Exception) { App.oben { if (n == nr) weiter = null }; fertig(n, z.message ?: "Ging nicht"); return@im }
@@ -156,7 +157,7 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
     private fun fertig(n: Int, fehler: String?) = App.oben { if (n != nr) return@oben; laedt = false; filtern(); if (fehler != null) { info.text = fehler; if (!ScSitzung.verbunden) auffrischen() } }
     private fun filtern(liste: Boolean = true) {
         if (liste) { val s = Suche(f.text.toString()); l = if (s.leer || sucht()) alle else alle.filter { s.passt(it.name, it.von) }; ad.notifyDataSetChanged() }
-        val wort = when { person != null -> "Titel von ${person!!.name}"; was == "listen" || sucht() && art == "playlists" -> "Playlists"; was == "leute" || sucht() && art == "users" -> "Profile"; else -> "Titel" }
+        val wort = when { person != null -> "Titel von ${person!!.name}"; was == "listen" || sucht() && art == "playlists" -> "Playlists"; was == "leute" || sucht() && art == "users" -> if (l.size == 1) "Profil" else "Profile"; else -> "Titel" }
         info.text = if (sucht() && frage.length < 2) "Titel, Playlists und Leute auf SoundCloud" else if (laedt && l.isEmpty()) "Lädt …" else if (l.isEmpty()) "Nichts gefunden" else "${l.size}${if (weiter != null || laedt) "+" else ""} $wort"
         nacheinander.visibility = if (person != null && l.isNotEmpty() || l.size > 1 && l.any { !it.liste && !it.person && it.urn.isNotEmpty() }) View.VISIBLE else View.GONE
     }

@@ -514,8 +514,11 @@ def wolke():
     m = finde("Altes Werk von Gansklebrig"); m and tippe(m, lang=True); time.sleep(1); klick("Originaldatei zurückholen"); foto("wolke_original"); pruefe("Weg zur Originaldatei ist erklärt", "Download file" in baum()); zurueck()
     n = len(echos()); klick("Alle nacheinander"); foto("wolke_frage"); pruefe("Vor der ersten Playlist wird gefragt", not Wolke.gesendet and bool(finde("Anlegen"))); klick("Anlegen", 1); pruefe("Spielfolge angelegt, privat und in der richtigen Reihenfolge", bool(warte("SoundCloud Folge 2", 12, n)) and Wolke.gesendet[-1][0] == "POST" and Wolke.gesendet[-1][1]["playlist"]["sharing"] == "private" and [t["urn"] for t in Wolke.gesendet[-1][1]["playlist"]["tracks"]] == ["soundcloud:tracks:41", "soundcloud:tracks:42"], str(Wolke.gesendet[-1:]))
     merke("Playlist im SoundCloud-Player geladen", bool(warte("SoundCloud bereit", 40, n))); time.sleep(4)
-    if not warte("SoundCloud spielt", 2, n): m = finde("Listen in browser", letzte=True); m and tippe(m); time.sleep(5)
+    if not warte("SoundCloud spielt", 2, n): m = finde("Listen in browser", letzte=True); tippe(m) if m else adb("input tap 540 1803"); time.sleep(5)
     foto("wolke_folge"); merke("Playlist spielt im SoundCloud-Player", bool(warte("SoundCloud spielt", 20, n)), " | ".join(echos()[n:][-4:]))
+    if any("SoundCloud spielt" in z for z in echos()[n:]):          # das erste Stück dauert 1:38; Bildschirm aus und abwarten
+        k = len(echos()); adb("input keyevent 223"); time.sleep(125); e = [z for z in echos()[k:] if z.startswith("SoundCloud")]; i = next((j for j, z in enumerate(e) if "ende" in z or "pause" in z), None)
+        merke("Bei ausgeschaltetem Bildschirm geht es von selbst mit dem nächsten Titel weiter", i is not None and "SoundCloud läuft" in e[i + 1:], " | ".join(z.replace("SoundCloud ", "") for z in e)); adb("input keyevent 224"); adb("wm dismiss-keyguard"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3); foto("wolke_weiter")
     n = len(echos()); klick("Alle nacheinander", 1); pruefe("Danach wird dieselbe Playlist neu gefüllt", bool(warte("SoundCloud Folge 2", 12, n)) and Wolke.gesendet[-1][0] == "PUT", str([g[0] for g in Wolke.gesendet])); time.sleep(3); finde("SoundCloud-Player schließen") and klick("SoundCloud-Player schließen")
     klick("Mehr"); klick("Verbindung trennen"); klick("Trennen", 2, letzte=True); pruefe("Trennen räumt auf", bool(finde("Verbinden")) and any("disconnect" in z for z in Wolke.log), str(Wolke.log[-2:])); heil("SoundCloud insgesamt", n); start(); srv.shutdown()
 def teil(s, x=None):
