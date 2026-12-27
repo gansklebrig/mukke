@@ -164,13 +164,14 @@ class HolAuftrag : android.app.job.JobService() {
         Thread({ var nochmal = false
             try { App.bib.laden(); if (App.einst.podLaden && App.podcasts.abos.isNotEmpty() && App.quellen.wlan()) { App.podcasts.nachsehen(false); App.podcasts.vonAllein(false); App.lader.abarbeiten { } } }
             catch (e: Exception) { android.util.Log.w("Mukke", "Holen", e); nochmal = true }
+            if (Geraete.an) Geraete.lauf()
             App.echo("Holen fertig"); if (!gestoppt) jobFinished(p, nochmal) }, "mukke-holen").start()
         return true
     }
     override fun onStopJob(p: android.app.job.JobParameters): Boolean { gestoppt = true; App.lader.unterbrechen(); return true }
     companion object {
         private const val NR = 5
-        fun planen(c: Context) { val s = c.getSystemService(android.app.job.JobScheduler::class.java); val will = App.einst.podLaden
+        fun planen(c: Context) { val s = c.getSystemService(android.app.job.JobScheduler::class.java); val will = App.einst.podLaden || Geraete.an
             if (!will) { s.cancel(NR); return }; if (s.getPendingJob(NR) != null) return
             try { s.schedule(android.app.job.JobInfo.Builder(NR, android.content.ComponentName(c, HolAuftrag::class.java)).setPeriodic(6 * 3600_000L).setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_UNMETERED).setRequiresBatteryNotLow(true).build()) } catch (e: Exception) { android.util.Log.w("Mukke", "Planen", e) } }
     }

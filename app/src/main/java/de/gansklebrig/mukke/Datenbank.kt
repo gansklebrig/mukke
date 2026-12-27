@@ -99,6 +99,8 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 5) {
         alle("SELECT (zeit+$v)/86400, SUM(sekunden) FROM gehoert GROUP BY 1") { Pair(it.getLong(0), it.getInt(1)) }.forEach { (t, s) -> val i = tage - 1 - (heute - t).toInt(); if (i in aus.indices) aus[i] = s }; return aus }
     fun gehoertLoeschen() { writableDatabase.delete("gehoert", null, null) }
 
+    fun favoritenZeit() = alle("SELECT id, zeit FROM favorit ORDER BY zeit DESC") { Pair(it.getString(0), it.getLong(1)) }
+    fun herzAlbenZeit() = alle("SELECT id, zeit FROM albumherz ORDER BY zeit DESC") { Pair(it.getString(0), it.getLong(1)) }
     fun favoriten() = alle("SELECT id FROM favorit ORDER BY zeit DESC") { it.getString(0) }
     fun favorit(id: String, an: Boolean) { if (an) writableDatabase.insertWithOnConflict("favorit", null, ContentValues().apply { put("id", id); put("zeit", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_REPLACE) else writableDatabase.delete("favorit", "id=?", arrayOf(id)) }
 

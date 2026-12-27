@@ -111,6 +111,10 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
     fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.merken { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
+    // Vom Abgleich mit einem anderen Gerät: Datenbank gleich (läuft auf dem Merk-Faden), der Speicher auf dem Haupt-Faden, damit ein eben getipptes Herz nicht verloren geht
+    fun herzFern(id: String, an: Boolean) { db.favorit(id, an); App.oben { favoriten = favoriten.filter { it != id }.let { if (an) listOf(id) + it else it } } }
+    fun albumFern(s: String, an: Boolean) { db.herzAlbum(s, an); App.oben { herzAlben = herzAlben.filter { it != s }.let { if (an) listOf(s) + it else it } } }
+    fun stelleFern(id: String, ms: Long) { db.stelle(id, ms); if (ms <= 0) stellen.remove(id) else { stellen[id] = ms; stellenFolge[id] = stellenZahl.incrementAndGet() } }
     /** Playlists, die oft gespielt werden und darum oben stehen. */
     @Volatile var oftListen: Set<Long> = emptySet(); private set
     private fun listenSetzen(l: List<Playliste>) { val (o, f) = listenOrdnen(l, db.listenLaeufe()); listen = o; oftListen = f }

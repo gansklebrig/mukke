@@ -527,11 +527,11 @@ class TitelSeite(a: MainActivity, private val name: String, private val pl: Play
     private fun jetzt() = pl?.let { p -> a.bib.listen.firstOrNull { it.id == p.id } }
     /** Merkt sich, dass diese Playlist gespielt wurde – oft gespielte rücken nach oben. */
     private fun gezaehlt() { pl?.let { a.bib.listeGespielt(it.id) } }
-    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val vorher = p.titel; val ids = vorher.toMutableList(); if (ids.getOrNull(i) == t.id) ids.removeAt(i) else ids.remove(t.id); a.bib.listeSetzen(p, ids); a.sp.hinweis("„${t.name}“ aus „${p.name}“ entfernt") { jetzt()?.let { a.bib.listeSetzen(it, vorher) } } }
+    private fun entfernen(i: Int) { val p = jetzt() ?: return; val t = liste.l.getOrNull(i) ?: return; val vorher = p.titel; a.bib.listeSetzen(p, sichtbarEntfernen(vorher, { it in a.bib.titel }, i, t.id)); a.sp.hinweis("„${t.name}“ aus „${p.name}“ entfernt") { jetzt()?.let { a.bib.listeSetzen(it, vorher) } } }
     override fun bauen(): View { val r = ArrayList<View>(); if (pl != null) r += a.bild(R.drawable.i_mehr, "Mehr") { listenMenue(a, jetzt() ?: pl) }
         kopf = kopfzeile(a, name, true, *r.toTypedArray())
         sicht = listenSicht(a).apply { schnell.marke = liste::marke; adapter = liste; titelWisch(a); setOnItemClickListener { _, _, i, _ -> if (!liste.tipp(i)) { gezaehlt(); a.sp.spiele(liste.l, i) } }; setOnItemLongClickListener { _, _, i, _ -> liste.lang(i); true } }
-        if (pl?.herkunft == "eigen") ziehbar(a, sicht, liste) { von, nach -> jetzt()?.let { p -> val ids = p.titel.toMutableList(); if (von in ids.indices && nach in ids.indices) { ids.add(nach, ids.removeAt(von)); a.bib.listeSetzen(p, ids) } } }
+        if (pl?.herkunft == "eigen") ziehbar(a, sicht, liste) { von, nach -> jetzt()?.let { p -> a.bib.listeSetzen(p, sichtbarVerschieben(p.titel, { it in a.bib.titel }, von, nach)) } }
         if (passtDazu) dazu = PasstDazu(a, sicht, liste, pl?.id)
         return a.senkrecht(kopf!!, a.waagrecht().apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(12)); addView(a.knopf("Abspielen", true, R.drawable.i_play) { gezaehlt(); a.sp.spiele(liste.l) }, lp(0, SOVIEL, 1f, r = a.dp(8))); addView(a.knopf("Gemischt", bild = R.drawable.i_zufall) { gezaehlt(); a.sp.spiele(liste.l, 0, true) }, lp(0, SOVIEL, 1f)) }, info.apply { setPadding(a.dp(20), 0, a.dp(20), a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }
     override fun spielerNeu() = liste.notifyDataSetChanged()

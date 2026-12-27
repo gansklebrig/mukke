@@ -88,6 +88,8 @@ class Einstellungen(ctx: Context) {
     var odKennung by text(""); var odOrdner by text("Musik"); var odErneuern by geheim()
     var zynthian by text("")
     var scKennung by geheim(); var scGeheim by geheim(); var scErneuern by geheim(); var scStand by geheim(); var scPruef by geheim(); var scName by text(""); var scSchlange by text("")
+    // Abgleich zwischen Geräten: "" oder "github"
+    var abArt by text(""); var abOrt by text(""); var abGeraet by text(""); var abName by text(""); var abSchluessel by geheim(); var abVerlaufAb by text("0")
     var bcStand by zahl(0); var serverStand by zahl(0); var driveStand by zahl(0)
 
     // Bedienung (frei belegbar)

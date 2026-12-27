@@ -155,6 +155,20 @@ Auf dem Server läuft am einfachsten [Navidrome](https://www.navidrome.org/docs/
 5. In der Übersicht die **Anwendungs-ID (Client)** kopieren und in Mukke unter **Online-Drive › OneDrive** eintragen, dazu den Namen des Musik-Ordners.
 6. „Verbinden“: Mukke zeigt einen Code, den du auf der Microsoft-Seite eingibst.
 
+<a name="abgleich"></a>
+## Handy und PC gleich halten
+Herzen, Lieblingsalben, Playlists, Genre-Zuordnungen, Podcasts, „Weiterhören“ und Hörzeit sind dann auf allen Geräten gleich. Sind beide Apps offen, dauert es bis zu einer halben Minute. Musikdateien und Passwörter werden nicht übertragen. Ein Herz für ein Lied, das auf einem Gerät fehlt, wartet dort.
+
+Einmal einrichten, am besten am PC:
+1. https://github.com/new öffnen und anmelden. Name: `mukke-abgleich`. Unbedingt **Private** wählen, dann „Create repository“.
+2. https://github.com/settings/personal-access-tokens/new öffnen. Name: `Mukke`. Bei „Expiration“ eine lange Zeit wählen; danach musst du einen neuen Schlüssel eintragen.
+3. Bei „Repository access“ **Only select repositories** und dort `mukke-abgleich` wählen.
+4. Bei „Permissions“ das Recht **Contents** auf **Read and write** stellen. Alles andere bleibt, wie es ist.
+5. „Generate token“ und den Schlüssel (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt.
+6. In Mukke: **Einstellungen › Sichern und Teilen › Geräte abgleichen**, Repository und Schlüssel eintragen, „Verbinden“. Auf jedem Gerät derselbe Schlüssel.
+
+Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
+
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.
 

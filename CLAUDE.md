@@ -28,6 +28,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Schnellblättern:** eigener Griff statt Androids `isFastScrollEnabled` – der lag über den Mehr-Tasten.
 - **Widgets:** Fläche und Rahmen sind eigene Bilder (`w_flaeche`, `w_rand`), Deckkraft über `setImageAlpha`; nur Aufrufe nutzen, die RemoteViews ab Android 10 kann.
 - **Arbeitszweige:** `[nur: a, b]` in der Commit-Nachricht ruft im Emulator nur diese Funktionen aus `uitest.py` auf; Bericht in `testbericht-<zweig>`. Auf `main` läuft immer alles.
+- **Abgleich** (`Abgleich.kt`, `Ablagen.kt` rein, Tests in `AbgleichTest.kt`; Android-Seite `Geraete.kt`): je Gerät eine eigene Datei, neueste Änderung je Schlüssel gilt, Änderungen werden durch Vergleich gefunden. Kern gilt für Handy und Windows zugleich: Schlüssel und Werte nur ergänzen, nie umdeuten. In Playlists können Platzhalter (`fern:…`) stehen, darum immer `sichtbarVerschieben`/`sichtbarEntfernen`.
 - **App-Symbol:** `ic_vorn` in Farbe, `ic_mono` für eingefärbte Symbole (nur Linien, nie eine volle Fläche, sonst bleibt ein Kreis übrig).
 - Kennungen: `pod:`, `lokal:`, `bct:` (Bandcamp-Titel), `bc:` (Bandcamp-Album), `srv:`, `dav:`, `od:`.
 

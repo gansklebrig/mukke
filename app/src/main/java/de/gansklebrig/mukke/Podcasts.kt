@@ -130,6 +130,7 @@ class Podcasts {
     fun buchOrteSetzen(l: List<String>) { App.einst.buchOrte = l.distinct().joinToString("\n"); App.im { bib.lokalLesen() } }
 
     // ---- Gehört ----
+    fun gehoertFern(id: String, an: Boolean) { gehoert = if (an) gehoert + id else gehoert - id; db.folgeGehoert(id, an) }
     fun gehoertSetzen(t: Titel, an: Boolean) { if (an == (t.id in gehoert)) return; gehoert = if (an) gehoert + t.id else gehoert - t.id; App.im { db.folgeGehoert(t.id, an) }; if (an) bib.stelleSetzen(t.id, 0); bib.melden() }
 
     // ---- Auf dem Handy ----

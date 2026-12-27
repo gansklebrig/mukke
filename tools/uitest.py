@@ -26,7 +26,7 @@ def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
-TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke"], "3": ["bedienung", "rueckblick"]}
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich"], "3": ["bedienung", "rueckblick"]}
 NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
@@ -524,6 +524,41 @@ def wolke():
         merke("Bei ausgeschaltetem Bildschirm geht es von selbst mit dem nächsten Titel weiter", i is not None and "SoundCloud läuft" in e[i + 1:], " | ".join(z.replace("SoundCloud ", "") for z in e)); adb("input keyevent 224"); adb("wm dismiss-keyguard"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(3); foto("wolke_weiter")
     n = len(echos()); klick("Alle nacheinander", 1); pruefe("Danach wird dieselbe Playlist neu gefüllt", bool(warte("SoundCloud Folge 2", 12, n)) and Wolke.gesendet[-1][0] == "PUT", str([g[0] for g in Wolke.gesendet])); time.sleep(3); finde("SoundCloud-Player schließen") and klick("SoundCloud-Player schließen")
     klick("Mehr"); klick("Verbindung trennen"); klick("Trennen", 2, letzte=True); pruefe("Trennen räumt auf", bool(finde("Verbinden")) and any("disconnect" in z for z in Wolke.log), str(Wolke.log[-2:])); heil("SoundCloud insgesamt", n); start(); srv.shutdown()
+class Hub(http.server.BaseHTTPRequestHandler):
+    """Nachgebautes GitHub-Repository für den Abgleich."""
+    d = {}; n = 0
+    def log_message(self, *a): pass
+    def antwort(self):
+        import base64
+        n = int(self.headers.get("Content-Length", 0) or 0); k = self.rfile.read(n).decode() if n else ""; x = urllib.parse.unquote(self.path.split("/contents/", 1)[1]) if "/contents/" in self.path else None
+        if self.headers.get("Authorization") != "Bearer github_pat_test": return self.raus(401, b"{}")
+        if x is None: return self.raus(200, b'{"private":true}')
+        if x == "": return self.raus(200, json.dumps([{"type": "file", "name": a, "sha": b[0]} for a, b in Hub.d.items()]).encode())
+        if self.command == "PUT":
+            m = json.loads(k)
+            if m.get("sha") != (Hub.d[x][0] if x in Hub.d else None): return self.raus(409, b"{}")
+            Hub.n += 1; Hub.d[x] = (f"s{Hub.n}", base64.b64decode(m["content"]).decode()); return self.raus(200, json.dumps({"content": {"sha": f"s{Hub.n}"}}).encode())
+        self.raus(200, Hub.d[x][1].encode()) if x in Hub.d else self.raus(404, b"{}")
+    def raus(self, code, b): self.send_response(code); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_GET = do_PUT = antwort
+def abgleich():
+    """Herzen, Playlists und Hörzeit mit einem zweiten Gerät (hier nachgebaut) gleich halten."""
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4546), Hub); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    hier = lambda: next((json.loads(v[1]) for k, v in Hub.d.items() if k.startswith("geraet-") and k != "geraet-pc.json"), {"e": {}})["e"]
+    zeit = lambda: int(time.time() * 1000) + 5000; e = {}
+    def pc(**neu):
+        e.update({k: [zeit(), v] for k, v in neu.pop("e").items()}); Hub.n += 1; Hub.d["geraet-pc.json"] = (f"s{Hub.n}", json.dumps({"mukke": 1, "geraet": "pc", "name": "Windows-PC", "e": e}))
+    pc(e={}); frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_einrichten")
+    klick("Schlüssel (github_pat_…)", 0.6); adb("input text github_pat_test"); time.sleep(0.6); adb("input keyevent 111"); time.sleep(1); n = len(echos()); klick("Verbinden", 1); pruefe("Abgleich eingerichtet", bool(warte("Abgleich fertig|Abgleich übernommen", 25, n)) and any(k.startswith("geraet-") and k != "geraet-pc.json" for k in Hub.d), str(list(Hub.d)))
+    frisch(); klick("Musik"); klick("Titel"); time.sleep(1); klick("Mehr"); n = len(echos()); klick("Zu Favoriten", 1); warte("Abgleich", 15, n); time.sleep(3)
+    herz = [k for k, v in hier().items() if k.startswith("herz/") and v[1]]; pruefe("Herz vom Handy kommt beim anderen Gerät an", len(herz) == 1, str(herz))
+    if herz:
+        n = len(echos()); pc(e={herz[0]: None, "liste/abc": {"n": "Vom Computer", "t": [["", "Klickgans", "Morgenrot", 60], ["", "Unbekannt", "Gibt es hier nicht", 200]]}}); w = warte("Abgleich übernommen", 40, n); klick("Listen"); time.sleep(1.5); foto("abgleich_listen"); x = baum()
+        pruefe("Playlist vom Computer erscheint von allein", bool(w) and bool(teil("Vom Computer", x)), w); pruefe("Am Computer entferntes Herz ist auch hier weg", bool(re.search(r'Favoriten[^>]*>.*?0 Titel', x, re.S)) or "0 Titel" in x)
+        klick("Vom Computer", 1.5); foto("abgleich_playlist"); pruefe("Nur vorhandene Lieder sind zu sehen", bool(teil("Morgenrot", baum())) and "Gibt es hier nicht" not in baum()); zurueck()
+        time.sleep(25); pruefe("Das fehlende Lied bleibt in der Playlist erhalten", "liste/abc" not in hier(), str(hier().get("liste/abc")))
+    n = len(echos()); srv.shutdown(); srv.server_close(); klick("Musik"); klick("Titel"); time.sleep(1); klick("Mehr"); klick("Zu Favoriten", 1); pruefe("Ohne Verbindung geht alles normal weiter", bool(warte("Abgleich Fehler", 40, n)) and bool(lebt()))
+    start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_status"); klick("Abgleich beenden"); klick("Beenden", 1); zurueck(2); heil("Abgleich insgesamt", n)
 def teil(s, x=None):
     m = re.search(rf'(?:text|content-desc)="[^"]*{re.escape(s)}[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x or baum()); return m
 def anlagen():

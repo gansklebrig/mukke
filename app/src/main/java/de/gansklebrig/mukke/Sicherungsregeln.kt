@@ -3,7 +3,7 @@ package de.gansklebrig.mukke
 /** Was aus einer Sicherungsdatei übernommen werden darf. Kein Android, darum testbar: Die Datei kann beschädigt oder von jemand anderem sein. */
 object Sicherungsregeln {
     /** Geheimes und alles, was nur zu diesem einen Handy oder Augenblick gehört. */
-    private val NIE = setOf("bereit", "scName", "analyseWunsch", "boxenAn", "podAuto", "widgetListen", "offenGehoert", "ausgangZuletzt")
+    private val NIE = setOf("bereit", "scName", "analyseWunsch", "boxenAn", "podAuto", "widgetListen", "offenGehoert", "ausgangZuletzt", "scSchlange", "abArt", "abOrt", "abGeraet", "abName", "abVerlaufAb")
     fun darf(k: String) = !k.startsWith("g_") && !k.startsWith("schlange") && !k.endsWith("Stand") && k !in NIE
     /** Zahlen außerhalb davon brächten die App durcheinander (Tempo 0, keine Spalte …). */
     private val GRENZEN = mapOf("blendSekunden" to 1..30, "zielLaut" to -30..-5, "merkenAbMin" to 1..600, "podTempo" to 50..200, "spalten" to 1..6, "limitGb" to 0..10_000, "pufferMb" to 100..100_000, "serverKbit" to 0..320, "podLadenZahl" to 0..50, "albumPreis" to 0..1000, "klangArt" to 0..20)
