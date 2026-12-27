@@ -508,7 +508,10 @@ def wolke():
     pruefe("Weitere Treffer kommen beim Blättern von allein", bool(warte("SoundCloud Seite 100", 10, n))); time.sleep(2)
     z = lambda: [(d, b[1]) for t, d, k, b in knoten(baum()) if d.startswith("Fund ")]; vor = z(); m = finde(vor[len(vor) // 2][0]) if vor else None
     if pruefe("Treffer sichtbar", bool(m)):
-        tippe(m, lang=True); time.sleep(1); foto("wolke_menue"); klick("Mehr von diesem Profil", 2); foto("wolke_person"); pruefe("Titel eines Profils", bool(finde("Lied der Freundin von Freundin Reh"))); zurueck(); time.sleep(1.5); nach = z(); pruefe("Zurück zur Suche: die Stelle bleibt", nach == vor, f"{vor[:2]} → {nach[:2]}")
+        for _ in range(3):      # kurz nach dem Blättern kommt ein langer Druck nicht immer an
+            tippe(m, lang=True); time.sleep(1.2)
+            if finde("Mehr von diesem Profil"): break
+        foto("wolke_menue"); klick("Mehr von diesem Profil", 2, rollen=False); foto("wolke_person"); pruefe("Titel eines Profils", bool(finde("Lied der Freundin von Freundin Reh"))); zurueck(); time.sleep(1.5); nach = z(); pruefe("Zurück zur Suche: die Stelle bleibt", nach == vor, f"{vor[:2]} → {nach[:2]}")
     klick("Leute", 2, letzte=True); foto("wolke_leute"); pruefe("Leute auf SoundCloud finden", bool(finde("Freundin Reh"))); klick("Freundin Reh", 2); pruefe("Deren Titel stehen da", bool(finde("Noch eins von Freundin Reh"))); zurueck()
     klick("Meine Uploads", 2); foto("wolke_meine"); x = baum(); pruefe("Eigene Uploads, auch private", bool(finde("Altes Werk von Gansklebrig", x)) and "· privat" in x)
     m = finde("Altes Werk von Gansklebrig"); m and tippe(m, lang=True); time.sleep(1); klick("Originaldatei zurückholen"); foto("wolke_original"); pruefe("Weg zur Originaldatei ist erklärt", "Download file" in baum()); zurueck()
