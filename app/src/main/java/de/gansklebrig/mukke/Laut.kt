@@ -50,6 +50,8 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
         val gemeint = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>() }
     private val sp get() = App.spieler; private val am = a.getSystemService(AudioManager::class.java)
     private var offen = false; private var nr = 0; private var fuer = ""; private var teile = emptyList<Teil>(); private var spanne = 0..0; private var um = 0; private var wartet = 0; private var handy = -1
+    /** Zuletzt bekannte Lautstärke der Anlage: damit die Anzeige sofort da ist und nicht erst nach ihrer Antwort. */
+    private var stand = -1; private var standVon = ""
     private var y0 = 0f; private var zeit0 = 0L; private var rest = 0f
     private val soll = AtomicInteger(NICHTS); private val laeuft = AtomicBoolean(false)
     /** Meldet jeden neuen Stand, je Anlage (Adresse) bzw. "" für den Hauptausgang, 0…1. */
@@ -61,7 +63,7 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
     private fun werSpielt() = sp.box?.let { b -> (listOfNotNull(b, sp.zweitBox) + sp.mitspieler).joinToString(" ") { it.ort } + sp.motor.lokalAn } ?: ""
     private fun beginnen() { App.haupt.removeCallbacks(zu); val w = werSpielt(); if (offen && w == fuer) { if (sp.box == null) handy = sp.handyLaut(); return }
         offen = true; fuer = w; um = 0; wartet = 0; teile = emptyList(); handy = -1; soll.set(NICHTS); val n = ++nr; val b = sp.box
-        if (b == null) { handy = sp.handyLaut(); return }
+        if (b == null) { handy = sp.handyLaut(); return }; if (standVon != b.ort) stand = -1
         val alle = (listOfNotNull(b, sp.zweitBox) + sp.mitspieler).filter { it.lautstaerke.isNotEmpty() }.distinctBy { it.ort }; val lokal = sp.motor.lokalAn; val lokalName = sp.lokalName()
         App.im { val l = ArrayList<Teil>()
             for (x in alle) try { l += Teil(x.ort, x.name, gewollt(x.ort, Dlna.lautstaerke(x))) { v -> sp.boxLaut(x, v); App.echo("Lautstärke ${x.name} $v"); v } } catch (_: Exception) { }
@@ -74,7 +76,7 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
 
     private fun stellen(schritte: Int) {
         if (sp.box == null) { val n = (handy + schritte).coerceIn(0, 200); if (n != handy) { handy = n; tick(); sp.handyLautSetzen(n); App.echo("Lautstärke Handy ${n / 2f} fein ${sp.motor.fein}") }; malen(); return }
-        if (teile.isEmpty()) { wartet += schritte; return }          // die Anlage hat noch nicht geantwortet: nachholen, sobald sie es tut
+        if (teile.isEmpty()) { wartet += schritte; if (stand >= 0) wartet = wartet.coerceIn(-stand, 100 - stand); tick(); malen(); return }          // die Anlage hat noch nicht geantwortet: schon zeigen, was kommt, und nachholen, sobald sie es tut
         val n = (um + schritte).coerceIn(spanne); if (n != um) { um = n; tick(); soll.set(n); senden() }; malen() }
     private fun senden() { if (!laeuft.compareAndSet(false, true)) return; val l = teile; val w = l.map { it.wert }
         App.im { try { while (true) { val d = soll.getAndSet(NICHTS); if (d == NICHTS) break; val neu = lautZusammen(w, d)
@@ -83,7 +85,8 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
     private fun tick() { a.window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     private fun malen() {
         if (handy >= 0 && sp.box == null) { melden?.invoke("", handy / 200f); if (sichtbar()) bild?.zeigen(handy, 200, sp.lokalName()); return }
-        if (teile.isEmpty()) return; val neu = lautZusammen(teile.map { it.wert }, um); melden?.invoke("", neu[0] / 100f); for ((i, t) in teile.withIndex()) melden?.invoke(t.wer, neu[i] / 100f)
+        val b = sp.box ?: return; if (teile.isEmpty()) { if (stand >= 0) { val v = (stand + wartet).coerceIn(0, 100); melden?.invoke("", v / 100f); if (sichtbar()) bild?.zeigen(v, 100, b.name) }; return }
+        val neu = lautZusammen(teile.map { it.wert }, um); stand = neu[0]; standVon = b.ort; melden?.invoke("", neu[0] / 100f); for ((i, t) in teile.withIndex()) melden?.invoke(t.wer, neu[i] / 100f)
         if (sichtbar()) bild?.zeigen(neu[0], 100, if (teile.size == 1) teile[0].name else teile.indices.joinToString("  ·  ") { "${teile[it].name} ${neu[it]}" }) }
 
     // ---- Finger ----
@@ -100,5 +103,5 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
 
     /** Für die Leiste im Spieler: wie laut es gerade ist, ohne etwas zu verstellen. */
     fun nachsehen() { if (offen) return; val b = sp.box; if (b == null) { melden?.invoke("", sp.handyLaut() / 200f); return }; if (b.lautstaerke.isEmpty()) return; val n = nr
-        App.im { try { val v = Dlna.lautstaerke(b); App.haupt.post { if (!offen && n == nr && sp.box === b) melden?.invoke("", v / 100f) } } catch (_: Exception) { } } }
+        App.im { try { val v = Dlna.lautstaerke(b); App.haupt.post { if (!offen && n == nr && sp.box === b) { stand = v; standVon = b.ort; melden?.invoke("", v / 100f) } } } catch (_: Exception) { } } }
 }
