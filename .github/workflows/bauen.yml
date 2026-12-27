@@ -33,6 +33,7 @@ jobs:
         env:
           NACHRICHT: ${{ github.event.head_commit.message }}
         run: |
+          if [ "$GITHUB_REF_NAME" != main ] && grep -q '\[nur: pc\]' <<< "$NACHRICHT"; then echo 'teile=[]' >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$GITHUB_REF_NAME" != main ] && grep -q '\[nur:' <<< "$NACHRICHT"; then echo 'teile=["1"]' >> "$GITHUB_OUTPUT"; else echo 'teile=["1","2","3"]' >> "$GITHUB_OUTPUT"; fi
 
       - name: Berechtigungen prüfen
@@ -71,6 +72,7 @@ jobs:
   # Emulator: bedient die App wirklich und legt Bericht + Bildschirmfotos im Zweig „testbericht“ ab
   test:
     needs: bauen
+    if: needs.bauen.outputs.teile != '[]'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -119,18 +121,13 @@ jobs:
           [ "${{ matrix.teil }}" = 1 ] || ZIEL="$ZIEL-t${{ matrix.teil }}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "testbericht:$ZIEL"
 
-  # Windows-Programm: übersetzen, mit Laufzeit und ffmpeg zu einer Installationsdatei packen, installieren und durchtesten
-  windows:
+  # Windows-Programm: Der Kern ist derselbe wie auf dem Handy, darum genügt zum Übersetzen Linux
+  pcjar:
     if: "!startsWith(github.ref_name, 'testbericht')"
-    runs-on: windows-latest
-    timeout-minutes: 40
-    permissions:
-      contents: write
-    defaults:
-      run:
-        shell: bash
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.jar.outputs.version }}
     env:
-      PYTHONUTF8: '1'
       KOTLIN: 2.3.21
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -139,27 +136,60 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Übersetzen
+        id: jar
         run: |
-          mkdir -p werk && cd werk
-          curl -sSLfO "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN/kotlin-compiler-$KOTLIN.zip"
-          curl -sSLfO "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN/kotlin-compiler-$KOTLIN.zip.sha256"
-          echo "$(cut -c1-64 kotlin-compiler-$KOTLIN.zip.sha256)  kotlin-compiler-$KOTLIN.zip" | sha256sum -c -
-          unzip -qo kotlin-compiler-$KOTLIN.zip && cd ..
-          BASIS=$(grep -oP 'basisVersion = "\K[^"]+' app/build.gradle.kts)
-          echo "V=$BASIS.${{ github.run_number }}" >> "$GITHUB_ENV"
-          NAME="$BASIS.${{ github.run_number }}" NUMMER=$((100 + ${{ github.run_number }})) KOTLINC=werk/kotlinc/bin/kotlinc AUS=werk/pc bash tools/lokal/pc.sh
+          mkdir -p werk
+          O="https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN/kotlin-compiler-$KOTLIN.zip"
+          curl -sSLf -o werk/k.zip "$O"
+          curl -sSLf -o werk/k.sha "$O.sha256"
+          echo "$(cut -c1-64 werk/k.sha)  werk/k.zip" | sha256sum -c -
+          unzip -qo werk/k.zip -d werk
+          V="$(grep -oP 'basisVersion = "\K[^"]+' app/build.gradle.kts).${{ github.run_number }}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          NAME="$V" NUMMER=$((100 + ${{ github.run_number }})) KOTLINC="$PWD/werk/kotlinc/bin/kotlinc" AUS="$PWD/werk/pc" bash tools/lokal/pc.sh
+          cp werk/pc/mukke.jar Mukke-PC.jar
+          java -Djava.awt.headless=true -Dmukke.daten=werk/leer -cp Mukke-PC.jar de.gansklebrig.mukke.pc.Symbol mukke.ico
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Mukke-PC
+          path: |
+            Mukke-PC.jar
+            mukke.ico
+
+  # Mit Laufzeit und ffmpeg zu einer Installationsdatei packen, installieren und das Installierte durchtesten
+  windows:
+    needs: pcjar
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      V: ${{ needs.pcjar.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Mukke-PC
       - name: ffmpeg beilegen
         run: |
           N=ffmpeg-master-latest-win64-lgpl-shared; O=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
           curl -sSLfO "$O/$N.zip"; curl -sSLf "$O/checksums.sha256" | grep " \*\?$N.zip$" | sha256sum -c -
-          mkdir -p werk/ein && unzip -qo $N.zip -d werk/ff
+          mkdir -p werk/ein
+          python -m zipfile -e $N.zip werk/ff
           cp werk/ff/$N/bin/*.dll werk/ff/$N/bin/ffmpeg.exe werk/ff/$N/bin/ffprobe.exe werk/ein/
-          cp werk/ff/$N/LICENSE.txt werk/ein/ffmpeg-LIZENZ.txt; cp werk/pc/mukke.jar werk/ein/Mukke-PC.jar; cp werk/pc/mukke.jar Mukke-PC.jar
+          cp werk/ff/$N/LICENSE.txt werk/ein/ffmpeg-LIZENZ.txt; cp Mukke-PC.jar werk/ein/
       - name: Installationsdatei bauen
         run: |
-          java -Dmukke.daten=werk/leer -cp werk/pc/mukke.jar de.gansklebrig.mukke.pc.Symbol werk/mukke.ico
           [ -n "${WIX:-}" ] && export PATH="$(cygpath -u "$WIX")/bin:$PATH"
-          jpackage --type exe --name Mukke --app-version "$V" --vendor gansklebrig --description Mukke --icon werk/mukke.ico --input werk/ein --main-jar Mukke-PC.jar --dest werk/aus \
+          jpackage --type exe --name Mukke --app-version "$V" --vendor gansklebrig --description Mukke --icon mukke.ico --input werk/ein --main-jar Mukke-PC.jar --dest werk/aus \
             --add-modules java.desktop,java.net.http,java.logging,jdk.crypto.ec,jdk.accessibility,jdk.unsupported,jdk.zipfs --java-options '-Dmukke.werkzeug=$APPDIR' --java-options '-Xmx900m' \
             --win-per-user-install --win-menu --win-shortcut --win-upgrade-uuid 5d0b0f0e-6b53-4c0f-9a55-8a1c8c1f7d21
           mv werk/aus/*.exe Mukke-Setup.exe; ls -la Mukke-Setup.exe
