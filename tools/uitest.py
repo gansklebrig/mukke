@@ -555,10 +555,11 @@ def abgleich():
         e.update({k: [zeit(), v] for k, v in neu.pop("e").items()}); Hub.n += 1; Hub.d["geraet-pc.json"] = (f"s{Hub.n}", json.dumps({"mukke": 1, "geraet": "pc", "name": "Windows-PC", "e": e}))
     pc(e={}); frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_einrichten")
     klick("Schlüssel (github_pat_…)", 0.6); adb("input text github_pat_test"); time.sleep(0.6); adb("input keyevent 111"); time.sleep(1); n = len(echos()); klick("Verbinden", 1); pruefe("Abgleich eingerichtet", bool(warte("Abgleich fertig|Abgleich übernommen", 25, n)) and any(k.startswith("geraet-") and k != "geraet-pc.json" for k in Hub.d), str(list(Hub.d)))
+    herzen = lambda: [k for k, v in hier().items() if k.startswith("herz/") and v[1]]; vor = herzen()          # frühere Prüfungen können schon Herzen vergeben haben
     frisch(); klick("Musik"); klick("Titel"); time.sleep(1); klick("Mehr"); n = len(echos()); klick("Zu Favoriten", 1); warte("Abgleich", 15, n); time.sleep(3)
-    herz = [k for k, v in hier().items() if k.startswith("herz/") and v[1]]; pruefe("Herz vom Handy kommt beim anderen Gerät an", len(herz) == 1, str(herz))
+    herz = [k for k in herzen() if k not in vor]; pruefe("Herz vom Handy kommt beim anderen Gerät an", len(herz) == 1, f"{vor} + {herz}")
     if herz:
-        n = len(echos()); pc(e={herz[0]: None, "liste/abc": {"n": "Vom Computer", "t": [["", "Klickgans", "Morgenrot", 60], ["", "Unbekannt", "Gibt es hier nicht", 200]]}}); w = warte("Abgleich übernommen", 40, n); klick("Listen"); time.sleep(1.5); foto("abgleich_listen"); x = baum()
+        n = len(echos()); pc(e={**{k: None for k in vor + herz}, "liste/abc": {"n": "Vom Computer", "t": [["", "Klickgans", "Morgenrot", 60], ["", "Unbekannt", "Gibt es hier nicht", 200]]}}); w = warte("Abgleich übernommen", 40, n); klick("Listen"); time.sleep(1.5); foto("abgleich_listen"); x = baum()
         pruefe("Playlist vom Computer erscheint von allein", bool(w) and bool(teil("Vom Computer", x)), w); pruefe("Am Computer entferntes Herz ist auch hier weg", bool(re.search(r'Favoriten[^>]*>.*?0 Titel', x, re.S)) or "0 Titel" in x)
         klick("Vom Computer", 1.5); foto("abgleich_playlist"); pruefe("Nur vorhandene Lieder sind zu sehen", bool(teil("Morgenrot", baum())) and "Gibt es hier nicht" not in baum()); zurueck()
         time.sleep(25); pruefe("Das fehlende Lied bleibt in der Playlist erhalten", "liste/abc" not in hier(), str(hier().get("liste/abc")))
