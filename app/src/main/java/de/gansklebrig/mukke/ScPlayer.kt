@@ -25,8 +25,8 @@ import android.widget.FrameLayout
 
 /**
  * Der offizielle Einbett-Player von SoundCloud (w.soundcloud.com/player), unverändert und nur im SoundCloud-Bereich.
- * Er spielt nie zusammen mit Mukke: startet er, macht Mukke Pause, und umgekehrt. Keine Warteschlange, keine Blende,
- * kein Speichern, und gestartet wird nur, was angetippt wurde.
+ * Er spielt nie zusammen mit Mukke: startet er, macht Mukke Pause, und umgekehrt. Keine Blende, kein Speichern, und gestartet wird nur,
+ * was angetippt wurde. Der Reihe nach spielt er allein, was auf SoundCloud eine Playlist oder ein Profil ist.
  */
 class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
     private val feld = FrameLayout(a)
@@ -34,6 +34,10 @@ class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
     private var web: WebView? = null
     private var seite = ""; private var name = ""; private var lauf = 0
     var spielt = false; private set
+    private var folge = false; private var dienst = false
+    /** Zwischen zwei Titeln einer Playlist meldet der Player kurz „Ende“: Der Dienst bleibt so lange, aus dem Hintergrund käme er nicht wieder hoch. */
+    private val dienstAus = Runnable { dienst = false; ScDienst.aus(a) }
+    private fun still(gleich: Boolean) { spielt = false; if (!dienst) return; App.haupt.removeCallbacks(dienstAus); if (gleich) dienstAus.run() else App.haupt.postDelayed(dienstAus, 12_000) }
     val v: View = a.senkrecht(a.waagrecht().apply { setPadding(a.dp(20), a.dp(4), a.dp(4), 0); addView(info, lp(0, SOVIEL, 1f)); addView(a.bild(R.drawable.i_teilen, "In SoundCloud öffnen", F.MATT, 44, 12) { pause(); scOeffnen(a, seite) }); addView(a.bild(R.drawable.i_zu, "SoundCloud-Player schließen", F.MATT, 44, 12) { ende(); zu() }) }, feld).apply { setBackgroundColor(F.FLAECHE); visibility = View.GONE }
 
     /** Meldungen des Players. Auch die eingebettete Seite könnte das rufen – darum nur feste Wörter, keine Daten. */
@@ -43,16 +47,16 @@ class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
         when (was) {
             // auf Handys fragt SoundCloud erst, ob es in der App oder hier spielen soll
             "bereit" -> { App.echo("SoundCloud bereit"); if (!spielt) info.text = "Im Player auf „Listen in browser“ tippen, dann spielt es hier." }
-            "spielt" -> if (!spielt) { spielt = true; info.text = name; aktiv = this; a.sp.pause(); ScDienst.an(a, name); App.echo("SoundCloud spielt") }
-            "pause", "ende" -> if (spielt) { spielt = false; ScDienst.aus(a); App.echo("SoundCloud $was") }
+            "spielt" -> if (!spielt) { spielt = true; info.text = name; aktiv = this; a.sp.pause(); App.haupt.removeCallbacks(dienstAus); if (!dienst) { dienst = true; ScDienst.an(a, name) }; App.echo("SoundCloud spielt") }
+            "pause", "ende" -> if (spielt) { still(!folge); App.echo("SoundCloud $was") }
             "laeuft" -> App.echo("SoundCloud läuft")
-            "fehler" -> { spielt = false; ScDienst.aus(a); info.text = "SoundCloud gibt das hier nicht frei. Über den Pfeil rechts öffnet es sich in der SoundCloud-App."; App.echo("SoundCloud Fehler") }
+            "fehler" -> { still(!folge); info.text = "SoundCloud gibt das hier nicht frei. Über den Pfeil rechts öffnet es sich in der SoundCloud-App."; App.echo("SoundCloud Fehler") }
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     fun spiele(adresse: String, titel: String, liste: Boolean) {
-        ende(); seite = adresse; name = titel; val nr = lauf; info.text = "Lädt …"; a.sp.pause()
+        ende(); seite = adresse; name = titel; folge = liste; val nr = lauf; info.text = "Lädt …"; a.sp.pause()
         val w = WebView(a); web = w
         w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
         w.settings.mediaPlaybackRequiresUserGesture = false                 // der Tipp auf den Titel in Mukke war die Geste
@@ -70,7 +74,7 @@ class ScPlayer(private val a: MainActivity, private val zu: () -> Unit) {
         w.loadDataWithBaseURL("https://mukke.invalid/", SoundCloud.html(adresse), "text/html", "utf-8", null)
     }
     fun pause() { web?.evaluateJavascript("if(window.w)w.pause()", null) }
-    fun ende() { lauf++; if (spielt) { spielt = false; ScDienst.aus(a) }; if (aktiv === this) aktiv = null; web?.let { feld.removeView(it); it.destroy() }; web = null; v.visibility = View.GONE }
+    fun ende() { lauf++; still(true); if (aktiv === this) aktiv = null; web?.let { feld.removeView(it); it.destroy() }; web = null; v.visibility = View.GONE }
 
     companion object {
         /** Spielt gerade (für die Pause-Taste der Benachrichtigung). */

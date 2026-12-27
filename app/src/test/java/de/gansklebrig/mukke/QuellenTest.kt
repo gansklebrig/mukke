@@ -97,6 +97,23 @@ class QuellenTest {
         try { s.seite("https://boese.de/x", "z"); assertTrue(false) } catch (e: QuellFehler) { }; assertTrue(w.log.none { it.contains("boese") })
     }
 
+    @Test fun soundcloudSucheUndFolge() {
+        val w = Attrappe { m, u, k -> when {
+            u.contains("/tracks?q=") -> Antwort(200, """{"collection": [{"kind": "track", "urn": "soundcloud:tracks:7", "title": "Tau", "permalink_url": "https://soundcloud.com/reh/tau", "duration": 1000, "access": "preview", "user": {"username": "Reh", "urn": "soundcloud:users:3", "permalink_url": "https://soundcloud.com/reh"}}, {"kind": "track", "title": "Falsch", "permalink_url": "https://boese.de/x"}], "next_href": null}""")
+            u.contains("/me/tracks") -> Antwort(200, """{"collection": [{"kind": "track", "id": 8, "title": "Geheim", "sharing": "private", "permalink_url": "https://soundcloud.com/ich/geheim", "secret_uri": "https://api.soundcloud.com/tracks/8?secret_token=s-abc"}, {"kind": "track", "id": 9, "title": "Verschlossen", "sharing": "private", "permalink_url": "https://soundcloud.com/ich/zu"}]}""")
+            u.contains("/me/followings") -> Antwort(200, """{"collection": [{"kind": "user", "urn": "soundcloud:users:3", "username": "Reh", "track_count": 12, "permalink_url": "https://soundcloud.com/reh"}]}""")
+            m == "PUT" && u.endsWith("soundcloud:playlists:1") -> Antwort(404, "")
+            m == "PUT" || m == "POST" -> { assertTrue(k!!, k.contains("\"sharing\":\"private\"") && k.contains("[{\"urn\":\"soundcloud:tracks:7\"},{\"urn\":\"soundcloud:tracks:8\"}]")); Antwort(201, """{"kind": "playlist", "urn": "soundcloud:playlists:5", "title": "Mukke Warteschlange", "sharing": "private", "secret_token": "s-xyz", "permalink_url": "https://soundcloud.com/ich/sets/m"}""") }
+            else -> Antwort(404, "") } }
+        val s = SoundCloud("i", "g", w); assertTrue(SoundCloud.finden("tracks", "über & quer").contains("q=%C3%BCber%20%26%20quer"))
+        val t = s.seite(SoundCloud.finden("tracks", "tau"), "z").eintraege; assertEquals(1, t.size); assertEquals("soundcloud:users:3", t[0].vonUrn); assertTrue(t[0].ausschnitt && !t[0].privat && t[0].spiel == t[0].seite)
+        val m = s.seite(SoundCloud.MEINE, "z").eintraege; assertEquals("https://api.soundcloud.com/tracks/8?secret_token=s-abc", m[0].spiel); assertEquals("soundcloud:tracks:8", m[0].urn); assertTrue(m[1].privat && m[1].spiel.isEmpty())
+        val p = s.seite(SoundCloud.LEUTE, "z").eintraege[0]; assertTrue(p.person && p.anzahl == 12); assertTrue(SoundCloud.titelVon(p.urn).contains("/users/soundcloud:users:3/tracks"))
+        try { SoundCloud.titelVon("../me"); assertTrue(false) } catch (e: QuellFehler) { }
+        val folge = listOf("soundcloud:tracks:7", "\"}boese", "soundcloud:tracks:8"); assertNull(s.listeSetzen("soundcloud:playlists:1", folge, "z"))
+        assertEquals("https://api.soundcloud.com/playlists/5?secret_token=s-xyz", s.listeAnlegen(folge, "z").spiel); assertEquals("soundcloud:playlists:5", s.listeSetzen("soundcloud:playlists:5", folge, "z")!!.urn)
+    }
+
     @Test fun songtexte() {
         val t = lrcLesen("[ar:x]\n[00:12.50][00:40.00]Refrain\n[00:01.2]Los\n", "t")!!; assertTrue(t.mitZeiten); assertEquals(listOf(1200L, 12500L, 40000L), t.zeilen.map { it.first }); assertEquals("Refrain", t.zeilen[t.zeileBei(13000)].second); assertEquals(-1, t.zeileBei(0))
         assertTrue(!lrcLesen("nur\ntext", "t")!!.mitZeiten); assertNull(lrcLesen("\n\n", "t"))

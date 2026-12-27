@@ -33,6 +33,8 @@ class App : Application() {
         private val ordnung = faeden("mukke-merken", 1, android.os.Process.THREAD_PRIORITY_BACKGROUND)
         private val lange = Executors.newCachedThreadPool { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "mukke-lang").apply { isDaemon = true } }
 
+        /** Nur im Emulator der automatischen Prüfung: SoundCloud wird dort nachgebaut, auf echten Geräten ist das nie an. */
+        val pruefstand = android.os.Build.HARDWARE == "ranchu" && android.os.Build.PRODUCT.startsWith("sdk_")
         val einst by lazy { Einstellungen(ctx) }
         val db by lazy { Datenbank(ctx) }
         val bib by lazy { Bibliothek(ctx, db) }

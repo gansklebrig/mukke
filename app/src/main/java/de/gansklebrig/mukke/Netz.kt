@@ -28,7 +28,7 @@ object Netz : Web {
             c.setRequestProperty("User-Agent", AGENT)
             for ((k, v) in kopf) c.setRequestProperty(k, v)
             when (methode) {
-                "GET", "POST", "DELETE", "HEAD" -> c.requestMethod = methode
+                "GET", "POST", "PUT", "DELETE", "HEAD" -> c.requestMethod = methode
                 else -> methodeSetzen(c, methode)                     // PROPFIND kennt HttpURLConnection von sich aus nicht
             }
             if (koerper != null) { c.doOutput = true; c.outputStream.use { it.write(koerper.toByteArray()) } }

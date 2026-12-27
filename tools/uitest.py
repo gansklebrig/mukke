@@ -26,7 +26,7 @@ def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
-TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern"], "3": ["bedienung", "rueckblick"]}
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke"], "3": ["bedienung", "rueckblick"]}
 NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
@@ -475,6 +475,49 @@ class Anlage(http.server.BaseHTTPRequestHandler):
         except Exception as x: print("Anlage: Strom zu Ende", x, flush=True)
     @staticmethod
     def vorrat(): return len(Anlage.daten) / 192000 - (time.time() - Anlage.erste)
+class Wolke(http.server.BaseHTTPRequestHandler):
+    """Nachgebaute SoundCloud-Schnittstelle: Anmeldung, Suche, eigene Uploads, Leute, private Playlist."""
+    log = []; gesendet = []
+    def log_message(self, *a): pass
+    def lied(self, i, name, wer="Moosfunk", privat=False): return {"kind": "track", "urn": f"soundcloud:tracks:{i}", "title": name, "duration": 200000, "sharing": "private" if privat else "public", "access": "playable", "permalink_url": "https://soundcloud.com/forss/flickermood" if i == 293 else f"https://soundcloud.com/x/t{i}", "user": {"username": wer, "urn": "soundcloud:users:3", "permalink_url": "https://soundcloud.com/forss"}}
+    def antwort(self):
+        u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); n = int(self.headers.get("Content-Length", 0) or 0); k = self.rfile.read(n).decode() if n else ""; Wolke.log.append(f"{self.command} {self.path}")
+        ab = int(q.get("ab", 0)); hier = "http://10.0.2.2:4545"
+        if u.path == "/oauth/token": x = {"access_token": "z", "refresh_token": "r", "expires_in": 3600}
+        elif self.headers.get("Authorization") != "OAuth z": return self.raus(401, {})
+        elif u.path == "/me": x = {"username": "Gansklebrig"}
+        elif u.path == "/tracks": x = {"collection": [self.lied(293 if ab + i == 0 else 1000 + ab + i, f"Fund {ab + i:03d}") for i in range(50)], "next_href": f"{hier}/tracks?q={q.get('q', '')}&ab={ab + 50}" if ab < 100 else None}
+        elif u.path == "/users" or u.path == "/me/followings": x = {"collection": [{"kind": "user", "urn": "soundcloud:users:3", "username": "Freundin Reh", "track_count": 2, "permalink_url": "https://soundcloud.com/forss"}]}
+        elif u.path.startswith("/users/"): x = {"collection": [self.lied(31, "Lied der Freundin", "Freundin Reh"), self.lied(32, "Noch eins", "Freundin Reh")]}
+        elif u.path == "/me/tracks": x = {"collection": [self.lied(41, "Altes Werk", "Gansklebrig"), self.lied(42, "Heimlich", "Gansklebrig", True)]}
+        elif u.path.startswith("/playlists") and self.command in ("POST", "PUT"): Wolke.gesendet.append((self.command, json.loads(k))); x = {"kind": "playlist", "urn": "soundcloud:playlists:5", "title": "Mukke Warteschlange", "sharing": "public", "track_count": 2, "permalink_url": "https://soundcloud.com/forss/sets/ecclesia"}
+        else: x = {"collection": []}
+        self.raus(200, x)
+    def raus(self, code, x): b = json.dumps(x).encode(); self.send_response(code); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_GET = do_POST = do_PUT = antwort
+def wolke():
+    """Ganz SoundCloud durchsuchen, eigene Uploads, Leute, nacheinander hören – gegen die nachgebaute Schnittstelle."""
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4545), Wolke); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    frisch(); start(); klick("SoundCloud"); klick("Verbinden"); n = len(echos())
+    for feld, wert in (("Client ID", "id"), ("Client Secret", "geheim")): klick(feld, 0.8); adb(f"input text {wert}"); time.sleep(0.6)
+    adb("input keyevent 111"); time.sleep(1); klick("Verbinden", 3, letzte=True); s = warte("SoundCloud Stand ", 10, n).split(" ")[-1]
+    adb(f"am start -a android.intent.action.VIEW -d 'mukke://soundcloud?code=x\\&state={s}' {PKG}")
+    if not pruefe("SoundCloud verbunden", bool(warte("Verbunden als Gansklebrig", 15, n)), " | ".join(echos()[n:][-3:]) + str(Wolke.log[-3:])): foto("wolke_fehlt"); return
+    time.sleep(2); foto("wolke_leer"); n = len(echos()); klick("Ganz SoundCloud durchsuchen", 0.8); adb("input text gans"); w = warte("SoundCloud Seite 50", 12, n); adb("input keyevent 111"); time.sleep(1); foto("wolke_suche"); pruefe("Suche in ganz SoundCloud findet Titel", bool(w) and bool(finde("Fund 000 von Moosfunk")) and any("/tracks?q=gans" in z for z in Wolke.log), str(Wolke.log[-2:]))
+    for _ in range(7): adb("input swipe 540 1700 540 700 120"); time.sleep(0.5)
+    pruefe("Weitere Treffer kommen beim Blättern von allein", bool(warte("SoundCloud Seite 100", 10, n))); time.sleep(2)
+    z = lambda: [(d, b[1]) for t, d, k, b in knoten(baum()) if d.startswith("Fund ")]; vor = z(); m = finde(vor[len(vor) // 2][0]) if vor else None
+    if pruefe("Treffer sichtbar", bool(m)):
+        tippe(m, lang=True); time.sleep(1); foto("wolke_menue"); klick("Mehr von diesem Profil", 2); foto("wolke_person"); pruefe("Titel eines Profils", bool(finde("Lied der Freundin von Freundin Reh"))); zurueck(); time.sleep(1.5); nach = z(); pruefe("Zurück zur Suche: die Stelle bleibt", nach == vor, f"{vor[:2]} → {nach[:2]}")
+    klick("Leute", 2, letzte=True); foto("wolke_leute"); pruefe("Leute auf SoundCloud finden", bool(finde("Freundin Reh"))); klick("Freundin Reh", 2); pruefe("Deren Titel stehen da", bool(finde("Noch eins von Freundin Reh"))); zurueck()
+    klick("Meine Uploads", 2); foto("wolke_meine"); x = baum(); pruefe("Eigene Uploads, auch private", bool(finde("Altes Werk von Gansklebrig", x)) and "· privat" in x)
+    m = finde("Altes Werk von Gansklebrig"); m and tippe(m, lang=True); time.sleep(1); klick("Originaldatei zurückholen"); foto("wolke_original"); pruefe("Weg zur Originaldatei ist erklärt", "Download file" in baum()); zurueck()
+    n = len(echos()); klick("Alle nacheinander"); foto("wolke_frage"); pruefe("Vor der ersten Playlist wird gefragt", not Wolke.gesendet and bool(finde("Anlegen"))); klick("Anlegen", 1); pruefe("Spielfolge angelegt, privat und in der richtigen Reihenfolge", bool(warte("SoundCloud Folge 2", 12, n)) and Wolke.gesendet[-1][0] == "POST" and Wolke.gesendet[-1][1]["playlist"]["sharing"] == "private" and [t["urn"] for t in Wolke.gesendet[-1][1]["playlist"]["tracks"]] == ["soundcloud:tracks:41", "soundcloud:tracks:42"], str(Wolke.gesendet[-1:]))
+    merke("Playlist im SoundCloud-Player geladen", bool(warte("SoundCloud bereit", 40, n))); time.sleep(4)
+    if not warte("SoundCloud spielt", 2, n): m = finde("Listen in browser", letzte=True); m and tippe(m); time.sleep(5)
+    foto("wolke_folge"); merke("Playlist spielt im SoundCloud-Player", bool(warte("SoundCloud spielt", 20, n)), " | ".join(echos()[n:][-4:]))
+    n = len(echos()); klick("Alle nacheinander", 1); pruefe("Danach wird dieselbe Playlist neu gefüllt", bool(warte("SoundCloud Folge 2", 12, n)) and Wolke.gesendet[-1][0] == "PUT", str([g[0] for g in Wolke.gesendet])); time.sleep(3); finde("SoundCloud-Player schließen") and klick("SoundCloud-Player schließen")
+    klick("Mehr"); klick("Verbindung trennen"); klick("Trennen", 2, letzte=True); pruefe("Trennen räumt auf", bool(finde("Verbinden")) and any("disconnect" in z for z in Wolke.log), str(Wolke.log[-2:])); heil("SoundCloud insgesamt", n); start(); srv.shutdown()
 def teil(s, x=None):
     m = re.search(rf'(?:text|content-desc)="[^"]*{re.escape(s)}[^"]*"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', x or baum()); return m
 def anlagen():

@@ -106,7 +106,15 @@ Bandcamp hat keine offizielle Schnittstelle für solche Apps. Ändert Bandcamp e
 **Neu auf Bandcamp** (auf „Start“): Mukke sieht im WLAN nach und nach bei den Künstlern deiner Sammlung nach. Veröffentlichungen der letzten 60 Tage und Vorbestellungen, die du noch nicht hast, erscheinen als Reihe. Tippen öffnet sie bei Bandcamp zum Anhören und Kaufen, gedrückt halten blendet sie aus. Die erste Runde dauert bei vielen Künstlern mehrere Tage. Ausschalten: Einstellungen › Offline und Daten.
 
 ## SoundCloud
-Likes und Playlists durchsuchen und hören. Ein Tipp öffnet unten den offiziellen SoundCloud-Player. Fragt SoundCloud nach, auf „Listen in browser“ tippen. So lange er spielt, macht deine andere Musik Pause. Verlässt du den Bereich, hält er an. Gemeinsame Warteschlange, Überblenden und Offline erlaubt SoundCloud nicht. Gibt SoundCloud einen Titel nicht frei, öffnet ihn der Pfeil im Player in der SoundCloud-App. „Link abspielen“ geht auch ohne Verbindung.
+- **Suche:** durchsucht ganz SoundCloud nach Titeln, Playlists und Leuten. Tippe auf ein Profil, um dessen Titel zu sehen.
+- **Meine Uploads:** alles, was du hochgeladen hast, auch Privates. **Leute:** die Profile, denen du folgst.
+- **Abspielen:** Ein Tipp öffnet unten den offiziellen SoundCloud-Player. Fragt SoundCloud nach, auf „Listen in browser“ tippen. Solange er spielt, macht deine andere Musik Pause. Verlässt du den Bereich, hält er an.
+- **Nacheinander:** „Alle nacheinander“ über der Liste, oder Titel gedrückt halten › „Ab hier nacheinander hören“ (bis zu 200 Titel). Mukke füllt dafür eine private Playlist „Mukke Warteschlange“ in deinem SoundCloud-Konto. Deine anderen Playlists bleiben unberührt.
+- **Originaldatei verloren?** In „Meine Uploads“ den Titel gedrückt halten › „Originaldatei zurückholen“ erklärt den Weg über die SoundCloud-Seite. Liegt die Datei danach im Ordner „Music“, ist sie ein normales Lied in Mukke.
+- Mit deiner Musik mischen, überblenden und offline hören erlaubt SoundCloud nicht. Gibt SoundCloud einen Titel nicht frei, öffnet ihn der Pfeil im Player in der SoundCloud-App. „Link abspielen“ geht auch ohne Verbindung.
+
+Einrichten:
+
 1. Mit Artist Pro https://soundcloud.com/you/apps öffnen und eine App anlegen.
 2. Als Redirect URI genau `mukke://soundcloud` eintragen.
 3. In Mukke: **Start › SoundCloud › Verbinden**, Client ID und Client Secret eintragen, im Browser zustimmen.

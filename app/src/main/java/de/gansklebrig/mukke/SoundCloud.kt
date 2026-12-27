@@ -7,20 +7,32 @@ import java.security.SecureRandom
  * SoundCloud: ansehen und durchsuchen; abgespielt wird nur mit dem offiziellen Einbett-Player (ScPlayer.kt). Das ist Absicht: Die Nutzungsregeln der
  * Schnittstelle verbieten, SoundCloud mit anderen Diensten zusammen abzuspielen, offline zu speichern oder zu verändern.
  * Darum gibt es hier keine Stream-Adressen, und nichts davon landet in der Datenbank oder auf dem Speicher.
+ * Nacheinander hören heißt: Mukke füllt eine private Playlist im Konto des Nutzers, das Weiterspielen macht SoundClouds Player selbst.
  */
 
-data class ScEintrag(val name: String, val von: String, val cover: String, val seite: String, val dauerMs: Long, val anzahl: Int, val liste: Boolean)
+data class ScEintrag(val name: String, val von: String, val cover: String, val seite: String, val dauerMs: Long, val anzahl: Int, val liste: Boolean,
+    val urn: String = "", val person: Boolean = false, val privat: Boolean = false, /** Adresse für den Player; bei Privatem mit Geheimschlüssel, leer = lässt sich nur in SoundCloud selbst hören. */ val spiel: String = seite,
+    val ausschnitt: Boolean = false, val vonUrn: String = "", val vonSeite: String = "")
 data class ScSeite(val eintraege: List<ScEintrag>, val weiter: String?)
 data class ScZugang(val zugang: String, val erneuern: String, val bis: Long)
 
 class SoundCloud(private val kennung: String, private val geheim: String, private val web: Web = Netz) {
     companion object {
         const val RUECK = "mukke://soundcloud"
-        private const val AMT = "https://secure.soundcloud.com"
-        private const val API = "https://api.soundcloud.com"
-        const val LIKES = "$API/me/likes/tracks?limit=200&linked_partitioning=true&access=playable,preview,blocked"
-        const val LISTEN = "$API/me/playlists?limit=50&linked_partitioning=true&show_tracks=false"
-        const val LIKE_LISTEN = "$API/me/likes/playlists?limit=50&linked_partitioning=true"
+        private const val ECHT = "https://api.soundcloud.com"
+        /** Nur der Emulator-Test stellt das auf seinen nachgebauten Dienst um. */
+        @Volatile var AMT = "https://secure.soundcloud.com"
+        @Volatile var API = ECHT
+        val LIKES get() = "$API/me/likes/tracks?limit=200&linked_partitioning=true&access=playable,preview,blocked"
+        val LISTEN get() = "$API/me/playlists?limit=50&linked_partitioning=true&show_tracks=false"
+        val LIKE_LISTEN get() = "$API/me/likes/playlists?limit=50&linked_partitioning=true"
+        /** Eigene Uploads, auch private. */
+        val MEINE get() = "$API/me/tracks?limit=200&linked_partitioning=true"
+        val LEUTE get() = "$API/me/followings?limit=200&linked_partitioning=true"
+        /** Suche in ganz SoundCloud; [art] = tracks, playlists oder users. */
+        fun finden(art: String, s: String) = "$API/$art?q=${kodiert(s)}&limit=50&linked_partitioning=true" + (if (art == "playlists") "&show_tracks=false" else "")
+        fun titelVon(urn: String) = "$API/users/${urn.takeIf { Regex("soundcloud:users:\\d+").matches(it) } ?: throw QuellFehler("Unbekannter Nutzer")}/tracks?limit=50&linked_partitioning=true"
+        const val SCHLANGE = "Mukke Warteschlange"
         private val b64 = java.util.Base64.getUrlEncoder().withoutPadding()
         fun zufall(): String = b64.encodeToString(ByteArray(48).also { SecureRandom().nextBytes(it) })
         fun suche(s: String) = "https://soundcloud.com/search?q=" + kodiert(s)
@@ -56,8 +68,19 @@ w.bind(E.PLAY_PROGRESS,function(e){var t=Math.floor(e.currentPosition/10000);if(
 
     private fun lesen(t: String) = try { Json.lesen(t) as? Map<*, *> } catch (_: Exception) { null }
 
+    /** Spielfolge = eine private Playlist im eigenen Konto; SoundClouds Player spielt sie selbst der Reihe nach. null = es gibt sie nicht mehr. */
+    fun listeSetzen(urn: String, titel: List<String>, zugang: String) = schreiben("PUT", "$API/playlists/$urn", titel, zugang)
+    fun listeAnlegen(titel: List<String>, zugang: String) = schreiben("POST", "$API/playlists", titel, zugang) ?: throw QuellFehler("SoundCloud legt die Playlist nicht an")
+    private fun schreiben(wie: String, url: String, titel: List<String>, zugang: String): ScEintrag? {
+        val t = titel.filter { Regex("soundcloud:tracks:\\d+").matches(it) }.joinToString(",") { "{\"urn\":\"$it\"}" }
+        val a = try { web.ruf(url, wie, mapOf("Authorization" to "OAuth $zugang", "Accept" to "application/json; charset=utf-8", "Content-Type" to "application/json"), "{\"playlist\":{\"title\":\"$SCHLANGE\",\"sharing\":\"private\",\"tracks\":[$t]}}", 30_000) } catch (_: java.io.IOException) { throw QuellFehler("SoundCloud nicht erreichbar") }
+        when (a.code) { 200, 201 -> {}; 401 -> throw ScAbgemeldet("Bitte neu mit SoundCloud verbinden"); 403, 404 -> return null; 429 -> throw QuellFehler("SoundCloud bremst gerade – später nochmal"); else -> throw QuellFehler("SoundCloud meldet ${a.code}") }
+        val e = lesen(a.text)?.let { eintrag(it) } ?: throw QuellFehler("SoundCloud antwortet unerwartet")
+        return if (e.spiel.isNotEmpty()) e else try { eintrag(hol("$API/playlists/${e.urn}?show_tracks=false", zugang)) ?: e } catch (_: QuellFehler) { e }
+    }
+
     private fun hol(url: String, zugang: String): Map<*, *> {
-        if (host(url) != "api.soundcloud.com") throw QuellFehler("SoundCloud antwortet unerwartet")       // der Schlüssel geht nur an SoundCloud
+        if (!url.startsWith("$API/")) throw QuellFehler("SoundCloud antwortet unerwartet")       // der Schlüssel geht nur an SoundCloud
         val a = try { web.ruf(url, kopf = mapOf("Authorization" to "OAuth $zugang", "Accept" to "application/json; charset=utf-8"), wartenMs = 30_000) } catch (_: java.io.IOException) { throw QuellFehler("SoundCloud nicht erreichbar") }
         when (a.code) { 200 -> {}; 401 -> throw ScAbgemeldet("Bitte neu mit SoundCloud verbinden"); 429 -> throw QuellFehler("SoundCloud bremst gerade – später nochmal"); else -> throw QuellFehler("SoundCloud meldet ${a.code}") }
         return lesen(a.text) ?: throw QuellFehler("SoundCloud antwortet unerwartet")
@@ -65,14 +88,22 @@ w.bind(E.PLAY_PROGRESS,function(e){var t=Math.floor(e.currentPosition/10000);if(
 
     fun name(zugang: String) = hol("$API/me", zugang)["username"] as? String ?: "SoundCloud"
 
+    private fun eintrag(e: Map<*, *>): ScEintrag? {
+        fun w(m: Map<*, *>?, k: String) = (m?.get(k) as? String).orEmpty()
+        fun z(k: String) = e[k] as? Double ?: 0.0
+        val art = w(e, "kind"); val s = w(e, "permalink_url"); if (!echteSeite(s)) return null
+        val urn = w(e, "urn").ifEmpty { (e["id"] as? Double)?.let { "soundcloud:${if (art == "playlist") "playlists" else if (art == "user") "users" else "tracks"}:${it.toLong()}" } ?: "" }
+        if (art == "user") return ScEintrag(w(e, "username").ifEmpty { "Ohne Namen" }, w(e, "full_name").ifEmpty { w(e, "city") }, w(e, "avatar_url"), s, 0, z("track_count").toInt(), false, urn, person = true)
+        val n = e["user"] as? Map<*, *>; val liste = art == "playlist"; val privat = w(e, "sharing") == "private"
+        // Privates spielt der Einbett-Player nur mit Geheimschlüssel
+        val geheim = w(e, "secret_uri").takeIf { it.startsWith("$ECHT/") } ?: w(e, "secret_token").takeIf { it.isNotEmpty() && urn.isNotEmpty() }?.let { "$ECHT/${if (liste) "playlists" else "tracks"}/${urn.substringAfterLast(':')}?secret_token=${kodiert(it)}" } ?: s.takeIf { it.contains("/s-") } ?: ""
+        return ScEintrag(w(e, "title").ifEmpty { "Ohne Namen" }, w(e, "metadata_artist").ifBlank { w(n, "username") }, w(e, "artwork_url").ifEmpty { w(n, "avatar_url") }, s, z("duration").toLong(), z("track_count").toInt(), liste, urn,
+            privat = privat, spiel = if (privat) geheim else s, ausschnitt = w(e, "access") == "preview", vonUrn = w(n, "urn").ifEmpty { (n?.get("id") as? Double)?.let { "soundcloud:users:${it.toLong()}" } ?: "" }, vonSeite = w(n, "permalink_url"))
+    }
+
     fun seite(url: String, zugang: String): ScSeite {
         val m = hol(url, zugang)
-        val l = (m["collection"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.mapNotNull { e ->
-            val nutzer = e["user"] as? Map<*, *>; val s = (e["permalink_url"] as? String).orEmpty()
-            if (!echteSeite(s)) return@mapNotNull null
-            ScEintrag(e["title"] as? String ?: "Ohne Namen", (e["metadata_artist"] as? String)?.ifBlank { null } ?: nutzer?.get("username") as? String ?: "",
-                (e["artwork_url"] ?: nutzer?.get("avatar_url")) as? String ?: "", s, (e["duration"] as? Double ?: 0.0).toLong(), (e["track_count"] as? Double ?: 0.0).toInt(), e["kind"] == "playlist")
-        }
+        val l = (m["collection"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.mapNotNull { eintrag(it) }
         return ScSeite(l, (m["next_href"] as? String)?.ifEmpty { null })
     }
     fun trennen(zugang: String) { try { web.ruf("$API/disconnect", "POST", mapOf("Authorization" to "OAuth $zugang"), "") } catch (_: Exception) { } }

@@ -1,2 +1,4 @@
-Lautstärketasten: Solange Mukke offen ist, stellen sie die Anlage im WLAN. Spielen mehrere, bleibt ihr Unterschied erhalten.
-Spieler: Neue Leiste rechts neben dem Cover. Auf und ab ziehen macht lauter und leiser, für Anlage und Handy.
+SoundCloud: Suche in ganz SoundCloud nach Titeln, Playlists und Leuten.
+Neu dort: „Meine Uploads“ mit allem, was du hochgeladen hast, auch Privatem, und „Leute“, denen du folgst.
+Nacheinander hören: Der SoundCloud-Player spielt jetzt ganze Listen durch.
+Originaldatei verloren? Titel in „Meine Uploads“ gedrückt halten, dort steht der Weg zurück.
