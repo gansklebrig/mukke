@@ -72,7 +72,7 @@ jobs:
   # Emulator: bedient die App wirklich und legt Bericht + Bildschirmfotos im Zweig „testbericht“ ab
   test:
     needs: bauen
-    if: needs.bauen.outputs.teile != '[]'
+    if: needs.bauen.outputs.teile != '[]' && !contains(github.event.head_commit.message, '[ohne Emulator]')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -226,9 +226,12 @@ jobs:
             Mukke-Setup.exe
             Mukke-PC.jar
 
+  # „[ohne Emulator]“ in der Commit-Nachricht gibt ohne den langen Rundgang aus – nur, wenn der Nutzer es ausdrücklich so will
   # Nur auf main und nur mit fester Signatur: Release, aus dem sich die App ihre Updates holt
   ausgabe:
-    if: github.ref == 'refs/heads/main' && needs.bauen.outputs.signiert == 'ja'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.bauen.outputs.signiert == 'ja' && needs.bauen.result == 'success' && needs.windows.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped' && contains(github.event.head_commit.message, '[ohne Emulator]'))
     needs: [bauen, test, windows]
     permissions:
       contents: write
