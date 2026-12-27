@@ -18,7 +18,12 @@ class App : Application() {
         Sperre.an(this)
         im { HolAuftrag.planen(this) }
         analyse.beobachten(this)
+        if (pruefstand) stauwaechter()
     }
+    /** Nur im Emulator: schreibt auf, wo der Haupt-Faden steht, wenn er über eine Sekunde nicht drankommt. */
+    private fun stauwaechter() = Thread({ val h = Looper.getMainLooper().thread; val dran = java.util.concurrent.atomic.AtomicBoolean()
+        fun eigene(l: Array<StackTraceElement>) = l.take(28).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        while (true) { dran.set(false); haupt.post { dran.set(true) }; var ms = 0; while (!dran.get()) { Thread.sleep(100); ms += 100; if (ms == 1000 || ms == 3000) { android.util.Log.w("Mukke", "STAU $ms ms ${h.state} " + eigene(h.stackTrace)); if (ms == 3000) for ((t, s) in Thread.getAllStackTraces()) if (t !== h && s.any { it.className.startsWith("de.gansklebrig") }) android.util.Log.w("Mukke", "STAU ${t.name} ${t.state} " + eigene(s)) } }; Thread.sleep(300) } }, "mukke-waechter").apply { isDaemon = true; start() }
 
     companion object {
         lateinit var ctx: Context; private set
