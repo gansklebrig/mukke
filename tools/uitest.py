@@ -555,7 +555,12 @@ def abgleich():
         e.update({k: [zeit(), v] for k, v in neu.pop("e").items()}); Hub.n += 1; Hub.d["geraet-pc.json"] = (f"s{Hub.n}", json.dumps({"mukke": 1, "geraet": "pc", "name": "Windows-PC", "e": e}))
     pc(e={f"herz/fern{i}|lied{i}": ["", f"Fern {i}", f"Lied {i}", 200] for i in range(4000)}); Hub.zaeh = 3          # so groß und so langsam wie im echten Leben
     frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_einrichten")
-    klick("Schlüssel (github_pat_…)", 0.6); adb("input text github_pat_test"); time.sleep(0.6); adb("input keyevent 111"); time.sleep(1); n = len(echos()); vorher = len(staue()); klick("Verbinden", 0.5); time.sleep(3); foto("abgleich_balken"); x = baum(); pruefe("Fortschritt beim ersten Abgleich zu sehen", bool(re.search(r"Abgleich \d+ Prozent|(Holt|Übernimmt|Fragt|Vergleicht|Gibt)[^\"]* · \d+ %", x)), " | ".join(re.findall(r'text="([^"]*%[^"]*)"', x)))
+    klick("Schlüssel (github_pat_…)", 1.5)
+    for _ in range(4):          # im langsamen Emulator gehen beim Tippen Zeichen verloren: Punkte zählen
+        adb("input text github_pat_test"); time.sleep(1); z = max([len(p) for p in re.findall(r'text="(•+)"', baum())] or [0]); print(f"Schlüssel: {z} Zeichen", flush=True)
+        if z == 15: break
+        adb("input keyevent 123"); [adb("input keyevent 67 67 67 67 67 67 67 67 67 67") for _ in range(2)]; time.sleep(0.5)
+    adb("input keyevent 111"); time.sleep(1); n = len(echos()); vorher = len(staue()); klick("Verbinden", 0.5); time.sleep(3); foto("abgleich_balken"); x = baum(); pruefe("Fortschritt beim ersten Abgleich zu sehen", bool(re.search(r"Abgleich \d+ Prozent|(Holt|Übernimmt|Fragt|Vergleicht|Gibt)[^\"]* · \d+ %", x)), " | ".join(re.findall(r'text="([^"]*%[^"]*)"', x)))
     pruefe("Abgleich eingerichtet", bool(warte("Abgleich fertig|Abgleich übernommen", 25, n)) and any(k.startswith("geraet-") and k != "geraet-pc.json" for k in Hub.d), str(list(Hub.d)))
     Hub.zaeh = 0; lang = [z for z in staue()[vorher:] if "Geraete" in z or "Abgleich" in z or "3000 ms" in z]; pruefe("App bleibt beim großen Abgleich bedienbar", not lang, " | ".join(lang[:2])[:600])
     herzen = lambda: [k for k, v in hier().items() if k.startswith("herz/") and v[1]]; vor = herzen()          # frühere Prüfungen können schon Herzen vergeben haben
