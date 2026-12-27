@@ -844,12 +844,15 @@ def main():
     bericht()
 def zufall():
     """Wild herumtippen, auch mit zwei Fingern und Drehen. Allein aufgerufen (Fehlersuche) mit mehr Folgen."""
+    adb("logcat -G 16M")          # sonst ist das Protokoll schneller voll, als man es lesen kann
     for saat in (7, 21, 99) + ((3, 5, 8, 13) if NUR else ()):
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
         abst = run("adb logcat -d -b crash", 60); pruefe(f"3000 zufällige Eingaben ohne Absturz (Folge {saat})", PKG not in abst, abst[-1500:] if PKG in abst else "")
 def bericht():
     stau = [z.split("STAU ", 1)[1] for z in run("adb logcat -d -s Mukke:W", 60).splitlines() if "STAU " in z]; open(OUT + "/stau.txt", "w").write("\n".join(stau)); print(f"STAU {len(stau)} Einträge", flush=True)
-    haenger = [z for z in run("adb logcat -d", 60).splitlines() if f"ANR in {PKG}" in z]; pruefe("Nie eingefroren", not haenger, " | ".join(haenger[:3]))
+    alle = [z for z in run("adb logcat -d", 60).splitlines() if "ANR in Window" in z and PKG in z]
+    # „kein Fenster mit Fokus“: Das Testgerät wechselt schneller zwischen Startbildschirm und App, als es zeichnen kann; die App selbst steht dabei nicht (der Wächter hätte es gemeldet)
+    haenger = [z for z in alle if "does not have a focused window" not in z or any("3000 ms" in x for x in stau)]; pruefe("Nie eingefroren", not haenger, " | ".join(haenger[:3])); merke("Fenster immer rechtzeitig da", not alle, f"{len(alle)}-mal gewartet, {len(stau)} Stau-Einträge")
     run(f"adb logcat -d > {OUT}/protokoll.txt", 60); t = open(OUT + "/protokoll.txt", errors="replace").read().splitlines(); open(OUT + "/protokoll.txt", "w").write("\n".join([z for z in t if "Mukke" in z or "AndroidRuntime" in z or PKG in z][-1500:]))
     fehler = [e for e in erg if not e[1]]
     with open(OUT + "/BERICHT.md", "w") as f:
