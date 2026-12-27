@@ -21,7 +21,7 @@ class Analysierer {
     private val wartet = ArrayList<Titel>()               // gewünscht, braucht aber WLAN (oder überhaupt Netz)
     private val pech = HashSet<String>()
     private val riegel = Object()
-    private var faden: Thread? = null
+    private var faden: Thread? = null; private var erledigt = 0
     private var gelesen = false; private var seitMerken = 0
     @Volatile var jetzt: String = ""; private set
     val gewuenscht: Int get() = synchronized(riegel) { wunsch.size + wartet.size }
@@ -86,20 +86,20 @@ class Analysierer {
         while (true) {
             val n = naechster()
             if (n == null) {
-                jetzt = ""
+                jetzt = ""; erledigt = 0; Taetigkeit.weg("analyse")
                 synchronized(riegel) { if (dringend.isEmpty() && wunsch.isEmpty()) riegel.wait(60_000); if (dringend.isEmpty() && wunsch.isEmpty() && (!darfNebenbei() || offen() == 0)) { faden = null; return } }
                 continue
             }
             val t = n.t
             if (App.bib.angaben(t.id) != null) continue
-            jetzt = t.name
+            jetzt = t.name; if (!n.eilt) { val rest = gewuenscht + (if (App.einst.allesAnalysieren) offen() else 1).coerceAtLeast(1); Taetigkeit.setze("analyse", "Hört Lieder an: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()) }
             val q = try { quelle(t) ?: (if (n.wunsch) holen(t) else null) } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse holen ${t.name}", e); null }
             if (q == null) continue                             // Netz-Titel kommt wieder, sobald er vollständig da ist
             try {
                 val a = Analyse(t.dauerMs); var abbruch = false
                 dekodieren(q, 0, { !abbruch }) { b, k -> a.dazu(b, k); if (!n.eilt) { if (synchronized(riegel) { dringend.isNotEmpty() }) abbruch = true else if (App.spieler.spielt) Thread.sleep(4) }; true }
                 if (abbruch) { if (n.wunsch) synchronized(riegel) { wunsch.addFirst(t) }; continue }
-                val r = a.fertig()
+                val r = a.fertig(); if (!n.eilt) erledigt++
                 App.bib.angabenSetzen(t.id, r); App.echo("Analyse ${t.name} bpm=${"%.1f".format(java.util.Locale.US, r.bpm)} ton=${r.tonart} lufs=${"%.1f".format(java.util.Locale.US, r.lufs)} ende=${r.ende} ausklang=${r.ausklang}")
                 if (n.eilt) App.haupt.post { App.spieler.angabenDa(t) }
             } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse ${t.name}", e) }

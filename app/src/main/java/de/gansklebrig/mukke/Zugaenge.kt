@@ -24,7 +24,7 @@ class Zugaenge {
     /** Gleicht eine Quelle ab. [fertig] bekommt null oder die Fehlermeldung (Haupt-Faden). */
     fun abgleichen(q: Quelle, fertig: (String?) -> Unit = {}) {
         if (App.bib.laeuft.putIfAbsent(q, "wird abgeglichen …") != null) return
-        App.bib.melden()
+        App.bib.melden(); Taetigkeit.setze("quelle:$q", "Sieht nach Neuem: ${q.text}")
         App.lang {
             var f: String? = null
             try {
@@ -38,16 +38,16 @@ class Zugaenge {
                     }
                     Quelle.BANDCAMP -> {
                         val k = bandcamp.pruefen(); e.bcFan = k.fanId.toString(); e.bcName = k.name
-                        App.bib.bandcamp(bandcamp.sammlung(k.fanId)); App.bib.laeuft[q] = "Playlists …"; App.bib.melden()
+                        App.bib.bandcamp(bandcamp.sammlung(k.fanId)); App.bib.laeuft[q] = "Playlists …"; Taetigkeit.setze("quelle:$q", "${q.text}: Playlists"); App.bib.melden()
                         App.bib.bandcampListen(bandcamp.playlists(k.fanId)); e.bcStand = jetzt()
                     }
                 }
             } catch (x: Exception) { f = if (x is BcFehler || x is QuellFehler) x.message else "Abgleich ging nicht: ${x.message ?: x.javaClass.simpleName}"; android.util.Log.w("Mukke", "Abgleich $q", x) }
-            App.bib.laeuft.remove(q); App.bib.melden(); App.oben { fertig(f) }
+            App.bib.laeuft.remove(q); Taetigkeit.weg("quelle:$q"); App.bib.melden(); App.oben { fertig(f) }
             if (q == Quelle.BANDCAMP && f == null) { indexAnstossen(); neuesSuchen() }
         }
     }
-    private fun stand(q: Quelle, n: Int) { App.bib.laeuft[q] = "$n Titel …"; App.bib.melden() }
+    private fun stand(q: Quelle, n: Int) { App.bib.laeuft[q] = "$n Titel …"; Taetigkeit.setze("quelle:$q", "${q.text}: $n Titel gelesen"); App.bib.melden() }
     private fun jetzt() = (System.currentTimeMillis() / 1000).toInt()
 
     /** Beim Öffnen der App: was länger als 12 Stunden her ist, leise auffrischen. */

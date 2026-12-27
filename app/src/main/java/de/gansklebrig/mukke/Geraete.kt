@@ -13,6 +13,10 @@ object Geraete {
     /** Für die Anzeige. */
     @Volatile var fehler = ""; private set
     @Volatile var zuletzt = 0L; private set
+    /** Was der laufende Durchgang gerade tut, und wie weit er ist; null = es läuft keiner. Kommt aus dem Hintergrund, darum auf den Haupt-Faden gelegt. */
+    @Volatile var stand: Pair<String, Float>? = null; private set
+    var standHoerer: ((Pair<String, Float>?) -> Unit)? = null
+    private fun zeigeStand(s: String?, x: Float = 0f) { stand = s?.let { Pair(it, x) }; if (s == null) Taetigkeit.weg("abgleich") else Taetigkeit.setze("abgleich", "Abgleich: $s", x); App.oben { standHoerer?.invoke(stand) } }
     val andere: List<String> get() = kern?.andere ?: emptyList()
 
     private val datei get() = File(App.ctx.filesDir, "abgleich.json"); private val kiste get() = File(App.ctx.filesDir, "abgleich").apply { mkdirs() }
@@ -29,8 +33,10 @@ object Geraete {
         private var von: Any? = null; private var nach: Map<String, String> = emptyMap(); private val aboZeit = HashMap<String, Long>()
         override fun titel(id: String) = bib.titel[id]
         override fun finde(r: LiedRef): String? { if (von !== bib.titel) { von = bib.titel; nach = bib.sichtbar(emptySet()).associate { Pair(it.schluessel, it.id) } }; return nach[r.schluessel] }
-        override fun herzen() = App.db.favoritenZeit(); override fun herz(id: String, an: Boolean, zeit: Long) = bib.herzFern(id, an)
-        override fun alben() = App.db.herzAlbenZeit(); override fun album(schluessel: String, an: Boolean) = bib.albumFern(schluessel, an)
+        override fun herzen() = App.db.favoritenZeit(); override fun herz(id: String, an: Boolean, zeit: Long) { App.db.favorit(id, an); herzNeu[id] = an }
+        override fun alben() = App.db.herzAlbenZeit(); override fun album(schluessel: String, an: Boolean) { App.db.herzAlbum(schluessel, an); albumNeu[schluessel] = an }
+        private var herzNeu = LinkedHashMap<String, Boolean>(); private var albumNeu = LinkedHashMap<String, Boolean>()
+        override fun gemeinsam(f: () -> Unit) = App.db.gemeinsam(f)
         override fun listen() = App.db.listen().filter { it.herkunft == "eigen" }
         override fun listeNeu(name: String, titel: List<String>) = App.db.listeNeu(name, "eigen", titel)
         override fun listeSetzen(nr: Long, name: String, titel: List<String>) { App.db.listeName(nr, name); App.db.listeSetzen(nr, titel) }
@@ -44,7 +50,7 @@ object Geraete {
         override fun gehoert() = App.podcasts.gehoert; override fun gehoert(id: String, an: Boolean) = App.podcasts.gehoertFern(id, an)
         override fun stile(): Map<String, Boolean> = Stile.vonHand(e.stilVonHand).flatMap { (a, m) -> m.map { Pair(a + "\t" + it.key, it.value) } }.toMap()
         override fun stil(k: String, an: Boolean?) { e.stilVonHand = Stile.vonHandSetzen(e.stilVonHand, k.substringBefore('\t'), k.substringAfter('\t'), an) }
-        override fun fertig() { bib.listenLesen(); Widgets.zeichnen(App.ctx) }
+        override fun fertig() { if (herzNeu.isNotEmpty() || albumNeu.isNotEmpty()) bib.herzenFern(herzNeu, albumNeu); herzNeu = LinkedHashMap(); albumNeu = LinkedHashMap(); bib.listenLesen(); Widgets.zeichnen(App.ctx) }
     }
 
     @Synchronized private fun bereit(): Boolean {
@@ -54,6 +60,7 @@ object Geraete {
         ort = when (e.abArt) { "github" -> GitHubAblage(e.abOrt, e.abSchluessel); else -> return false }
         val u = AbUebersetzer(Bestand1); val k = Abgleicher(e.abGeraet, e.abName, Geordnet(u))
         try { val m = Json.lesen(datei.readText()) as Map<*, *>; u.erinnern(m["u"] as String); k.erinnern(m["k"] as String) } catch (_: Exception) { }
+        k.schritt = { s, x -> zeigeStand(s, x) }; u.fortschritt = { zeigeStand("Übernimmt die Listen", 0.4f + 0.4f * it) }
         ueber = u; kern = k; return true }
     private fun sichern(k: String) { val neu = File(datei.path + ".neu"); neu.writeText("{\"u\":" + Json.text(ueber!!.merken()) + ",\"k\":" + Json.text(k) + "}"); neu.renameTo(datei) }
 
@@ -64,11 +71,11 @@ object Geraete {
     private fun weiter() { App.haupt.removeCallbacks(takt); if (an && (sichtbar || App.spieler.spielt)) App.haupt.postDelayed(takt, if (fehler.isEmpty()) 20_000 else 60_000) }
 
     fun jetzt(fertig: (String?) -> Unit = {}) { if (!an) return; if (!laeuft.compareAndSet(false, true)) { nochmal.set(true); return }
-        App.lang { val f = lauf(); laeuft.set(false); App.oben { fertig(f); weiter(); if (nochmal.getAndSet(false)) hoerer() } } }
+        App.lang { val f = lauf(); laeuft.set(false); zeigeStand(null); App.oben { fertig(f); weiter(); if (nochmal.getAndSet(false)) hoerer() } } }
     /** Ein Durchgang (Hintergrund); null = gut. */
     fun lauf(): String? { try { bib.laden(); if (!bereit()) return null; val k = kern!!; val o = ort!!
             if (!App.quellen.netzDa()) { if (k.erfassen(Geordnet(ueber!!).stand())) sichern(k.merken()); return "Kein Internet" }
-            val anders = k.abgleichen(o) { sichern(it) }; verlauf(o); fehler = ""; zuletzt = System.currentTimeMillis(); if (anders) { App.echo("Abgleich übernommen"); bib.melden() } else App.echo("Abgleich fertig"); return null
+            val anders = k.abgleichen(o) { sichern(it) }; zeigeStand("Hörzeit", 0.93f); verlauf(o); fehler = ""; zuletzt = System.currentTimeMillis(); if (anders) { App.echo("Abgleich übernommen"); bib.melden() } else App.echo("Abgleich fertig"); return null
         } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; App.echo("Abgleich Fehler $fehler"); return fehler } }
 
     private val fassungen = HashMap<String, String>()
@@ -89,6 +96,7 @@ object Geraete {
 
 fun geraeteBlatt(a: MainActivity) { val e = a.e
     if (Geraete.an) { val wer = Geraete.andere; val b = Blatt(a, "Geräte abgleichen", "Über GitHub: ${e.abOrt}" + "\n" + (if (Geraete.fehler.isNotEmpty()) Geraete.fehler else if (wer.isEmpty()) "Noch kein anderes Gerät dabei" else "Gleich mit: ${wer.joinToString(", ")}"))
+        if (Geraete.stand != null) b.dazu(AbgleichBalken(a).apply { folgen() })
         b.zeile(R.drawable.i_neu, "Jetzt abgleichen", if (Geraete.zuletzt > 0) "zuletzt " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(Geraete.zuletzt)) else "") { a.sp.hinweis("Gleicht ab …"); Geraete.jetzt { f -> a.sp.hinweis(f ?: "Alles auf dem gleichen Stand") } }
         b.zeile(R.drawable.i_stift, "Name dieses Handys", e.abName) { a.eingabeFeld("Name dieses Handys", e.abName, "z. B. Handy") { e.abName = it; Geraete.neuerName() } }
         b.zeile(R.drawable.i_zu, "Abgleich beenden") { a.frage("Abgleich beenden?", "Deine Listen und Herzen bleiben auf jedem Gerät, sie laufen ab dann nur getrennt weiter.", "Beenden") { Geraete.einrichten(""); e.abSchluessel = ""; } }.zeigen(); return }
@@ -96,5 +104,14 @@ fun geraeteBlatt(a: MainActivity) { val e = a.e
 
 private fun gitHubBlatt(a: MainActivity) { val e = a.e; val b = Blatt(a, "Geräte abgleichen", "Herzen, Playlists, Genres, Podcasts, „Weiterhören“ und Hörzeit sind dann auf Handy und PC gleich. Musikdateien und Passwörter werden nicht übertragen. Dafür legst du einmal ein privates GitHub-Repository und einen Schlüssel an; die Anleitung führt dich durch."); val o = a.feld(e.abOrt.ifEmpty { "gansklebrig/mukke-abgleich" }, "name/repository"); val s = a.feld("", "Schlüssel (github_pat_…)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD); val t = a.text("", 14f, F.WARN)
     b.zeile(R.drawable.i_teilen, "Anleitung öffnen", bleibt = true) { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gansklebrig/mukke/blob/main/ANLEITUNG.md#abgleich"))) }
-    b.dazu(o).dazu(s).dazu(t).dazu(a.knopf("Verbinden", true) { t.text = "Prüft …"; val ort = o.text.toString().trim(); val k = s.text.toString().trim()
-        App.lang { try { if (App.pruefstand) GitHubAblage.HEIM = "http://10.0.2.2:4546"; GitHubAblage(ort, k).pruefen(); App.oben { e.abOrt = ort; e.abSchluessel = k; Geraete.einrichten("github"); b.zu(); a.sp.hinweis("Gleicht zum ersten Mal ab …"); Geraete.jetzt { f -> a.sp.hinweis(f ?: "Abgleich läuft") } } } catch (x: Exception) { App.oben { t.text = x.message ?: "Ging nicht" } } } }).zeigen() }
+    val bal = AbgleichBalken(a).apply { visibility = android.view.View.GONE }; var laeuft = false
+    b.dazu(o).dazu(s).dazu(t).dazu(bal).dazu(a.knopf("Verbinden", true) { if (laeuft) return@knopf; laeuft = true; t.setTextColor(F.MATT); t.text = "Prüft den Schlüssel …"; val ort = o.text.toString().trim(); val k = s.text.toString().trim(); fun schief(m: String) { laeuft = false; bal.visibility = android.view.View.GONE; t.setTextColor(F.WARN); t.text = m }
+        App.lang { try { if (App.pruefstand) GitHubAblage.HEIM = "http://10.0.2.2:4546"; GitHubAblage(ort, k).pruefen(); App.oben { e.abOrt = ort; e.abSchluessel = k; Geraete.einrichten("github"); t.text = "Der erste Abgleich kann etwas dauern. Du kannst das Blatt schließen und weiter Musik hören."; bal.visibility = android.view.View.VISIBLE; bal.folgen(); a.sp.hinweis("Gleicht zum ersten Mal ab …")
+            Geraete.jetzt { f -> if (f == null) { b.zu(); a.sp.hinweis("Alles auf dem gleichen Stand") } else { schief(f); a.sp.hinweis(f) } } } } catch (x: Exception) { App.oben { schief(x.message ?: "Ging nicht") } } } }).zeigen() }
+
+/** Schmaler Balken mit Text darüber; folgt dem laufenden Durchgang, solange er zu sehen ist. */
+class AbgleichBalken(a: MainActivity) : android.widget.LinearLayout(a) { private val t = a.text("", 13f, F.TEXT); private val b = android.widget.ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(F.GOLD); progressBackgroundTintList = android.content.res.ColorStateList.valueOf(F.LINIE) }
+    private val h: (Pair<String, Float>?) -> Unit = { s -> if (s != null) { val p = (s.second * 100).toInt(); t.text = "${s.first} · $p %"; b.setProgress((s.second * 1000).toInt(), true); contentDescription = "Abgleich $p Prozent" } }
+    init { orientation = VERTICAL; val r = (12 * resources.displayMetrics.density).toInt(); setPadding(0, r, 0, r); addView(t); addView(b, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+    fun folgen() { Geraete.standHoerer = h; h(Geraete.stand) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); if (Geraete.standHoerer === h) Geraete.standHoerer = null } }

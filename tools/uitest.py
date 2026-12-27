@@ -531,11 +531,11 @@ def wolke():
     klick("Mehr"); klick("Verbindung trennen"); klick("Trennen", 2, letzte=True); pruefe("Trennen räumt auf", bool(finde("Verbinden")) and any("disconnect" in z for z in Wolke.log), str(Wolke.log[-2:])); heil("SoundCloud insgesamt", n); start(); srv.shutdown()
 class Hub(http.server.BaseHTTPRequestHandler):
     """Nachgebautes GitHub-Repository für den Abgleich."""
-    d = {}; n = 0
+    d = {}; n = 0; zaeh = 0
     def log_message(self, *a): pass
     def antwort(self):
         import base64
-        n = int(self.headers.get("Content-Length", 0) or 0); k = self.rfile.read(n).decode() if n else ""; x = urllib.parse.unquote(self.path.split("/contents/", 1)[1]) if "/contents/" in self.path else None
+        time.sleep(Hub.zaeh); n = int(self.headers.get("Content-Length", 0) or 0); k = self.rfile.read(n).decode() if n else ""; x = urllib.parse.unquote(self.path.split("/contents/", 1)[1]) if "/contents/" in self.path else None
         if self.headers.get("Authorization") != "Bearer github_pat_test": return self.raus(401, b"{}")
         if x is None: return self.raus(200, b'{"private":true}')
         if x == "": return self.raus(200, json.dumps([{"type": "file", "name": a, "sha": b[0]} for a, b in Hub.d.items()]).encode())
@@ -553,8 +553,11 @@ def abgleich():
     zeit = lambda: int(time.time() * 1000) + 5000; e = {}
     def pc(**neu):
         e.update({k: [zeit(), v] for k, v in neu.pop("e").items()}); Hub.n += 1; Hub.d["geraet-pc.json"] = (f"s{Hub.n}", json.dumps({"mukke": 1, "geraet": "pc", "name": "Windows-PC", "e": e}))
-    pc(e={}); frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_einrichten")
-    klick("Schlüssel (github_pat_…)", 0.6); adb("input text github_pat_test"); time.sleep(0.6); adb("input keyevent 111"); time.sleep(1); n = len(echos()); klick("Verbinden", 1); pruefe("Abgleich eingerichtet", bool(warte("Abgleich fertig|Abgleich übernommen", 25, n)) and any(k.startswith("geraet-") and k != "geraet-pc.json" for k in Hub.d), str(list(Hub.d)))
+    pc(e={f"herz/fern{i}|lied{i}": ["", f"Fern {i}", f"Lied {i}", 200] for i in range(4000)}); Hub.zaeh = 3          # so groß und so langsam wie im echten Leben
+    frisch(); start(); klick("Einstellungen"); klick("Sichern und Teilen", 1); klick("Geräte abgleichen", 1); foto("abgleich_einrichten")
+    klick("Schlüssel (github_pat_…)", 0.6); adb("input text github_pat_test"); time.sleep(0.6); adb("input keyevent 111"); time.sleep(1); n = len(echos()); vorher = len(staue()); klick("Verbinden", 0.5); time.sleep(3); foto("abgleich_balken"); x = baum(); pruefe("Fortschritt beim ersten Abgleich zu sehen", bool(re.search(r"Abgleich \d+ Prozent|(Holt|Übernimmt|Fragt|Vergleicht|Gibt)[^\"]* · \d+ %", x)), " | ".join(re.findall(r'text="([^"]*%[^"]*)"', x)))
+    pruefe("Abgleich eingerichtet", bool(warte("Abgleich fertig|Abgleich übernommen", 25, n)) and any(k.startswith("geraet-") and k != "geraet-pc.json" for k in Hub.d), str(list(Hub.d)))
+    Hub.zaeh = 0; lang = [z for z in staue()[vorher:] if "Geraete" in z or "Abgleich" in z or "3000 ms" in z]; pruefe("App bleibt beim großen Abgleich bedienbar", not lang, " | ".join(lang[:2])[:600])
     herzen = lambda: [k for k, v in hier().items() if k.startswith("herz/") and v[1]]; vor = herzen()          # frühere Prüfungen können schon Herzen vergeben haben
     frisch(); klick("Musik"); klick("Titel"); time.sleep(1); klick("Mehr"); n = len(echos()); klick("Zu Favoriten", 1); warte("Abgleich", 15, n); time.sleep(3)
     herz = [k for k in herzen() if k not in vor]; pruefe("Herz vom Handy kommt beim anderen Gerät an", len(herz) == 1, f"{vor} + {herz}")
@@ -848,6 +851,7 @@ def zufall():
     for saat in (7, 21, 99) + ((3, 5, 8, 13) if NUR else ()):
         adb("logcat -b crash -c"); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(2); adb(f"monkey -p {PKG} -s {saat} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-pinchzoom 8 --pct-rotation 2 -v 3000", 400); time.sleep(2)
         abst = run("adb logcat -d -b crash", 60); pruefe(f"3000 zufällige Eingaben ohne Absturz (Folge {saat})", PKG not in abst, abst[-1500:] if PKG in abst else "")
+def staue(): return [z.split("STAU ", 1)[1] for z in run("adb logcat -d -s Mukke:W", 60).splitlines() if "STAU " in z]
 def bericht():
     stau = [z.split("STAU ", 1)[1] for z in run("adb logcat -d -s Mukke:W", 60).splitlines() if "STAU " in z]; open(OUT + "/stau.txt", "w").write("\n".join(stau)); print(f"STAU {len(stau)} Einträge", flush=True)
     alle = [z for z in run("adb logcat -d", 60).splitlines() if "ANR in Window" in z and PKG in z]

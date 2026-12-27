@@ -41,11 +41,13 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
 
     /** Einmal beim Start (Hintergrund). */
     @Synchronized fun laden() {
-        if (geladen) return
+        if (geladen) return; Taetigkeit.setze("einlesen", "Öffnet deine Sammlung")
+        try {
         angabenMap.putAll(db.angaben()); offline.putAll(db.offline()); for ((i, ms) in db.stellen()) { stellen[i] = ms; stellenFolge[i] = stellenZahl.incrementAndGet() }
         marken = db.marken(); favoriten = db.favoriten(); herzAlben = db.herzAlben(); listenSetzen(db.listen())
         App.podcasts.laden(); neuAufbauen(); offenesNachtragen()
         geladen = true; melden()
+        } finally { Taetigkeit.weg("einlesen") }
         App.oben { beobachten() }
     }
 
@@ -112,8 +114,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun istFavorit(t: Titel) = favoriten.contains(t.id)
     fun favorit(t: Titel, an: Boolean = !istFavorit(t)) { favoriten = if (an) listOf(t.id) + favoriten.filter { it != t.id } else favoriten.filter { it != t.id }; App.merken { db.favorit(t.id, an) }; melden(); Widgets.zeichnen(ctx) }
     // Vom Abgleich mit einem anderen Gerät: Datenbank gleich (läuft auf dem Merk-Faden), der Speicher auf dem Haupt-Faden, damit ein eben getipptes Herz nicht verloren geht
-    fun herzFern(id: String, an: Boolean) { db.favorit(id, an); App.oben { favoriten = favoriten.filter { it != id }.let { if (an) listOf(id) + it else it } } }
-    fun albumFern(s: String, an: Boolean) { db.herzAlbum(s, an); App.oben { herzAlben = herzAlben.filter { it != s }.let { if (an) listOf(s) + it else it } } }
+    /** Von einem anderen Gerät: alles auf einmal in die Anzeige, gespeichert ist es dann schon. */
+    fun herzenFern(h: Map<String, Boolean>, al: Map<String, Boolean>) = App.oben { val neu = { l: List<String>, m: Map<String, Boolean> -> if (m.isEmpty()) l else m.filterValues { it }.keys.reversed() + l.filter { it !in m } }; favoriten = neu(favoriten, h); herzAlben = neu(herzAlben, al); melden() }
     fun stelleFern(id: String, ms: Long) { db.stelle(id, ms); if (ms <= 0) stellen.remove(id) else { stellen[id] = ms; stellenFolge[id] = stellenZahl.incrementAndGet() } }
     /** Playlists, die oft gespielt werden und darum oben stehen. */
     @Volatile var oftListen: Set<Long> = emptySet(); private set
@@ -142,7 +144,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         })
     }
 
-    @Synchronized fun lokalLesen() {
+    @Synchronized fun lokalLesen() { try { lokalLesenJetzt() } finally { Taetigkeit.weg("einlesen") } }
+    private fun lokalLesenJetzt() {
         if (!darf()) return
         val neu30 = Build.VERSION.SDK_INT >= 30
         val spalten = arrayListOf("_id", "title", "artist", "album", "album_id", "track", "duration", "year", "date_added", "_data", "is_music").apply { if (neu30) { add("album_artist"); add("genre") } }
@@ -150,7 +153,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         val t = ArrayList<Titel>(); val alb = HashMap<String, ArrayList<Pair<Titel, String>>>()
         ctx.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, spalten.toTypedArray(), "duration>=20000 AND is_ringtone=0 AND is_notification=0 AND is_alarm=0", null, null)?.use { c ->
             fun s(i: Int) = (c.getString(i) ?: "").let { if (it == "<unknown>") "" else it }
-            while (c.moveToNext()) {
+            while (c.moveToNext()) { if (c.position % 100 == 0) Taetigkeit.setze("einlesen", "Liest die Musik auf dem Handy", c.position / c.count.toFloat())
                 val pfad = s(9)
                 val buch = Buecher.buchVon(pfad, eigene) != null
                 if (c.getInt(10) == 0 && !buch && !pfad.contains("/Music", true) && !pfad.contains("/Download", true)) continue      // Sprachnachrichten, Anruf-Mitschnitte
@@ -170,7 +173,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
             Album(id, Quelle.LOKAL, e.album.ifEmpty { "Einzelne Titel" }, k, e.cover, l.maxOf { it.first.jahr }, l.maxOf { it.first.hinzu }, l.firstOrNull { it.first.genre.isNotEmpty() }?.first?.genre ?: "") }
         val buecher = Buecher.ausDateien(b, eigene); val altBuch = titel.values.filter { it.quelle == Quelle.BUCH }; val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
         val buchNeu = altBuch.toSet() != buecher.toSet(); val musikNeu = alt.size != t.size || alt.toSet() != t.toSet(); if (!buchNeu && !musikNeu) return
-        if (buchNeu) db.ersetzen(Quelle.BUCH, emptyList(), buecher)
+        Taetigkeit.setze("einlesen", "Ordnet Alben und Titel"); if (buchNeu) db.ersetzen(Quelle.BUCH, emptyList(), buecher)
         if (musikNeu) db.ersetzen(Quelle.LOKAL, a, t); neuAufbauen(); melden()
         App.echo("Bibliothek ${t.size} Titel, ${a.size} Alben auf dem Handy" + if (buecher.isEmpty()) "" else ", ${buecher.map { it.albumId }.distinct().size} Hörbücher")
         App.analyse.anstossen()

@@ -67,6 +67,11 @@ class Knopf(s: String, private val stark: Boolean = false, private val zeichen: 
     override fun paintComponent(g0: Graphics) { val g = g0.fein(); val h = height.toDouble(); g.color = if (an) (if (drueber) C.HELL else C.GOLD) else if (drueber) C.LINIE else C.FLAECHE2; g.fill(RoundRectangle2D.Double(0.0, 0.0, width.toDouble(), h, h, h)); if (isFocusOwner) { g.color = C.GOLD; g.draw(RoundRectangle2D.Double(1.0, 1.0, width - 3.0, h - 3, h, h)) }
         val f = if (an) C.GRUND else if (isEnabled) C.TEXT else C.MATT; if (zeichen != null) Zeichen.malen(g, zeichen, 15.0, (h - 16) / 2, 16.0, f); g.font = font; g.color = f; val m = g.fontMetrics; g.drawString(text, insets.left, ((h - m.height) / 2 + m.ascent).toInt()); g.dispose() } }
 
+/** Fortschrittsbalken; [anteil] kleiner 0 = Ende nicht absehbar, dann wandert er. */
+class Balken : JComponent() { private var ist = 0f; private var lauf = 0f; private val t = Timer(33) { ist += (anteil - ist) * 0.15f; lauf = (lauf + 0.012f) % 1.4f; repaint() }; var anteil = 0f; set(v) { if (v >= 0 && field < 0) ist = 0f; field = v }
+    init { preferredSize = Dimension(200, 6) }; override fun addNotify() { super.addNotify(); t.start() }; override fun removeNotify() { t.stop(); super.removeNotify() }
+    override fun paintComponent(g0: Graphics) { if (!isShowing) return; val g = g0.fein(); val h = height.toDouble(); val w = width.toDouble(); val r = RoundRectangle2D.Double(0.0, 0.0, w, h, h, h); g.color = C.LINIE; g.fill(r); g.clip(r); g.color = C.GOLD; if (anteil >= 0) g.fill(RoundRectangle2D.Double(0.0, 0.0, maxOf(h, w * ist), h, h, h)) else g.fill(RoundRectangle2D.Double((lauf - 0.4) * w, 0.0, w * 0.4, h, h, h)); g.dispose() } }
+
 /** Waagrechter Schieber: ziehen, Mausrad, Pfeiltasten; doppelt klicken = Grundwert. */
 class Schieber(private val von: Int, private val bis: Int, wert: Int, private val grund: Int?, private val fertig: (Int) -> Unit) : JComponent() { var wert = wert; set(v) { val n = v.coerceIn(von, bis); if (n != field) { field = n; repaint() } }; private var zieht = false
     init { preferredSize = Dimension(150, 28); minimumSize = Dimension(60, 28); maximumSize = Dimension(400, 28); isFocusable = true; cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)

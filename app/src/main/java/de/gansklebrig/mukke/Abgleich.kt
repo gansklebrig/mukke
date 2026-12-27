@@ -11,7 +11,7 @@ package de.gansklebrig.mukke
 
 /** Ein Lied, wie es über Geräte hinweg heißt. [id] nur, wenn sie überall gleich ist (Bandcamp, Server …), sonst leer. */
 data class LiedRef(val id: String, val kuenstler: String, val name: String, val sek: Int) {
-    val schluessel: String get() = normName(kuenstler) + "|" + normTitel(name)
+    val schluessel: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normName(kuenstler) + "|" + normTitel(name) }          // wird bei jedem Vergleich gebraucht
     fun liste(): List<Any?> = listOf(id, kuenstler, name, sek.toDouble())
     companion object {
         fun aus(x: Any?): LiedRef? = (x as? List<*>)?.takeIf { it.size == 4 }?.let { LiedRef(it[0] as? String ?: "", it[1] as? String ?: "", it[2] as? String ?: return null, (it[3] as? Double ?: 0.0).toInt()) }
@@ -57,14 +57,17 @@ class Abgleicher(private val geraet: String, private val name: String, private v
     private var basis: Map<String, Any?> = emptyMap(); private var ersterMal = true
     private val fremd = HashMap<String, Pair<String, AbStand>>()          // Datei → Fassung, Inhalt
     private var ungesendet = false
-    /** Andere Geräte, die mitmachen. */
-    val andere: List<String> get() = synchronized(this) { fremd.values.map { it.second.name } }
+    /** Andere Geräte, die mitmachen. Nie mit Sperre: Die Oberfläche fragt danach, während ein Durchgang läuft – und der wartet seinerseits auf die Oberfläche. */
+    @Volatile var andere: List<String> = emptyList(); private set
+    private fun andereMerken() { andere = fremd.values.map { it.second.name } }
+    /** Was gerade geschieht und wie weit es ist (0 bis 1); kommt aus dem Hintergrund. */
+    @Volatile var schritt: (String, Float) -> Unit = { _, _ -> }
 
     /** Alles, was einen Neustart überleben muss. */
     @Synchronized fun merken(): String = "{\"eigen\":" + Json.text(AbText.schreiben(AbStand(geraet, name, eigen))) + ",\"basis\":" + AbText.wert(basis) + ",\"neu\":$ungesendet,\"erst\":$ersterMal,\"fremd\":{" +
         fremd.entries.joinToString(",") { (d, p) -> Json.text(d) + ":[" + Json.text(p.first) + "," + Json.text(AbText.schreiben(p.second)) + "]" } + "}}"
     @Synchronized fun erinnern(t: String) { try { val m = Json.lesen(t) as Map<*, *>; eigen = LinkedHashMap(AbText.lesen(m["eigen"] as String)!!.eintraege); @Suppress("UNCHECKED_CAST") run { basis = m["basis"] as Map<String, Any?> }; ungesendet = m["neu"] == true; ersterMal = m["erst"] != false
-        for ((d, p) in m["fremd"] as Map<*, *>) { val l = p as List<*>; AbText.lesen(l[1] as String)?.let { fremd[d as String] = Pair(l[0] as String, it) } } } catch (_: Exception) { eigen = LinkedHashMap(); basis = emptyMap(); fremd.clear(); ersterMal = true } }
+        for ((d, p) in m["fremd"] as Map<*, *>) { val l = p as List<*>; AbText.lesen(l[1] as String)?.let { fremd[d as String] = Pair(l[0] as String, it) } } } catch (_: Exception) { eigen = LinkedHashMap(); basis = emptyMap(); fremd.clear(); ersterMal = true }; andereMerken() }
 
     private fun zusammen(): Map<String, AbEintrag> { val o = HashMap<String, Pair<AbEintrag, String>>()
         for ((g, e) in fremd.values.map { Pair(it.second.geraet, it.second.eintraege) } + Pair(geraet, eigen)) for ((k, x) in e) { val da = o[k]; if (da == null || x.zeit > da.first.zeit || x.zeit == da.first.zeit && g > da.second) o[k] = Pair(x, g) }
@@ -80,18 +83,19 @@ class Abgleicher(private val geraet: String, private val name: String, private v
 
     /** Ein ganzer Durchgang: holen, vergleichen, übernehmen, abgeben. true = hier hat sich etwas geändert. [sichern] läuft, bevor etwas abgegeben wird. */
     @Synchronized fun abgleichen(ort: Ablage, sichern: (String) -> Unit): Boolean {
-        val meine = "geraet-$geraet.json"; val da = ort.liste().filterKeys { it.startsWith("geraet-") && it.endsWith(".json") }
-        for ((d, f) in da) if (d != meine && fremd[d]?.first != f) AbText.lesen(ort.lesen(d))?.let { fremd[d] = Pair(f, it) }          // halb Geschriebenes: beim nächsten Mal
-        fremd.keys.retainAll(da.keys)
+        schritt("Fragt GitHub", 0.05f); val meine = "geraet-$geraet.json"; val da = ort.liste().filterKeys { it.startsWith("geraet-") && it.endsWith(".json") }
+        val offen = da.filter { (d, f) -> d != meine && fremd[d]?.first != f }.entries.toList()
+        for ((i, x) in offen.withIndex()) { val (d, f) = x; schritt("Holt die Listen der anderen Geräte", 0.1f + 0.2f * i / offen.size); AbText.lesen(ort.lesen(d))?.let { fremd[d] = Pair(f, it) } }          // halb Geschriebenes: beim nächsten Mal
+        fremd.keys.retainAll(da.keys); andereMerken(); schritt("Vergleicht", 0.32f)
         if (ersterMal) lokal.vorbereiten(zusammen().mapValues { it.value.wert })
         val vorher = lokal.stand(); erfassen(vorher)
         val tun = zusammen().filter { (k, e) -> e.wert != vorher[k] }.mapValues { it.value.wert }
         var anders = false
-        if (tun.isNotEmpty()) { lokal.anwenden(tun); val nachher = lokal.stand(); val b = HashMap(basis)
+        if (tun.isNotEmpty()) { schritt("Übernimmt ${tun.size} Änderungen", 0.4f); lokal.anwenden(tun); val nachher = lokal.stand(); val b = HashMap(basis)
             // nur was übernommen werden sollte, zählt als abgeglichen: Was der Mensch inzwischen getippt hat, fällt beim nächsten Vergleich auf
             for (k in tun.keys) { if (nachher[k] != vorher[k]) anders = true; if (k in nachher) b[k] = nachher[k] else b.remove(k) }; basis = b }
         sichern(merken())
-        if (ungesendet || meine !in da) { ort.schreiben(meine, AbText.schreiben(AbStand(geraet, name, eigen))); ungesendet = false; sichern(merken()) }
+        if (ungesendet || meine !in da) { schritt("Gibt deine Listen ab", 0.85f); ort.schreiben(meine, AbText.schreiben(AbStand(geraet, name, eigen))); ungesendet = false; sichern(merken()) }
         return anders }
 }
 
@@ -110,12 +114,17 @@ interface AbBestand {
     /** Genre von Hand: „Album⇥Genre“ → ja/nein. */
     fun stile(): Map<String, Boolean>; fun stil(k: String, an: Boolean?)
     fun fertig() {}
+    /** Viele Änderungen auf einmal (in der Datenbank: ein einziger Vorgang statt Tausender). */
+    fun gemeinsam(f: () -> Unit) = f()
 }
 
 /** Übersetzt zwischen dem Bestand einer App und den Schlüsseln des Abgleichs. [gemerkt] überlebt Neustarts (siehe [merken]). */
 class AbUebersetzer(private val b: AbBestand) : AbLokal {
     /** Eigene Kennung → so heißt das Lied überall. Bleibt auch, wenn die Datei hier fehlt: sonst sähe eine herausgenommene Speicherkarte aus wie „Herz entfernt“. */
     private val namen = HashMap<String, LiedRef>(); private val listenNr = LinkedHashMap<Long, String>()
+    /** Wie viel von einem großen Schwung schon übernommen ist (0 bis 1). */
+    var fortschritt: (Float) -> Unit = {}
+    @Volatile private var herzZeit: Map<String, Long> = emptyMap(); @Volatile private var albumZeit: Map<String, Long> = emptyMap()
     fun merken(): String = AbText.wert(mapOf("namen" to namen.mapValues { it.value.liste() }, "listen" to listenNr.mapKeys { "${it.key}" }))
     fun erinnern(t: String) { try { val m = Json.lesen(t) as Map<*, *>; for ((k, v) in m["namen"] as Map<*, *>) LiedRef.aus(v)?.let { namen[k as String] = it }; for ((k, v) in m["listen"] as Map<*, *>) listenNr[(k as String).toLong()] = v as String } catch (_: Exception) { } }
 
@@ -125,34 +134,37 @@ class AbUebersetzer(private val b: AbBestand) : AbLokal {
     private fun stelleId(id: String) = if (Sicherungsregeln.bleibtGleich(id)) id else ref(id)?.let { "lied:" + it.schluessel }
 
     override fun stand(): Map<String, Any?> { val o = LinkedHashMap<String, Any?>()
-        for ((id, _) in b.herzen()) ref(id)?.let { o.putIfAbsent("herz/" + it.schluessel, it.liste()) }
-        for ((s, _) in b.alben()) o["album/$s"] = true
+        val hz = HashMap<String, Long>(); for ((id, z) in b.herzen()) ref(id)?.let { if (o.putIfAbsent("herz/" + it.schluessel, it.liste()) == null) hz[it.schluessel] = z }; herzZeit = hz
+        val al = b.alben(); for ((s, _) in al) o["album/$s"] = true; albumZeit = al.toMap()
         for (l in b.listen()) { val nr = listenNr.getOrPut(l.id) { java.util.UUID.randomUUID().toString() }; o["liste/$nr"] = mapOf("n" to l.name, "t" to l.titel.mapNotNull { ref(it)?.liste() }) }
         for ((id, ms) in b.stellen()) if (ms > 0) stelleId(id)?.let { o["stelle/$it"] = ms.toDouble() }
         for (a in b.abos().keys) o["abo/$a"] = true
         for (id in b.gehoert()) o["folge/$id"] = true
         for ((k, an) in b.stile()) o["stil/$k"] = an
         return o }
-    override fun zeit(schluessel: String): Long? = when { schluessel.startsWith("herz/") -> b.herzen().firstOrNull { ref(it.first)?.schluessel == schluessel.substring(5) }?.second; schluessel.startsWith("album/") -> b.alben().firstOrNull { it.first == schluessel.substring(6) }?.second; else -> null }
+    /** Aus dem letzten [stand]; einzeln nachzuschlagen wäre bei Tausenden Herzen eine Ewigkeit. */
+    override fun zeit(schluessel: String): Long? = when { schluessel.startsWith("herz/") -> herzZeit[schluessel.substring(5)]; schluessel.startsWith("album/") -> albumZeit[schluessel.substring(6)]; else -> null }
     /** Beim ersten Mal: Playlists gleichen Namens sind dieselbe; ihre Titel kommen zusammen. */
     override fun vorbereiten(fremd: Map<String, Any?>) { val da = b.listen().filter { it.id !in listenNr }.associateBy { it.name }
         for ((k, v) in fremd) { if (!k.startsWith("liste/")) continue; val m = v as? Map<*, *> ?: continue; val l = da[m["n"]] ?: continue; val ids = (m["t"] as? List<*>).orEmpty().mapNotNull { LiedRef.aus(it) }.map { hier(it) }
             listenNr[l.id] = k.substring(6); b.listeSetzen(l.id, l.name, ids + l.titel.filter { it !in ids }) } }
 
-    override fun anwenden(neu: Map<String, Any?>) {
-        for ((k, v) in neu) { val rest = k.substringAfter('/'); try { when (k.substringBefore('/')) {
-            "herz" -> { val alt = b.herzen().filter { ref(it.first)?.schluessel == rest }; val r = LiedRef.aus(v)
-                if (r == null) alt.forEach { b.herz(it.first, false, 0) } else if (alt.isNotEmpty()) alt.forEach { namen[it.first] = r } else { val id = (if (r.id.isNotEmpty() && b.titel(r.id) != null) r.id else b.finde(r)); if (id != null) { namen[id] = r; b.herz(id, true, System.currentTimeMillis()) } } }          // fehlt das Lied hier noch, wartet das Herz
+    override fun anwenden(neu: Map<String, Any?>) { b.gemeinsam { eintragen(neu) }; b.fertig() }
+    private fun eintragen(neu: Map<String, Any?>) { val jeHerz = b.herzen().groupBy({ ref(it.first)?.schluessel }, { it.first }); val jeStelle by lazy(LazyThreadSafetyMode.NONE) { b.stellen().keys.groupBy { stelleId(it) } }; val nrs = b.listen().mapTo(HashSet()) { it.id }; var i = 0
+        for ((k, v) in neu) { if (i++ % 50 == 0) fortschritt(i / neu.size.toFloat())
+             val rest = k.substringAfter('/'); try { when (k.substringBefore('/')) {
+            "herz" -> { val alt = jeHerz[rest] ?: emptyList(); val r = LiedRef.aus(v)
+                if (r == null) alt.forEach { b.herz(it, false, 0) } else if (alt.isNotEmpty()) alt.forEach { namen[it] = r } else { val id = (if (r.id.isNotEmpty() && b.titel(r.id) != null) r.id else b.finde(r)); if (id != null) { namen[id] = r; b.herz(id, true, System.currentTimeMillis()) } } }          // fehlt das Lied hier noch, wartet das Herz
             "album" -> b.album(rest, v == true)
-            "liste" -> { val nr = listenNr.entries.firstOrNull { it.value == rest }?.key?.takeIf { n -> b.listen().any { it.id == n } }; val m = v as? Map<*, *>
+            "liste" -> { val nr = listenNr.entries.firstOrNull { it.value == rest }?.key?.takeIf { it in nrs }; val m = v as? Map<*, *>
                 if (m == null) { if (nr != null) { b.listeWeg(nr); listenNr.remove(nr) } }
                 else { val n = m["n"] as? String ?: "Playlist"; val ids = (m["t"] as? List<*>).orEmpty().mapNotNull { LiedRef.aus(it) }.map { hier(it) }; if (nr != null) b.listeSetzen(nr, n, ids) else listenNr[b.listeNeu(n, ids)] = rest } }
-            "stelle" -> { val ms = (v as? Double ?: 0.0).toLong(); if (!rest.startsWith("lied:")) b.stelle(rest, ms) else { val da = b.stellen().keys.filter { stelleId(it) == rest }; if (da.isNotEmpty()) da.forEach { b.stelle(it, ms) } else if (ms > 0) rest.substring(5).let { s -> b.finde(LiedRef("", s.substringBefore('|'), s.substringAfter('|'), 0)) }?.let { b.stelle(it, ms) } } }
+            "stelle" -> { val ms = (v as? Double ?: 0.0).toLong(); if (!rest.startsWith("lied:")) b.stelle(rest, ms) else { val da = jeStelle[rest] ?: emptyList(); if (da.isNotEmpty()) da.forEach { b.stelle(it, ms) } else if (ms > 0) rest.substring(5).let { s -> b.finde(LiedRef("", s.substringBefore('|'), s.substringAfter('|'), 0)) }?.let { b.stelle(it, ms) } } }
             "abo" -> b.abo(rest, v != null)
             "folge" -> b.gehoert(rest, v == true)
             "stil" -> b.stil(rest, v as? Boolean)
         } } catch (_: Exception) { } }          // ein kaputter Eintrag hält den Rest nicht auf
-        b.fertig() }
+    }
 }
 
 /** Playlists enthalten auch Lieder, die es hier nicht gibt; sie sind unsichtbar, dürfen beim Umsortieren aber nicht verrutschen. [von]/[nach] zählen nur Sichtbares. */

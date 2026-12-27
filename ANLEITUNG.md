@@ -167,6 +167,8 @@ Einmal einrichten, am besten am PC:
 5. „Generate token“ und den Schlüssel (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt.
 6. In Mukke Repository und Schlüssel eintragen und „Verbinden“. Am Handy: **Einstellungen › Sichern und Teilen › Geräte abgleichen**. Am PC: **Einstellungen › Handy und PC gleich halten**. Auf jedem Gerät derselbe Schlüssel; schick ihn dir ans Handy nur über etwas, dem du vertraust, oder erstelle fürs Handy einen zweiten.
 
+Der erste Abgleich kann bei großen Sammlungen etwas dauern. Ein Balken zeigt, wie weit er ist; du kannst dabei weiter Musik hören. Was sonst im Hintergrund läuft, zeigt die goldene Linie über der Leiste (am PC links unten). Antippen zeigt alles.
+
 Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
 
 <a name="windows"></a>

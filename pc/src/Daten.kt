@@ -92,16 +92,16 @@ object Bib : AbBestand {
 
     // ---- Musikordner lesen ----
     private val liest = java.util.concurrent.atomic.AtomicBoolean(false)
-    fun einlesen() { if (!liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; melden() } } }
+    fun einlesen() { if (!liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; Taetigkeit.weg("einlesen"); melden() } } }
     private fun lesen() {
-        laeuft = "Sieht deine Musikordner durch …"; melden(); val da = ArrayList<File>()
+        laeuft = "Sieht deine Musikordner durch …"; Taetigkeit.setze("einlesen", "Sieht deine Musikordner durch"); melden(); val da = ArrayList<File>()
         for (o in Einst.ordner) File(o).walkTopDown().onEnter { !it.name.startsWith(".") && !it.name.startsWith("$") }.onFail { _, _ -> }.forEach { if (it.isFile && it.extension.lowercase() in AUDIO_ENDUNGEN && !it.name.startsWith("._")) da += it }
         // Ist die Festplatte gerade nicht da, bleibt der alte Bestand, statt leer zu werden
         val weg = Einst.ordner.filter { !File(it).isDirectory }.map { File(it).path }
         val alt = titel; val neu = java.util.Collections.synchronizedList(ArrayList<Titel>()); alt.values.filterTo(neu) { t -> weg.any { t.ort.startsWith(it) } }
         val offen = ArrayList<File>(); for (f in da) { val t = alt["datei:" + f.path]; if (t != null && t.pfad == stempel(f)) neu += t else offen += f }
         if (offen.isNotEmpty()) { val n = java.util.concurrent.atomic.AtomicInteger(); val pool = Executors.newFixedThreadPool(minOf(6, Runtime.getRuntime().availableProcessors())) { r -> Thread(r, "mukke-lesen").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
-            for (f in offen) pool.execute { try { neu += ansehen(f) } catch (e: Exception) { e.printStackTrace() }; val k = n.incrementAndGet(); if (k % 10 == 0) { laeuft = "Liest neue Lieder: $k von ${offen.size}"; melden() } }
+            for (f in offen) pool.execute { try { neu += ansehen(f) } catch (e: Exception) { e.printStackTrace() }; val k = n.incrementAndGet(); Taetigkeit.setze("einlesen", "Liest neue Lieder: $k von ${offen.size}", k / offen.size.toFloat()); if (k % 200 == 0) { laeuft = "Liest neue Lieder: $k von ${offen.size}"; melden() } }
             pool.shutdown(); pool.awaitTermination(6, TimeUnit.HOURS) }
         val l = synchronized(neu) { neu.sortedBy { it.id } }; if (l.map { it.id + it.pfad } != alt.values.sortedBy { it.id }.map { it.id + it.pfad }) { setzen(l)
             Ort.schreiben(bestand, l.joinToString(",\n", "[", "]") { AbText.wert(listOf(it.id, it.name, it.kuenstler, it.album, it.albumId, it.nr.toDouble(), it.dauerMs.toDouble(), it.genre, it.jahr.toDouble(), it.hinzu.toDouble(), it.ort, it.cover, it.pfad)) }) }
@@ -125,7 +125,7 @@ object Bib : AbBestand {
     fun herzTitel() = herz.entries.sortedByDescending { it.value }.mapNotNull { titel[it.key] }
     fun istHerzAlbum(p: Platte) = herzAlbum.containsKey(p.haupt.schluessel)
     fun herzen(p: Platte) { val k = p.haupt.schluessel; if (herzAlbum.remove(k) == null) herzAlbum[k] = System.currentTimeMillis(); sichern() }
-    fun herzAlben() = herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { e -> alben.firstOrNull { it.haupt.schluessel == e.key } }
+    fun herzAlben(): List<Platte> { val nach = alben.associateBy { it.haupt.schluessel }; return herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { nach[it.key] } }
     val playlists: List<Playliste> get() = pl.values.sortedByDescending { it.id }
     fun playlist(nr: Long) = pl[nr]; fun sichtbar(p: Playliste) = p.titel.mapNotNull { titel[it] }
     fun neuePlaylist(name: String, ids: List<String>): Long { pl[++plNr] = Playliste(plNr, name, "eigen", ids); sichern(); return plNr }
@@ -135,8 +135,11 @@ object Bib : AbBestand {
     fun setzeStelle(id: String, ms: Long) { if (ms <= 0) { if (stelle.remove(id) == null) return } else { stelle.remove(id); stelle[id] = ms }; sichern() }
     fun weiterhoeren() = stelle.entries.reversed().mapNotNull { e -> titel[e.key]?.let { Pair(it, e.value) } }
     fun gehoertDazu(t: Titel, sek: Int) { verlauf = verlauf + Gehoert(System.currentTimeMillis() / 1000, t.id, sek, t.name, t.kuenstler, t.album); val v = verlauf; Ort.im { synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) } }; melden() }
-    fun verlaufDazu(l: List<Gehoert>) { verlauf = (verlauf + l).sortedBy { it.zeit }; val v = verlauf; synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) }; melden() }
-    fun zuletzt(n: Int) = verlauf.asReversed().asSequence().mapNotNull { titel[it.id] ?: nachSchluessel[normName(it.kuenstler) + "|" + normTitel(it.name)]?.let { i -> titel[i] } }.distinctBy { it.id }.take(n).toList()
+    fun verlaufDazu(l: List<Gehoert>) { verlauf = (verlauf + l).sortedBy { it.zeit }; val v = verlauf; Ort.im { synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) } }; melden() }
+    /** Gemerkt, solange sich nichts ändert: Vom Handy kommen Tausende Einträge, die es hier gar nicht gibt. */
+    private var zuletztVon: List<Any> = emptyList(); private var zuletztListe = emptyList<Titel>()
+    fun zuletzt(n: Int): List<Titel> { val von = listOf(verlauf, titel, n); if (zuletztVon.size != 3 || zuletztVon[0] !== verlauf || zuletztVon[1] !== titel || zuletztVon[2] != n) { zuletztListe = zuletztSuchen(n); zuletztVon = von }; return zuletztListe }
+    private fun zuletztSuchen(n: Int) = verlauf.asReversed().asSequence().mapNotNull { titel[it.id] ?: nachSchluessel[normName(it.kuenstler) + "|" + normTitel(it.name)]?.let { i -> titel[i] } }.take(3000 + n).distinctBy { it.id }.take(n).toList()
 
     // ---- Analyse ----
     private fun datei(t: Titel) = File(analyse, Integer.toHexString((t.id + t.pfad).hashCode()) + java.lang.Long.toHexString(t.dauerMs) + ".txt")
@@ -190,13 +193,14 @@ object Abgleichen {
     private class Oben(private val u: AbUebersetzer) : AbLokal { private fun <T> auf(f: () -> T): T { var r: T? = null; var x: Throwable? = null; javax.swing.SwingUtilities.invokeAndWait { try { r = f() } catch (e: Throwable) { x = e } }; x?.let { throw it }; @Suppress("UNCHECKED_CAST") return r as T }
         override fun stand() = auf { u.stand() }; override fun zeit(schluessel: String) = auf { u.zeit(schluessel) }; override fun vorbereiten(fremd: Map<String, Any?>) = auf { u.vorbereiten(fremd) }; override fun anwenden(neu: Map<String, Any?>) = auf { u.anwenden(neu) } }
     private fun bereit() { if (kern != null) return; if (Einst.text("abGeraet").isEmpty()) Einst.setzen("abGeraet", java.util.UUID.randomUUID().toString().take(8))
-        ort = GitHubAblage(Einst.text("abOrt"), Tresor.lesen()); val u = AbUebersetzer(Bib); val k = Abgleicher(Einst.text("abGeraet"), name(), Oben(u)); try { val m = Json.lesen(datei.readText()) as Map<*, *>; u.erinnern(m["u"] as String); k.erinnern(m["k"] as String) } catch (_: Exception) { }; ueber = u; kern = k }
+        ort = GitHubAblage(Einst.text("abOrt"), Tresor.lesen()); val u = AbUebersetzer(Bib); val k = Abgleicher(Einst.text("abGeraet"), name(), Oben(u)); try { val m = Json.lesen(datei.readText()) as Map<*, *>; u.erinnern(m["u"] as String); k.erinnern(m["k"] as String) } catch (_: Exception) { }; k.schritt = { s, x -> Taetigkeit.setze("abgleich", "Abgleich: $s", x) }; ueber = u; kern = k }
     fun name() = Einst.text("abName").ifEmpty { System.getenv("COMPUTERNAME") ?: "Computer" }
     @Synchronized fun anstossen(ms: Long = 2000) { if (!an) return; naechster?.cancel(false); naechster = Ort.spaeter.schedule({ Ort.im { lauf(); anstossen(if (fehler.isEmpty()) 20_000 else 60_000) } }, ms, TimeUnit.MILLISECONDS) }
     private val riegel = Any()
-    fun lauf(): String? = synchronized(riegel) { try { if (!an) return null; bereit(); val k = kern!!; val s = { t: String -> Ort.schreiben(datei, "{\"u\":" + Json.text(ueber!!.merken()) + ",\"k\":" + Json.text(t) + "}") }
+    fun lauf(): String? = synchronized(riegel) { try { laufJetzt() } finally { Taetigkeit.weg("abgleich") } }
+    private fun laufJetzt(): String? { return try { if (!an) return null; bereit(); val k = kern!!; val s = { t: String -> Ort.schreiben(datei, "{\"u\":" + Json.text(ueber!!.merken()) + ",\"k\":" + Json.text(t) + "}") }
         val anders = try { k.abgleichen(ort!!, s) } catch (x: Exception) { if (k.erfassen(Oben(ueber!!).stand())) s(k.merken()); throw x }
-        verlauf(ort!!); fehler = ""; zuletzt = System.currentTimeMillis(); Ort.echo(if (anders) "Abgleich übernommen" else "Abgleich fertig"); if (anders) Bib.melden(); null } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; Ort.echo("Abgleich Fehler $fehler"); fehler } }
+        Taetigkeit.setze("abgleich", "Abgleich: Hörzeit", 0.93f); verlauf(ort!!); fehler = ""; zuletzt = System.currentTimeMillis(); Ort.echo(if (anders) "Abgleich übernommen" else "Abgleich fertig"); if (anders) Bib.melden(); null } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; Ort.echo("Abgleich Fehler $fehler"); fehler } }
     private fun verlauf(o: Ablage) { val j = System.currentTimeMillis(); if (j - verlaufZeit < 600_000) return; verlaufZeit = j; kiste.mkdirs(); val meine = AbVerlauf.datei(Einst.text("abGeraet")); val fremd = ArrayList<Gehoert>()
         for ((d, f) in o.liste()) { if (!d.startsWith("verlauf-") || d == meine || !Regex("[\\w.-]+").matches(d)) continue; val h = File(kiste, d); if (fassungen[d] != f || !h.isFile) { h.writeText(o.lesen(d)); fassungen[d] = f }; fremd += AbVerlauf.lesen(h.readText()) }
         val s = fremd.mapTo(HashSet()) { AbVerlauf.schluessel(it) }; val alt = Bib.verlauf; val da = alt.mapTo(HashSet()) { AbVerlauf.schluessel(it) }

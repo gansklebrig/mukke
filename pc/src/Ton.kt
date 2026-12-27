@@ -137,8 +137,10 @@ fun zeit(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 
 /** Sieht Lieder im Hintergrund an (Tempo, Tonart, Lautheit) – Grundlage für gute Übergänge und die Genre-Knöpfe. */
 object Ansehen {
-    private val vorn = java.util.concurrent.LinkedBlockingDeque<Titel>(); private var laeuft = false; private val pech = HashSet<String>()
+    private val vorn = java.util.concurrent.LinkedBlockingDeque<Titel>(); private var laeuft = false; private val pech = HashSet<String>(); private var erledigt = 0
+    private fun offen() = Bib.titel.values.count { it.id !in pech && Bib.angaben(it.id) == null }
     fun vorziehen(t: Titel) { if (Bib.angaben(t.id) != null || t.id in pech || vorn.peekFirst()?.id == t.id) return; vorn.addFirst(t); anstossen() }
-    @Synchronized fun anstossen() { if (laeuft) return; laeuft = true; Thread({ while (true) { val t = vorn.pollFirst() ?: (if (Einst.an("analyse", true)) Bib.titel.values.firstOrNull { it.id !in pech && Bib.angaben(it.id) == null && !Bib.nurCloud(java.io.File(it.ort)) } else null); if (t == null) { synchronized(this) { laeuft = false }; break }; if (Bib.angaben(t.id) != null) continue
+    @Synchronized fun anstossen() { if (laeuft) return; laeuft = true; Thread({ while (true) { val t = vorn.pollFirst() ?: (if (Einst.an("analyse", true)) Bib.titel.values.firstOrNull { it.id !in pech && Bib.angaben(it.id) == null && !Bib.nurCloud(java.io.File(it.ort)) } else null); if (t == null) { erledigt = 0; Taetigkeit.weg("analyse"); synchronized(this) { laeuft = false }; break }; if (Bib.angaben(t.id) != null) continue
+        val rest = offen().coerceAtLeast(1); Taetigkeit.setze("analyse", "Hört Lieder an: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()); erledigt++
         try { val a = Analyse(t.dauerMs); var n = 0L; dekodieren(t.ort, 0, { true }) { b, k -> a.dazu(b, k); n += k; true }; if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } }
 }

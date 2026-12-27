@@ -13,7 +13,7 @@ class GitHubAblage(private val ort: String, private val schluessel: String, priv
         sha.clear(); for (x in Json.lesen(a.text) as? List<*> ?: emptyList<Any>()) { val m = x as? Map<*, *> ?: continue; if (m["type"] == "file") sha[m["name"] as String] = m["sha"] as String }; return HashMap(sha) }
     override fun lesen(name: String): String { val a = ruf("/contents/${kodiert(name)}", art = "application/vnd.github.raw+json"); if (a.code != 200) fehler(a); return a.text }
     override fun schreiben(name: String, text: String) { val b = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
-        val a = ruf("/contents/${kodiert(name)}", "PUT", "{\"message\":\"Abgleich\",\"content\":\"$b\"" + (sha[name]?.let { ",\"sha\":\"$it\"" } ?: "") + "}"); if (a.code != 200 && a.code != 201) fehler(a)
+        val a = ruf("/contents/${kodiert(name)}", "PUT", "{\"message\":\"Abgleich\",\"content\":\"$b\"" + (sha[name]?.let { ",\"sha\":\"$it\"" } ?: "") + "}"); if (a.code == 409 || a.code == 422) throw QuellFehler("Ein anderes Gerät war gerade schneller, gleich noch einmal"); if (a.code != 200 && a.code != 201) fehler(a)
         (((Json.lesen(a.text) as? Map<*, *>)?.get("content") as? Map<*, *>)?.get("sha") as? String)?.let { sha[name] = it } }
 }
 

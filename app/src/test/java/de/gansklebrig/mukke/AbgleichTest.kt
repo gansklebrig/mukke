@@ -13,7 +13,8 @@ class AbgleichTest {
         val t = LinkedHashMap<String, Titel>(); val h = LinkedHashMap<String, Long>(); val a = LinkedHashMap<String, Long>(); val l = LinkedHashMap<Long, Playliste>(); val s = HashMap<String, Long>(); val ab = HashMap<String, String>(); val g = HashSet<String>(); val st = HashMap<String, Boolean>(); var nr = 0L
         init { lieder.forEach { dazu(it) } }
         fun dazu(n: String, id: String = "$vorsatz$n") { t[id] = Titel(id, Quelle.LOKAL, n, "Reh", "A", "a", dauerMs = 60000) }
-        override fun titel(id: String) = t[id]; override fun finde(r: LiedRef) = t.values.firstOrNull { it.schluessel == r.schluessel }?.id
+        override fun titel(id: String) = t[id]; var schnell: Map<String, String>? = null
+        override fun finde(r: LiedRef) = schnell?.let { m -> m[r.schluessel]?.let { "$vorsatz$it" } } ?: t.values.firstOrNull { it.schluessel == r.schluessel }?.id
         override fun herzen() = h.toList(); override fun herz(id: String, an: Boolean, zeit: Long) { if (an) h[id] = zeit else h.remove(id) }
         override fun alben() = a.toList(); override fun album(schluessel: String, an: Boolean) { if (an) a[schluessel] = 1 else a.remove(schluessel) }
         override fun listen() = l.values.toList(); override fun listeNeu(name: String, titel: List<String>): Long { l[++nr] = Playliste(nr, name, "eigen", titel); return nr }
@@ -43,6 +44,12 @@ class AbgleichTest {
     @Test fun fehlendeDateiIstKeinLoeschen() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("Tau")), lager); val p = Seite("pc", Geraet("C:/", listOf("Tau")), lager)
         h.g.herz("lokal:Tau", true, 5); h.los(); p.los(); h.g.t.clear(); h.neustart(); h.los(); p.los(); assertEquals(1, p.g.h.size)
         lager.d["geraet-x.json"] = Pair(99, "{\"mukke\":1,\"ger"); lager.d["fremd.txt"] = Pair(1, "?"); p.los(); assertEquals(1, p.g.h.size) }
+    @Test fun grosseSammlungBleibtFlott() { val lager = Lager(); val l = (1..4000).map { "Lied $it" }; val a = Seite("handy", Geraet("lokal:", l), lager); val b = Seite("pc", Geraet("C:/", l), lager); val nach = l.associateBy { "reh|" + normTitel(it) }
+        l.forEach { a.g.herz("lokal:$it", true, 5) }; val t = System.nanoTime(); a.los(); b.g.schnell = nach; val schritte = ArrayList<Float>(); b.ab.schritt = { _, x -> schritte += x }; b.los(); val ms = (System.nanoTime() - t) / 1_000_000; assertEquals(4000, b.g.h.size); assertTrue("dauerte $ms ms", ms < 4000); assertTrue(schritte.size >= 4 && schritte == schritte.sorted()) }
+    /** Die Oberfläche fragt nach den anderen Geräten, während ein Durchgang auf das Netz (oder auf sie selbst) wartet. */
+    @Test fun anzeigeWartetNie() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("Tau")), lager); h.los(); val drin = java.util.concurrent.CountDownLatch(1); val auf = java.util.concurrent.CountDownLatch(1)
+        val zaeh = object : Ablage by lager { override fun lesen(name: String): String { drin.countDown(); auf.await(); return lager.lesen(name) } }; val p = Seite("pc", Geraet("C:/", listOf("Tau")), lager); val f = Thread { p.ab.abgleichen(zaeh) { } }.apply { start() }; drin.await()
+        var da: List<String>? = null; val o = Thread { da = p.ab.andere }.apply { start() }; o.join(1000); val gut = da != null; auf.countDown(); f.join(); assertTrue("Anzeige wartete auf den Durchgang", gut); assertEquals(listOf("handy"), p.ab.andere) }
     @Test fun playlists() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("A", "B", "C")), lager); val p = Seite("pc", Geraet("C:/", listOf("A", "C")), lager)
         val a = h.g.listeNeu("Feuer", listOf("lokal:A", "lokal:B", "lokal:C")); p.g.listeNeu("Feuer", listOf("C:/C")); h.los(); p.los(); h.los()
         val b = p.g.l.values.single(); assertEquals(listOf("C:/A", "fern:reh|b", "C:/C"), b.titel)

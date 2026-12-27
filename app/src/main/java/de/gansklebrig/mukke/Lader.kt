@@ -62,13 +62,13 @@ class Lader(private val ctx: Context) {
                 fehltNetz(a).let { grund = it }; if (grund.isNotEmpty()) break
                 val g = App.einst.limitGb; if (g > 0 && belegt() > g * 1_000_000_000L) { grund = "Speichergrenze von $g GB erreicht"; break }
                 abbruch = -1; var letzte = -1
-                val f: (Long, Long) -> Unit = { n, von -> val p = if (von > 0) (n * 100 / von).toInt() else 0; if (p != letzte) { letzte = p; val s = Stand(a.name, p); stand = s; zeigen(s); if (p % 2 == 0) melden() } }
+                val f: (Long, Long) -> Unit = { n, von -> val p = if (von > 0) (n * 100 / von).toInt() else 0; if (p != letzte) { letzte = p; val s = Stand(a.name, p); stand = s; Taetigkeit.setze("laden", "Lädt ${a.name}", p / 100f); zeigen(s); if (p % 2 == 0) melden() } }
                 f(0, 1)
                 try { eins(a, f); if (abbruch != a.nr) App.db.auftragWeg(a.nr); App.echo("Geladen ${a.name}") }
                 catch (e: Exception) { android.util.Log.w("Mukke", "Laden ${a.name}", e); if (abbruch != a.nr) { if (halt) { grund = "macht weiter, sobald du Mukke wieder öffnest"; break }; grund = fehltNetz(a); if (grund.isNotEmpty()) break; App.db.auftragFehler(a.nr, e.message ?: "ging nicht") } }
                 stand = null
             }
-        } finally { stand = null; laeuft = false; lesen() }
+        } finally { stand = null; Taetigkeit.weg("laden"); laeuft = false; lesen() }
     }
 
     private fun wurzel(): File {

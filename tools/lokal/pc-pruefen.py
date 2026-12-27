@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Selbsttest des Windows-Programms mit künstlicher Musik und nachgebautem GitHub. Aufruf: pc-pruefen.py <java-Befehl …> ; Bilder landen in $AUS (Vorgabe /tmp/pc-bilder)."""
-import base64, hashlib, http.server, json, os, shutil, subprocess, sys, tempfile, threading, urllib.parse, zipfile
+import base64, hashlib, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, zipfile
 sys.stdout.reconfigure(encoding="utf-8")
 AUS = os.environ.get("AUS", os.path.join(tempfile.gettempdir(), "pc-bilder")); ORT = os.path.join(tempfile.gettempdir(), "pc-probe"); shutil.rmtree(ORT, True); shutil.rmtree(AUS, True); os.makedirs(AUS)
 FF = os.environ.get("FFMPEG", "ffmpeg"); musik = os.path.join(ORT, "Musik")
@@ -12,7 +12,7 @@ for i, n in enumerate(["Abendnebel", "Größe des Waldes", "Tau"]): lied("Fläch
 for i, n in enumerate(["Morgenrot", "Zweitlied"]): lied("Klickgans/Testalbum", f"{n}.flac", n, "Klickgans", "Testalbum", i + 1, 30, 330 + 60 * i, "0xA85A2C", "Psytrance")
 for i in range(8): lied(f"Band {i}/Platte {i}", f"Stück {i}.mp3", f"Stück {i}", f"Band {i}", f"Platte {i}", 1, 25, 200 + 25 * i, ["0x3E5A3C", "0xC9A961", "0x201812", "0xDE4F25"][i % 4], ["Techno", "Dub", "Hip-Hop", "Rock"][i % 4])
 class Hub(http.server.BaseHTTPRequestHandler):
-    d = {"geraet-handy.json": ("s1", json.dumps({"mukke": 1, "geraet": "handy", "name": "Handy", "e": {"liste/abc": [5, {"n": "Vom Handy", "t": [["bct:1", "Klickgans", "Morgenrot", 30], ["bct:2", "Nur", "Auf dem Handy", 99], ["", "Flächenreh", "Tau", 32]]}], "herz/klickgans|morgenrot": [6, ["bct:1", "Klickgans", "Morgenrot", 30]]}}))}; n = 1
+    d = {"geraet-handy.json": ("s1", json.dumps({"mukke": 1, "geraet": "handy", "name": "Handy", "e": {"liste/abc": [5, {"n": "Vom Handy", "t": [["bct:1", "Klickgans", "Morgenrot", 30], ["bct:2", "Nur", "Auf dem Handy", 99], ["", "Flächenreh", "Tau", 32]]}], "herz/klickgans|morgenrot": [6, ["bct:1", "Klickgans", "Morgenrot", 30]], **{f"herz/fern{i}|lied{i}": [7, ["", f"Fern {i}", f"Lied {i}", 200]] for i in range(4000)}}}))}; n = 1
     def log_message(self, *a): pass
     def neu(self):
         if self.path.endswith("version-pc.json"): b = json.dumps({"versionCode": 999999, "versionName": "Probe-Update", "sha256": Hub.summe}).encode(); c = 200
@@ -24,7 +24,7 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if x is None: b = b'{"private":true}'
         elif x == "": b = json.dumps([{"type": "file", "name": a, "sha": s[0]} for a, s in Hub.d.items()]).encode()
         elif self.command == "PUT": m = json.loads(k); Hub.n += 1; Hub.d[x] = (f"s{Hub.n}", base64.b64decode(m["content"]).decode()); b = json.dumps({"content": {"sha": f"s{Hub.n}"}}).encode()
-        else: b = Hub.d[x][1].encode()
+        else: time.sleep(1.5); b = Hub.d[x][1].encode()
         self.send_response(c); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     do_GET = do_PUT = tun
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hub); threading.Thread(target=srv.serve_forever, daemon=True).start()
