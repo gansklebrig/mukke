@@ -64,8 +64,9 @@ def finde(s, x=None, letzte=False):
     return None
 def klick(s, pause=1.2, versuche=4, letzte=False, rollen=True, **k):
     for i in range(versuche):
-        m = finde(s, letzte=letzte)
+        x = baum(); m = x and finde(s, x, letzte=letzte)
         if m: tippe(m, **k); time.sleep(pause); return True
+        if not x: continue          # nichts gelesen: nicht blind wischen, das schließt sonst den Spieler
         if i and rollen: adb("input swipe 540 900 540 1700 250" if i == 2 else "input swipe 540 1700 540 900 250")
         time.sleep(0.8)
     pruefe(f"Knopf „{s}“ gefunden", False); foto("fehlt"); return False
@@ -246,7 +247,8 @@ def neues():
     frisch(); start(); klick("Podcasts"); klick("Gänsefunk"); time.sleep(1); n = len(echos()); klick("Folge eins"); pruefe("Kapitel gefunden", bool(warte("Kapitel Folge eins: 4", 15, n)))
     pruefe("Werbung wird übersprungen", bool(warte("Hinweis Werbung übersprungen", 25, n)) and bool(warte("Spielt Folge eins ab 40000", 8, n)), " | ".join(echos()[n:][-4:])); klick("Laufender Titel"); time.sleep(1.5); foto("kapitel"); x = baum(); pruefe("Laufendes Kapitel steht im Spieler", bool(finde("Kapitel: Das Thema", x)) or bool(finde("Das Thema", x)))
     klick("Das Thema", letzte=True); time.sleep(1); foto("kapitel_blatt"); n = len(echos()); klick("Verabschiedung", letzte=True); pruefe("Tippen springt ins Kapitel", bool(warte("Spielt Folge eins ab 120000", 8, n)))
-    time.sleep(2); klick("Verabschiedung", letzte=True); time.sleep(1); n = len(echos()); klick("Werbung", letzte=True); time.sleep(6); e = echos()[n:]; pruefe("Von Hand angetippte Werbung bleibt", any("Spielt Folge eins ab 8000" in z for z in e) and not any("übersprungen" in z for z in e), " | ".join(e[-4:]))
+    time.sleep(1); adb("input keyevent 127"); time.sleep(1)      # angehalten lesen: sonst ist die Folge zu Ende, bevor der Bildschirm gelesen ist
+    klick("Verabschiedung", letzte=True); time.sleep(1); n = len(echos()); klick("Werbung", letzte=True); adb("input keyevent 126"); time.sleep(7); e = echos()[n:]; pruefe("Von Hand angetippte Werbung bleibt", any("Spielt Folge eins ab 8000" in z for z in e) and not any("übersprungen" in z for z in e), " | ".join(e[-4:]))
     adb("cmd statusbar expand-notifications"); time.sleep(2); foto("leiste_podcast"); n = len(echos()); g = gold(); g and adb(f"input tap {g[2] + (g[2] - g[0]) // 3} {(g[1] + g[3]) // 2}"); pruefe("Spulen in der Leiste wirkt", bool(g) and bool(warte("Spielt Folge eins ab", 6, n))); adb("cmd statusbar collapse"); time.sleep(1.5)
     klick("Equalizer", letzte=True); time.sleep(1); foto("klang"); n = len(echos()); m = teil("Bass, ")
     if pruefe("Klangregler da", bool(m)): a, b, c, d = map(int, m.groups()); y = (b + d) // 2; adb(f"input swipe {(a + c) // 2} {y} {a + (c - a) * 3 // 4} {y} 500"); w = warte("Klang ", 5, n); pruefe("Klang wird für diesen Ausgang gemerkt", w.startswith("Klang handy:Lautsprecher ") and int(w.split()[2]) >= 4, w)
