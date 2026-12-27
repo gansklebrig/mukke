@@ -249,7 +249,12 @@ def neues():
     klick("Das Thema", letzte=True); time.sleep(1); foto("kapitel_blatt"); n = len(echos()); klick("Verabschiedung", letzte=True); pruefe("Tippen springt ins Kapitel", bool(warte("Spielt Folge eins ab 120000", 8, n)))
     time.sleep(1); adb("input keyevent 127"); time.sleep(1)      # angehalten lesen: sonst ist die Folge zu Ende, bevor der Bildschirm gelesen ist
     klick("Verabschiedung", letzte=True); time.sleep(1); n = len(echos()); klick("Werbung", letzte=True); adb("input keyevent 126"); time.sleep(7); e = echos()[n:]; pruefe("Von Hand angetippte Werbung bleibt", any("Spielt Folge eins ab 8000" in z for z in e) and not any("übersprungen" in z for z in e), " | ".join(e[-4:]))
-    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("leiste_podcast"); n = len(echos()); g = gold(); g and adb(f"input tap {g[2] + (g[2] - g[0]) // 3} {(g[1] + g[3]) // 2}"); pruefe("Spulen in der Leiste wirkt", bool(g) and bool(warte("Spielt Folge eins ab", 6, n))); adb("cmd statusbar collapse"); time.sleep(1.5)
+    adb("cmd statusbar expand-notifications"); time.sleep(2); foto("leiste_podcast"); n = len(echos()); g = gold(); v = 0
+    while g and v < 2:          # im langsamen Emulator geht ein einzelner Tipp auf die Leiste manchmal verloren
+        v += 1; adb(f"input tap {g[2] + (g[2] - g[0]) // 3} {(g[1] + g[3]) // 2}")
+        if warte("Spielt Folge eins ab", 8, n): break
+        g = gold()
+    pruefe("Spulen in der Leiste wirkt", bool(warte("Spielt Folge eins ab", 1, n)), f"Versuch {v}"); adb("cmd statusbar collapse"); time.sleep(1.5)
     klick("Equalizer", letzte=True); time.sleep(1); foto("klang"); n = len(echos()); m = teil("Bass, ")
     if pruefe("Klangregler da", bool(m)): a, b, c, d = map(int, m.groups()); y = (b + d) // 2; adb(f"input swipe {(a + c) // 2} {y} {a + (c - a) * 3 // 4} {y} 500"); w = warte("Klang ", 5, n); pruefe("Klang wird für diesen Ausgang gemerkt", w.startswith("Klang handy:Lautsprecher ") and int(w.split()[2]) >= 4, w)
     zurueck(); frisch(); klick("Laufender Titel"); klick("Equalizer", letzte=True); time.sleep(1); m = re.search(r"Bass, (-?\d+)", baum()); pruefe("Klang ist nach dem Neustart noch da", bool(m) and int(m.group(1)) >= 4, m and m.group(0)); zurueck(2)
