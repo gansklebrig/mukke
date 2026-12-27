@@ -129,7 +129,7 @@ class AbUebersetzer(private val b: AbBestand) : AbLokal {
         for ((s, _) in b.alben()) o["album/$s"] = true
         for (l in b.listen()) { val nr = listenNr.getOrPut(l.id) { java.util.UUID.randomUUID().toString() }; o["liste/$nr"] = mapOf("n" to l.name, "t" to l.titel.mapNotNull { ref(it)?.liste() }) }
         for ((id, ms) in b.stellen()) if (ms > 0) stelleId(id)?.let { o["stelle/$it"] = ms.toDouble() }
-        for ((a, n) in b.abos()) o["abo/$a"] = n
+        for (a in b.abos().keys) o["abo/$a"] = true
         for (id in b.gehoert()) o["folge/$id"] = true
         for ((k, an) in b.stile()) o["stil/$k"] = an
         return o }

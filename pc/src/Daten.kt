@@ -1,0 +1,208 @@
+package de.gansklebrig.mukke.pc
+
+import de.gansklebrig.mukke.*
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.swing.SwingUtilities
+
+/** Ordner und kleine Helfer des Windows-Programms. */
+object Ort {
+    val daten: File = File(System.getProperty("mukke.daten") ?: ((System.getenv("LOCALAPPDATA") ?: (System.getProperty("user.home") + "/.local/share")) + "/Mukke-Daten")).apply { mkdirs() }
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    val cover = File(daten, "cover").apply { mkdirs() }
+    /** Erst daneben schreiben, dann tauschen: Ein Absturz mittendrin hinterlässt nie eine halbe Datei. */
+    fun schreiben(f: File, t: String) { val n = File(f.path + ".neu"); n.writeText(t); Files.move(n.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+    fun echo(s: String) { println("ECHO $s"); System.out.flush() }
+    private fun faeden(name: String, n: Int) = Executors.newFixedThreadPool(n) { r -> Thread(r, name).apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
+    val allgemein = faeden("mukke", 4); val bilder = faeden("mukke-bild", 3); val eilig = faeden("mukke-eilig", 2)
+    val spaeter = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mukke-uhr").apply { isDaemon = true } }
+    fun im(f: () -> Unit) { allgemein.execute { try { f() } catch (e: Throwable) { e.printStackTrace() } } }
+    fun oben(f: () -> Unit) { if (SwingUtilities.isEventDispatchThread()) f() else SwingUtilities.invokeLater(f) }
+}
+
+/** ffmpeg liegt dem Programm bei und liest jedes Format. */
+object Werkzeug {
+    private fun finde(n: String): String { val x = if (Ort.windows) "$n.exe" else n; val neben = System.getProperty("mukke.werkzeug")?.let { File(it, x) }; return if (neben?.isFile == true) neben.path else x }
+    val ffmpeg by lazy { finde("ffmpeg") }; val ffprobe by lazy { finde("ffprobe") }
+    fun lauf(vararg b: String, sek: Long = 30): ByteArray? { val p = ProcessBuilder(*b).redirectError(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.close()
+        val w = Ort.spaeter.schedule({ p.destroyForcibly() }, sek, TimeUnit.SECONDS); val d = p.inputStream.readBytes(); p.waitFor(); w.cancel(false); return if (p.exitValue() == 0) d else null }
+}
+
+/** Kleine Ablage für Geheimes: unter Windows an das eigene Benutzerkonto gebunden (DPAPI), sonst nur für den Nutzer lesbar. */
+object Tresor {
+    private val f = File(Ort.daten, "schluessel")
+    private fun ps(befehl: String, ein: String): String { val p = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", befehl).redirectError(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.use { it.write((ein + "\n").toByteArray()) }; return p.inputStream.readBytes().toString(Charsets.UTF_8).trim() }
+    fun setzen(s: String) { if (s.isEmpty()) { f.delete(); return }
+        val zu = if (Ort.windows) ps("ConvertFrom-SecureString (ConvertTo-SecureString ([Console]::In.ReadLine()) -AsPlainText -Force)", s).also { require(it.length > 40) { "Windows konnte den Schlüssel nicht verschlüsseln" } } else s
+        Ort.schreiben(f, zu); if (!Ort.windows) { f.setReadable(false, false); f.setReadable(true, true) } }
+    fun lesen(): String = if (!f.isFile) "" else if (Ort.windows) ps("[Net.NetworkCredential]::new('', (ConvertTo-SecureString ([Console]::In.ReadLine()))).Password", f.readText()) else f.readText()
+}
+
+/** Einstellungen als einfache JSON-Datei. */
+object Einst {
+    private val f = File(Ort.daten, "einstellungen.json")
+    private val m: ConcurrentHashMap<String, Any> = ConcurrentHashMap<String, Any>().apply { try { for ((k, v) in Json.lesen(f.readText()) as Map<*, *>) if (v != null) put(k as String, v) } catch (_: Exception) { } }
+    fun text(k: String, g: String = "") = m[k] as? String ?: g
+    fun zahl(k: String, g: Int) = (m[k] as? Double)?.toInt() ?: g
+    fun an(k: String, g: Boolean) = m[k] as? Boolean ?: g
+    @Synchronized fun setzen(k: String, v: Any) { m[k] = if (v is Int) v.toDouble() else v; Ort.schreiben(f, AbText.wert(m.toSortedMap())) }
+    val blende get() = BlendWunsch(BlendArt.entries.firstOrNull { it.name == text("blendArt") } ?: BlendArt.KLUG, zahl("blendSekunden", 6), an("albumLassen", true), an("tempoZiehen", true))
+    var ordner: List<String> get() = text("ordner").split('\n').filter { it.isNotEmpty() }; set(v) = setzen("ordner", v.joinToString("\n"))
+}
+
+/** Der ganze Bestand im Speicher; geändert wird nur auf dem Oberflächen-Faden, gespeichert im Hintergrund. */
+object Bib : AbBestand {
+    @Volatile var titel: Map<String, Titel> = emptyMap(); private set
+    @Volatile var alben: List<Platte> = emptyList(); private set
+    private var jeAlbum: Map<String, List<Titel>> = emptyMap(); private var nachSchluessel: Map<String, String> = emptyMap()
+    private val herz = LinkedHashMap<String, Long>(); private val herzAlbum = LinkedHashMap<String, Long>(); private val pl = LinkedHashMap<Long, Playliste>(); private var plNr = 0L
+    private val stelle = LinkedHashMap<String, Long>(); private val abo = LinkedHashMap<String, String>(); private val folge = LinkedHashSet<String>(); private val stil = LinkedHashMap<String, Boolean>()
+    private val angaben = ConcurrentHashMap<String, Angaben>()
+    @Volatile var verlauf: List<Gehoert> = emptyList(); private set
+    val hoerer = ArrayList<() -> Unit>(); private var gemeldet = false
+    @Volatile var laeuft = ""; private set
+    private val bestand = File(Ort.daten, "bestand.json"); private val meins = File(Ort.daten, "meins.json"); private val hoerzeit = File(Ort.daten, "verlauf.json"); private val analyse = File(Ort.daten, "analyse")
+
+    fun melden() = Ort.oben { if (!gemeldet) { gemeldet = true; javax.swing.Timer(60) { gemeldet = false; hoerer.toList().forEach { it() } }.apply { isRepeats = false; start() } } }
+
+    // ---- Laden und Speichern ----
+    private fun s(x: Any?) = x as? String ?: ""; private fun z(x: Any?) = (x as? Double ?: 0.0).toLong()
+    fun laden() {
+        try { setzen((Json.lesen(bestand.readText()) as List<*>).mapNotNull { x -> val l = x as? List<*>; if (l?.size != 13) null else Titel(s(l[0]), Quelle.LOKAL, s(l[1]), s(l[2]), s(l[3]), s(l[4]), z(l[5]).toInt(), z(l[6]), s(l[7]), z(l[8]).toInt(), z(l[9]), s(l[10]), s(l[11]), s(l[12])) }) } catch (_: Exception) { }
+        try { val m = Json.lesen(meins.readText()) as Map<*, *>
+            for ((k, v) in m["herz"] as Map<*, *>) herz[s(k)] = z(v); for ((k, v) in m["album"] as Map<*, *>) herzAlbum[s(k)] = z(v); for ((k, v) in m["stelle"] as Map<*, *>) stelle[s(k)] = z(v); for ((k, v) in m["abo"] as Map<*, *>) abo[s(k)] = s(v)
+            for (x in m["folge"] as List<*>) folge += s(x); for ((k, v) in m["stil"] as Map<*, *>) stil[s(k)] = v == true
+            for (x in m["listen"] as List<*>) { val l = x as List<*>; pl[z(l[0])] = Playliste(z(l[0]), s(l[1]), "eigen", (l[2] as List<*>).map { s(it) }) }; plNr = maxOf(z(m["nr"]), pl.keys.maxOrNull() ?: 0) } catch (_: Exception) { }
+        verlauf = try { AbVerlauf.lesen(hoerzeit.readText()) } catch (_: Exception) { emptyList() }
+        analyse.mkdirs()
+    }
+    private var sichertBald = false
+    /** Eigenes speichern (kurz gesammelt) und dem Abgleich Bescheid geben. */
+    private fun sichern() { melden(); Abgleichen.anstossen(); if (sichertBald) return; sichertBald = true; javax.swing.Timer(400) { sofortSichern() }.apply { isRepeats = false; start() } }
+    fun sofortSichern() { sichertBald = false; val t = AbText.wert(mapOf("herz" to herz.mapValues { it.value.toDouble() }, "album" to herzAlbum.mapValues { it.value.toDouble() }, "stelle" to stelle.mapValues { it.value.toDouble() }, "abo" to abo, "folge" to folge.toList(), "stil" to stil, "nr" to plNr.toDouble(), "listen" to pl.values.map { listOf(it.id.toDouble(), it.name, it.titel) })); synchronized(meins) { Ort.schreiben(meins, t) } }
+
+    private fun setzen(l: List<Titel>) { titel = l.associateBy { it.id }; jeAlbum = l.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }; nachSchluessel = l.associate { Pair(it.schluessel, it.id) }
+        alben = zusammenlegen(albenAus(l, emptyMap())).sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr }, { it.haupt.name.lowercase() })) }
+    fun titelVon(p: Platte) = p.alle.flatMap { jeAlbum[it.id] ?: emptyList() }.distinctBy { it.schluessel }
+    fun platteVon(t: Titel) = alben.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
+
+    // ---- Musikordner lesen ----
+    private val liest = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun einlesen() { if (!liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; melden() } } }
+    private fun lesen() {
+        laeuft = "Sieht deine Musikordner durch …"; melden(); val da = ArrayList<File>()
+        for (o in Einst.ordner) File(o).walkTopDown().onEnter { !it.name.startsWith(".") && !it.name.startsWith("$") }.onFail { _, _ -> }.forEach { if (it.isFile && it.extension.lowercase() in AUDIO_ENDUNGEN && !it.name.startsWith("._")) da += it }
+        // Ist die Festplatte gerade nicht da, bleibt der alte Bestand, statt leer zu werden
+        val weg = Einst.ordner.filter { !File(it).isDirectory }.map { File(it).path }
+        val alt = titel; val neu = java.util.Collections.synchronizedList(ArrayList<Titel>()); alt.values.filterTo(neu) { t -> weg.any { t.ort.startsWith(it) } }
+        val offen = ArrayList<File>(); for (f in da) { val t = alt["datei:" + f.path]; if (t != null && t.pfad == stempel(f)) neu += t else offen += f }
+        if (offen.isNotEmpty()) { val n = java.util.concurrent.atomic.AtomicInteger(); val pool = Executors.newFixedThreadPool(minOf(6, Runtime.getRuntime().availableProcessors())) { r -> Thread(r, "mukke-lesen").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+            for (f in offen) pool.execute { try { neu += ansehen(f) } catch (e: Exception) { e.printStackTrace() }; val k = n.incrementAndGet(); if (k % 10 == 0) { laeuft = "Liest neue Lieder: $k von ${offen.size}"; melden() } }
+            pool.shutdown(); pool.awaitTermination(6, TimeUnit.HOURS) }
+        val l = synchronized(neu) { neu.sortedBy { it.id } }; if (l.map { it.id + it.pfad } != alt.values.sortedBy { it.id }.map { it.id + it.pfad }) { setzen(l)
+            Ort.schreiben(bestand, l.joinToString(",\n", "[", "]") { AbText.wert(listOf(it.id, it.name, it.kuenstler, it.album, it.albumId, it.nr.toDouble(), it.dauerMs.toDouble(), it.genre, it.jahr.toDouble(), it.hinzu.toDouble(), it.ort, it.cover, it.pfad)) }) }
+        Ort.echo("Bibliothek ${l.size} Titel, ${alben.size} Alben"); melden(); Abgleichen.anstossen(); Ansehen.anstossen()
+    }
+    private fun stempel(f: File) = "${f.length()}|${f.lastModified()}"
+    /** Liegt die Datei nur in der Cloud (OneDrive „bei Bedarf“)? Dann nicht anfassen, sonst lüde Windows alles herunter. */
+    fun nurCloud(f: File) = Ort.windows && try { (Files.getAttribute(f.toPath(), "dos:attributes") as Int) and 0x400000 != 0 } catch (_: Exception) { false }
+    private fun ansehen(f: File): Titel {
+        val w = Einst.ordner.firstOrNull { f.path.startsWith(it) } ?: f.parent; val aus = ausPfad(Quelle.LOKAL, "", f.path.removePrefix(w).replace('\\', '/').trim('/'), f.length(), f.lastModified() / 1000, f.path)
+        val g = HashMap<String, String>(); var ms = 0L
+        if (!nurCloud(f)) Werkzeug.lauf(Werkzeug.ffprobe, "-v", "error", "-show_entries", "format=duration:format_tags:stream_tags", "-of", "json", f.path)?.let { d -> val m = Json.lesen(d.toString(Charsets.UTF_8)) as Map<*, *>
+            fun tags(x: Any?) { for ((k, v) in (x as? Map<*, *>)?.get("tags") as? Map<*, *> ?: return) g.putIfAbsent(s(k).lowercase(), s(v).trim()) }
+            tags(m["format"]); (m["streams"] as? List<*>)?.forEach { tags(it) }; ms = ((s((m["format"] as? Map<*, *>)?.get("duration"))).toDoubleOrNull() ?: 0.0).times(1000).toLong() }
+        val name = g["title"].orEmpty().ifEmpty { aus.name }; val k = g["artist"].orEmpty().ifEmpty { aus.kuenstler }; val album = g["album"].orEmpty().ifEmpty { aus.album }
+        return Titel("datei:" + f.path, Quelle.LOKAL, name, k, album, "ordner:" + f.parent + "|" + normTitel(album), g["track"].orEmpty().substringBefore('/').toIntOrNull() ?: aus.nr, ms, g["genre"].orEmpty(), Regex("\\d{4}").find(g["date"] ?: g["year"] ?: "")?.value?.toInt() ?: 0, f.lastModified() / 1000, f.path, "datei:" + f.path, stempel(f)) }
+
+    // ---- Herzen, Playlists … (Oberflächen-Faden) ----
+    fun istHerz(t: Titel) = herz.containsKey(t.id)
+    fun herzen(t: Titel, an: Boolean = !istHerz(t)) { if (an) herz[t.id] = System.currentTimeMillis() else for (x in herz.keys.toList()) if (x == t.id || titel[x]?.schluessel == t.schluessel) herz.remove(x); sichern() }
+    fun herzTitel() = herz.entries.sortedByDescending { it.value }.mapNotNull { titel[it.key] }
+    fun istHerzAlbum(p: Platte) = herzAlbum.containsKey(p.haupt.schluessel)
+    fun herzen(p: Platte) { val k = p.haupt.schluessel; if (herzAlbum.remove(k) == null) herzAlbum[k] = System.currentTimeMillis(); sichern() }
+    fun herzAlben() = herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { e -> alben.firstOrNull { it.haupt.schluessel == e.key } }
+    val playlists: List<Playliste> get() = pl.values.sortedByDescending { it.id }
+    fun playlist(nr: Long) = pl[nr]; fun sichtbar(p: Playliste) = p.titel.mapNotNull { titel[it] }
+    fun neuePlaylist(name: String, ids: List<String>): Long { pl[++plNr] = Playliste(plNr, name, "eigen", ids); sichern(); return plNr }
+    fun setzePlaylist(nr: Long, name: String? = null, ids: List<String>? = null) { val p = pl[nr] ?: return; pl[nr] = p.copy(name = name ?: p.name, titel = ids ?: p.titel); sichern() }
+    fun loeschePlaylist(nr: Long) { pl.remove(nr); sichern() }
+    fun stelleVon(id: String) = stelle[id] ?: 0
+    fun setzeStelle(id: String, ms: Long) { if (ms <= 0) { if (stelle.remove(id) == null) return } else { stelle.remove(id); stelle[id] = ms }; sichern() }
+    fun weiterhoeren() = stelle.entries.reversed().mapNotNull { e -> titel[e.key]?.let { Pair(it, e.value) } }
+    fun gehoertDazu(t: Titel, sek: Int) { verlauf = verlauf + Gehoert(System.currentTimeMillis() / 1000, t.id, sek, t.name, t.kuenstler, t.album); val v = verlauf; Ort.im { synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) } }; melden() }
+    fun verlaufDazu(l: List<Gehoert>) { verlauf = (verlauf + l).sortedBy { it.zeit }; val v = verlauf; synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) }; melden() }
+    fun zuletzt(n: Int) = verlauf.asReversed().asSequence().mapNotNull { titel[it.id] ?: nachSchluessel[normName(it.kuenstler) + "|" + normTitel(it.name)]?.let { i -> titel[i] } }.distinctBy { it.id }.take(n).toList()
+
+    // ---- Analyse ----
+    private fun datei(t: Titel) = File(analyse, Integer.toHexString((t.id + t.pfad).hashCode()) + java.lang.Long.toHexString(t.dauerMs) + ".txt")
+    fun angaben(id: String): Angaben? = angaben[id] ?: titel[id]?.let { t -> try { val z = datei(t).readText().split('\t'); if (z.size != 14 || z[0].toInt() != ANALYSE_STAND) null else Angaben(z[1].toFloat(), z[2], z[3].toFloat(), z[4].toInt(), z[5].toInt(), z[6].toInt(), z[7].toInt(), z[8].toFloat(), z[9].toInt(), z[10].toFloat(), z[11].toInt(), z[12].toInt(), java.util.Base64.getDecoder().decode(z[13])).also { angaben[id] = it } } catch (_: Exception) { null } }
+    fun angabenSetzen(t: Titel, a: Angaben) { angaben[t.id] = a; Ort.schreiben(datei(t), listOf(ANALYSE_STAND, a.bpm, a.tonart, a.lufs, a.anfang, a.ende, a.einklang, a.ausklang, a.bpmVorn, a.beatVorn, a.bpmHinten, a.beatHinten, a.dauer, java.util.Base64.getEncoder().encodeToString(a.welle)).joinToString("\t")); melden() }
+
+    // ---- Genre-Knöpfe (gleiche Regeln wie auf dem Handy) ----
+    private fun frage(t: Titel) = StilFrage(listOf(t.genre), t.name, angaben[t.id])
+    fun stilTitel(name: String): List<Titel> { val h = HashMap<String, Map<String, Boolean>>(); for ((k, v) in stil) { val a = k.substringBefore('\t'); h[a] = (h[a] ?: emptyMap()) + (k.substringAfter('\t') to v) }; val alb = HashMap<String, String>(); for (p in alben) for (a in p.alle) alb[a.id] = p.haupt.schluessel
+        return ohneDoppelte(titel.values.toList()).filter { name in Stile.zuordnen(frage(it), h[alb[it.albumId]] ?: emptyMap()) } }
+    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val m = Stile.ziehen(s, stilTitel(name), { frage(it) }, 60); return if (name == "Sleep") Stile.schlafOrdnen(m) { angaben(it) } else Mischung.flussOrdnen(m, { angaben(it) }) }
+
+    // ---- Für den Abgleich ----
+    override fun titel(id: String) = titel[id]; override fun finde(r: LiedRef) = nachSchluessel[r.schluessel]
+    override fun herzen() = herz.toList(); override fun herz(id: String, an: Boolean, zeit: Long) { if (an) herz[id] = zeit else herz.remove(id) }
+    override fun alben() = herzAlbum.toList(); override fun album(schluessel: String, an: Boolean) { if (an) herzAlbum[schluessel] = System.currentTimeMillis() else herzAlbum.remove(schluessel) }
+    override fun listen() = pl.values.toList(); override fun listeNeu(name: String, titel: List<String>): Long { pl[++plNr] = Playliste(plNr, name, "eigen", titel); return plNr }
+    override fun listeSetzen(nr: Long, name: String, titel: List<String>) { pl[nr] = Playliste(nr, name, "eigen", titel) }; override fun listeWeg(nr: Long) { pl.remove(nr) }
+    override fun stellen(): Map<String, Long> = stelle; override fun stelle(id: String, ms: Long) { if (ms > 0) stelle[id] = ms else stelle.remove(id) }
+    override fun abos(): Map<String, String> = abo; override fun abo(adresse: String, an: Boolean) { if (an) abo[adresse] = adresse else abo.remove(adresse) }
+    override fun gehoert(): Set<String> = folge; override fun gehoert(id: String, an: Boolean) { if (an) folge += id else folge -= id }
+    override fun stile(): Map<String, Boolean> = stil; override fun stil(k: String, an: Boolean?) { if (an == null) stil.remove(k) else stil[k] = an }
+    override fun fertig() { sofortSichern(); melden() }
+}
+
+/** Bilder: Cover aus der Datei oder dem Ordner, verkleinert zwischengespeichert. */
+object Bilder {
+    private val da = object : LinkedHashMap<String, java.awt.image.BufferedImage>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.awt.image.BufferedImage>?) = size > 260 }
+    private val unterwegs = HashSet<String>(); private val ohne = HashSet<String>()
+    fun holen(t: Titel?, kante: Int, neu: () -> Unit): java.awt.image.BufferedImage? { if (t == null) return null; val k = "${t.albumId}|$kante"
+        synchronized(da) { da[k]?.let { return it }; if (t.albumId in ohne || !unterwegs.add(k)) return null }
+        Ort.bilder.execute { val b = try { lesen(t, kante) } catch (_: Exception) { null }; synchronized(da) { unterwegs -= k; if (b != null) da[k] = b else ohne += t.albumId }; if (b != null) Ort.oben(neu) }; return null }
+    private fun lesen(t: Titel, kante: Int): java.awt.image.BufferedImage? {
+        val h = File(Ort.cover, Integer.toHexString(t.albumId.hashCode()) + "-" + t.albumId.length + ".jpg")
+        if (!h.isFile) { val o = File(t.ort).parentFile; val f = File(t.ort); val bild = o?.listFiles()?.firstOrNull { Regex("(?i)(cover|folder|front|album(art)?)\\.(jpe?g|png)").matches(it.name) }
+            val roh = if (bild != null) bild.path else if (Bib.nurCloud(f)) return null else f.path
+            val d = Werkzeug.lauf(Werkzeug.ffmpeg, "-v", "error", "-nostdin", "-i", roh, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(900,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-") ?: return null; if (d.size < 100) return null; val n = File(h.path + "." + Thread.currentThread().id); n.writeBytes(d); Files.move(n.toPath(), h.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+        val q = javax.imageio.ImageIO.read(h) ?: return null; val s = minOf(q.width, q.height); val aus = java.awt.image.BufferedImage(kante, kante, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        // in Halbschritten verkleinern, sonst flimmert es
+        var z = q.getSubimage((q.width - s) / 2, (q.height - s) / 2, s, s); while (z.width / 2 >= kante) { val k = java.awt.image.BufferedImage(z.width / 2, z.width / 2, java.awt.image.BufferedImage.TYPE_INT_RGB); val g = k.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(z, 0, 0, k.width, k.width, null); g.dispose(); z = k }
+        val g = aus.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC); g.drawImage(z, 0, 0, kante, kante, null); g.dispose(); return aus }
+}
+
+/** Hält diesen PC mit den anderen Geräten gleich. Bestand lesen und ändern nur auf dem Oberflächen-Faden. */
+object Abgleichen {
+    @Volatile var fehler = ""; private set
+    @Volatile var zuletzt = 0L; private set
+    val an get() = Einst.text("abOrt").isNotEmpty(); val andere: List<String> get() = kern?.andere ?: emptyList()
+    private var kern: Abgleicher? = null; private var ueber: AbUebersetzer? = null; private var ort: Ablage? = null; private val datei = File(Ort.daten, "abgleich.json"); private val kiste = File(Ort.daten, "abgleich")
+    private var naechster: java.util.concurrent.ScheduledFuture<*>? = null; private var verlaufZeit = 0L; private val fassungen = HashMap<String, String>()
+    private class Oben(private val u: AbUebersetzer) : AbLokal { private fun <T> auf(f: () -> T): T { var r: T? = null; var x: Throwable? = null; javax.swing.SwingUtilities.invokeAndWait { try { r = f() } catch (e: Throwable) { x = e } }; x?.let { throw it }; @Suppress("UNCHECKED_CAST") return r as T }
+        override fun stand() = auf { u.stand() }; override fun zeit(schluessel: String) = auf { u.zeit(schluessel) }; override fun vorbereiten(fremd: Map<String, Any?>) = auf { u.vorbereiten(fremd) }; override fun anwenden(neu: Map<String, Any?>) = auf { u.anwenden(neu) } }
+    private fun bereit() { if (kern != null) return; if (Einst.text("abGeraet").isEmpty()) Einst.setzen("abGeraet", java.util.UUID.randomUUID().toString().take(8))
+        ort = GitHubAblage(Einst.text("abOrt"), Tresor.lesen()); val u = AbUebersetzer(Bib); val k = Abgleicher(Einst.text("abGeraet"), name(), Oben(u)); try { val m = Json.lesen(datei.readText()) as Map<*, *>; u.erinnern(m["u"] as String); k.erinnern(m["k"] as String) } catch (_: Exception) { }; ueber = u; kern = k }
+    fun name() = Einst.text("abName").ifEmpty { System.getenv("COMPUTERNAME") ?: "Computer" }
+    @Synchronized fun anstossen(ms: Long = 2000) { if (!an) return; naechster?.cancel(false); naechster = Ort.spaeter.schedule({ Ort.im { lauf(); anstossen(if (fehler.isEmpty()) 20_000 else 60_000) } }, ms, TimeUnit.MILLISECONDS) }
+    private val riegel = Any()
+    fun lauf(): String? = synchronized(riegel) { try { if (!an) return null; bereit(); val k = kern!!; val s = { t: String -> Ort.schreiben(datei, "{\"u\":" + Json.text(ueber!!.merken()) + ",\"k\":" + Json.text(t) + "}") }
+        val anders = try { k.abgleichen(ort!!, s) } catch (x: Exception) { if (k.erfassen(Oben(ueber!!).stand())) s(k.merken()); throw x }
+        verlauf(ort!!); fehler = ""; zuletzt = System.currentTimeMillis(); Ort.echo(if (anders) "Abgleich übernommen" else "Abgleich fertig"); if (anders) Bib.melden(); null } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; Ort.echo("Abgleich Fehler $fehler"); fehler } }
+    private fun verlauf(o: Ablage) { val j = System.currentTimeMillis(); if (j - verlaufZeit < 600_000) return; verlaufZeit = j; kiste.mkdirs(); val meine = AbVerlauf.datei(Einst.text("abGeraet")); val fremd = ArrayList<Gehoert>()
+        for ((d, f) in o.liste()) { if (!d.startsWith("verlauf-") || d == meine || !Regex("[\\w.-]+").matches(d)) continue; val h = File(kiste, d); if (fassungen[d] != f || !h.isFile) { h.writeText(o.lesen(d)); fassungen[d] = f }; fremd += AbVerlauf.lesen(h.readText()) }
+        val s = fremd.mapTo(HashSet()) { AbVerlauf.schluessel(it) }; val alt = Bib.verlauf; val da = alt.mapTo(HashSet()) { AbVerlauf.schluessel(it) }
+        val neu = Sicherungsregeln.verlauf(fremd.filter { AbVerlauf.schluessel(it) !in da }, { Bib.titel[it]?.name }, { g -> Bib.finde(LiedRef("", g.kuenstler, g.name, 0)) }, j / 1000); if (neu.isNotEmpty()) Ort.oben { Bib.verlaufDazu(neu) }
+        val t = AbVerlauf.schreiben(alt.filter { AbVerlauf.schluessel(it) !in s }); val h = File(kiste, meine); if (!h.isFile || h.readText() != t) { o.schreiben(meine, t); h.writeText(t) } }
+    /** Prüft und richtet ein (Hintergrund); wirft mit verständlichem Text. */
+    fun einrichten(repo: String, schluessel: String) { if (repo.isEmpty()) { synchronized(riegel) { kern = null; ort = null; Einst.setzen("abOrt", ""); Tresor.setzen(""); datei.delete(); kiste.deleteRecursively(); fehler = "" }; return }
+        GitHubAblage(repo, schluessel).pruefen(); synchronized(riegel) { Tresor.setzen(schluessel); kern = null; datei.delete(); kiste.deleteRecursively(); fassungen.clear(); verlaufZeit = 0; Einst.setzen("abOrt", repo) }; lauf()?.let { throw QuellFehler(it) }; anstossen(20_000) }
+}
