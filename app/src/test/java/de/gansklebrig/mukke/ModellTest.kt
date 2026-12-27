@@ -12,6 +12,9 @@ class ModellTest {
             for (v in 1..200) { val (i, f) = feinLaut(v, stufen, db); assertTrue("$stufen/$v", i in 1..stufen && f > 0f && f <= 1f); val laut = Math.pow(10.0, db(i) / 20.0) * f; assertTrue("jeder Schritt wird lauter: $stufen/$v", laut > alt); if (v > 2 * 200 / stufen) assertTrue("kein Sprung: $stufen/$v", laut / alt < 1.12); alt = laut }
             assertEquals(Pair(stufen, 1f), feinLaut(200, stufen, db)); assertEquals(Pair(0, 1f), feinLaut(0, stufen, db)) }
         assertTrue("ohne Angaben vom Handy", feinLaut(101, 15) { null }.second in 0.5f..1f)
+        // mehrere Anlagen: jede von ihrem Wert aus, der Unterschied bleibt; hoch nur, bis die lauteste voll ist
+        assertEquals(listOf(25, 45), lautZusammen(listOf(20, 40), 5)); assertEquals(listOf(0, 10), lautZusammen(listOf(20, 40), -30)); assertEquals(-40..60, lautSpanne(listOf(20, 40)))
+        assertEquals(listOf(80, 100), lautZusammen(listOf(20, 40), lautSpanne(listOf(20, 40)).last)); assertEquals(listOf(0, 0), lautZusammen(listOf(20, 40), lautSpanne(listOf(20, 40)).first)); assertEquals(0..0, lautSpanne(emptyList()))
         assertEquals(7f, lautWeg(0.1f, 7f, 2f), 0.001f); assertEquals(2f, lautWeg(3f, 7f, 2f), 0.001f)
     }
 

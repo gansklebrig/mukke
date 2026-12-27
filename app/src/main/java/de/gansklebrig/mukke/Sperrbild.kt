@@ -91,23 +91,10 @@ private class Zeiten(c: Context) : View(c) {
 }
 
 /** Große Anzeige, solange am rechten Rand die Lautstärke gezogen wird. */
-private class LautBild(c: Context) : View(c) {
-    private var v = 0; private var bis = 100; private var wo = ""
-    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER; typeface = LICHT }
-    init { visibility = GONE; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-    fun zeigen(v: Int, bis: Int, wo: String) { this.v = v; this.bis = maxOf(1, bis); this.wo = wo; visibility = VISIBLE; invalidate() }
-    override fun onDraw(c: android.graphics.Canvas) {
-        val x = width / 2f; val y = height / 2f; val b = context.dp(118).toFloat(); val h = context.dp(82).toFloat(); val r = context.dp(28).toFloat()
-        p.style = android.graphics.Paint.Style.FILL; p.color = 0xF215120D.toInt(); c.drawRoundRect(x - b, y - h, x + b, y + h, r, r, p)
-        p.color = F.GOLD; p.textSize = context.dp(52).toFloat(); c.drawText((if (bis == 200) "${v / 2},${if (v % 2 == 1) 5 else 0}" else "$v") + " %", x, y + context.dp(8), p); p.color = F.HELL; p.textSize = context.dp(14).toFloat(); c.drawText(wo, x, y + context.dp(34), p)
-        val l = x - b + context.dp(24); val w = 2 * b - context.dp(48); p.strokeWidth = context.dp(4).toFloat(); p.strokeCap = android.graphics.Paint.Cap.ROUND; val z = y + context.dp(56); p.color = F.LINIE; c.drawLine(l, z, l + w, z, p); p.color = F.GOLD; if (v > 0) c.drawLine(l, z, l + w * v / bis, z, p)
-    }
-}
-
 class SperrActivity : Activity(), SensorEventListener {
-    companion object { var offen: SperrActivity? = null; private set; private const val NICHTS = Int.MIN_VALUE }
+    companion object { var offen: SperrActivity? = null; private set }
     private val sp get() = App.spieler; private val bib get() = App.bib
-    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var zeiten: Zeiten; private lateinit var spulen: View; private lateinit var wechsel: View; private lateinit var spulenGross: View; private lateinit var wechselKlein: View; private lateinit var hinten: ImageView; private lateinit var lautBild: LautBild; private var probe = false
+    private lateinit var tasten: View; private lateinit var nacht: View; private lateinit var welle: Welle; private lateinit var zeiten: Zeiten; private lateinit var spulen: View; private lateinit var wechsel: View; private lateinit var spulenGross: View; private lateinit var wechselKlein: View; private lateinit var hinten: ImageView; private var probe = false
     private lateinit var name: android.widget.TextView; private lateinit var wer: android.widget.TextView; private lateinit var play: ImageView; private lateinit var herz: ImageView
     private var immer = false; private var nah = false; private var letzte = 0L; private var stillSeit = 0L
     private var naehe: PowerManager.WakeLock? = null
@@ -147,7 +134,7 @@ class SperrActivity : Activity(), SensorEventListener {
             addView(text("Nach oben wischen zum Entsperren", 13f, F.HELL).apply { gravity = Gravity.CENTER; minHeight = dp(28); contentDescription = "Entsperren"; setOnClickListener { geste(Geste.ENTSPERREN) } }, lp(VOLL, SOVIEL)) }
         nacht = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         hinten = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; if (Build.VERSION.SDK_INT >= 31) setRenderEffect(android.graphics.RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), android.graphics.Shader.TileMode.CLAMP)) }
-        lautBild = LautBild(this)
+        val lautBild = LautBild(this); griff = LautGriff(this, lautBild) { nacht.visibility != View.VISIBLE }
         setContentView(FrameLayout(this).apply { addView(hinten, FrameLayout.LayoutParams(VOLL, VOLL)); addView(View(context).apply { setBackgroundColor(0x99000000.toInt()) }, FrameLayout.LayoutParams(VOLL, VOLL))          // hinter dem Schleier: Cover oder Hintergrundbild
             addView(tasten, FrameLayout.LayoutParams(VOLL, VOLL)); addView(nacht, FrameLayout.LayoutParams(VOLL, VOLL)); addView(lautBild, FrameLayout.LayoutParams(VOLL, VOLL))
             setOnApplyWindowInsetsListener { _, i -> @Suppress("DEPRECATION") run { if (i.systemWindowInsetTop > 0) { (tasten.layoutParams as FrameLayout.LayoutParams).setMargins(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom); tasten.requestLayout() } }; i } })
@@ -200,25 +187,9 @@ class SperrActivity : Activity(), SensorEventListener {
         var gleich = true; App.bilder.holen(t.cover, 480) { b -> if (hinten.tag == t.cover) { hinten.setImageBitmap(b); hinten.visibility = View.VISIBLE; hinten.animate().cancel(); if (gleich) hinten.alpha = 1f else { hinten.alpha = 0f; hinten.animate().alpha(1f).setDuration(220).start() }; App.echo("Sperrbild Cover") } }; gleich = false
         if (App.bilder.da(t.cover, 480) == null) App.haupt.postDelayed({ if (hinten.tag == t.cover && App.bilder.da(t.cover, 480) == null) hinten.visibility = View.GONE }, 1500) }
 
-    // ---- Lautstärke: am rechten Rand auf und ab ziehen. Spielt eine Anlage, gilt es für sie (und alle, die mitspielen) ----
-    private var laut = false; private var lautZeit = 0L; private var lautRest = 0f; private var lautStart = -1; private var lautBis = 100; private var lautJetzt = 0; private var lautWo = ""; private var boxen = listOf<Pair<Box, Int>>(); private var lautNr = 0
-    private val lautSoll = java.util.concurrent.atomic.AtomicInteger(NICHTS); private val lautLaeuft = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val lautWeg = Runnable { lautBild.visibility = View.GONE }
-    private fun lautAnfangen(y: Float) { laut = true; y0Laut = y; lautRest = 0f; lautZeit = SystemClock.uptimeMillis(); lautStart = -1; boxen = emptyList(); lautBild.removeCallbacks(lautWeg); val nr = ++lautNr; val b = sp.box
-        if (b == null) { lautBis = 200; lautStart = sp.handyLaut(); lautJetzt = lautStart; lautWo = sp.lokalName(); lautMalen() }
-        else { lautBis = 100; lautWo = b.name; val alle = (listOfNotNull(b, sp.zweitBox) + sp.mitspieler).filter { it.lautstaerke.isNotEmpty() }.distinctBy { it.ort }
-            App.im { val l = alle.mapNotNull { x -> try { Pair(x, Dlna.lautstaerke(x)) } catch (_: Exception) { null } }; App.haupt.post { if (nr == lautNr) { if (l.isEmpty()) sp.hinweis("${b.name} antwortet nicht") else { boxen = l; lautStart = l[0].second; lautJetzt = lautStart; if (laut) lautMalen() } } } } } }
-    private var y0Laut = 0f
-    /** Kleinster Schritt: beim Handy ein halbes Prozent, bei Anlagen 1 (feiner nehmen sie es nicht an). Langsam ziehen = Schritt für Schritt, schnell = weiter. */
-    private fun lautZiehen(y: Float, zeit: Long) {
-        val weg = (y0Laut - y) / resources.displayMetrics.density; val dauer = (zeit - lautZeit).coerceIn(1, 1000); y0Laut = y; lautZeit = zeit; if (lautStart < 0) return
-        lautRest += weg / (if (boxen.isEmpty()) lautWeg(Math.abs(weg) / dauer, 7f, 2f) else lautWeg(Math.abs(weg) / dauer, 12f, 7f)); val schritte = lautRest.toInt(); lautRest -= schritte; val n = (lautJetzt + schritte).coerceIn(0, lautBis)
-        if (n == lautJetzt) return; lautJetzt = n; window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); lautMalen()
-        if (boxen.isEmpty()) { sp.handyLautSetzen(n); App.echo("Lautstärke Handy ${n / 2f} fein ${sp.motor.fein}") } else { lautSoll.set(n - lautStart); lautSenden() } }
-    private fun lautSenden() { if (!lautLaeuft.compareAndSet(false, true)) return; val l = boxen
-        App.im { try { while (true) { val d = lautSoll.getAndSet(NICHTS); if (d == NICHTS) break; for ((x, v) in l) try { sp.boxLaut(x, (v + d).coerceIn(0, 100)); App.echo("Lautstärke ${x.name} ${(v + d).coerceIn(0, 100)}") } catch (_: Exception) { }; Thread.sleep(80) } } finally { lautLaeuft.set(false); if (lautSoll.get() != NICHTS) lautSenden() } } }
-    private fun lautMalen() { if (nacht.visibility != View.VISIBLE) lautBild.zeigen(lautJetzt, lautBis, lautWo) }
-    private fun lautFertig() { laut = false; lautBild.removeCallbacks(lautWeg); lautBild.postDelayed(lautWeg, 700); letzte = SystemClock.elapsedRealtime() }
+    // ---- Lautstärke: am rechten Rand auf und ab ziehen, bei einer Anlage auch mit den Tasten ----
+    private lateinit var griff: LautGriff; private var laut = false
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = griff.taste(e) || super.dispatchKeyEvent(e)
 
     private fun fuehlen() { window.decorView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS) }
     private fun geste(g: Geste) { when (g) {
@@ -236,8 +207,8 @@ class SperrActivity : Activity(), SensorEventListener {
         if (amBalken) return super.dispatchTouchEvent(e)          // im Balken wird gezogen, nicht gezeichnet
         if (weg && x.isEmpty()) return true
         finger = maxOf(finger, e.pointerCount); if (e.pointerCount == finger) { x += e.getX(0); y += e.getY(0) }          // beim Abheben zählt der zuletzt liegende Finger nicht mehr mit
-        if (laut) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) lautFertig() else lautZiehen(e.getY(0), e.eventTime); return true }
-        if (!weg && finger == 1 && x[0] > window.decorView.width - dp(60) && Math.abs(e.y - y[0]) > dp(16) && Math.abs(e.y - y[0]) > 1.5f * Math.abs(e.x - x[0])) { weg = true; abbrechen(e); lautAnfangen(e.y); return true }
+        if (laut) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { laut = false; griff.fertig(); letzte = SystemClock.elapsedRealtime() } else griff.ziehen(e.getY(0), e.eventTime); return true }
+        if (!weg && finger == 1 && x[0] > window.decorView.width - dp(60) && Math.abs(e.y - y[0]) > dp(16) && Math.abs(e.y - y[0]) > 1.5f * Math.abs(e.x - x[0])) { weg = true; abbrechen(e); laut = true; griff.anfangen(e.y); return true }
         if (!weg && (finger > 1 || Math.hypot((e.x - x[0]).toDouble(), (e.y - y[0]).toDouble()) > dp(24))) { weg = true; abbrechen(e) }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             if (weg) geste(gesteLesen(x, y, finger, resources.displayMetrics.density)) else if (warDunkel) { dunkel(false); return true }

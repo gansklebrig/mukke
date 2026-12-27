@@ -173,7 +173,7 @@ class Blatt(private val a: Activity, titel: String, info: String = "") {
         val huelle = object : android.widget.FrameLayout(a) { private var weg = false
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) weg = android.os.SystemClock.elapsedRealtime() - auf < 280; return weg || super.dispatchTouchEvent(e) } }.apply { addView(ganz, android.widget.FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); setOnClickListener { d.cancel() }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setOnApplyWindowInsetsListener { v, i -> val x = raenderAus(i); val u = x[3]; val tastatur = u > a.resources.displayMetrics.heightPixels / 5; v.setPadding(x[0], x[1], x[2], if (tastatur) u else 0); ganz.setPadding(0, 0, 0, if (tastatur) 0 else u); i } }
-        d.setContentView(huelle)
+        d.setContentView(huelle); d.setOnKeyListener { _, _, e -> (a as? MainActivity)?.laut?.taste(e) == true }          // Lautstärketasten wirken auch hier auf die Anlage
         d.window!!.apply { setBackgroundDrawable(ColorDrawable(0)); setLayout(VOLL, VOLL); if (android.os.Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.6f); setWindowAnimations(R.style.BlattAnim); navigationBarColor = F.FLAECHE
             @Suppress("DEPRECATION") setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
         d.setCanceledOnTouchOutside(true)

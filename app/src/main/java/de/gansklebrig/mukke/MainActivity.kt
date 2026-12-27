@@ -62,6 +62,8 @@ class MainActivity : Activity() {
         fuss = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(mini.v); addView(leiste) }; fussStellen()
         saeule = senkrecht().apply { addView(inhalt, lp(VOLL, 0, 1f)); addView(fuss, lp(VOLL, SOVIEL)) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
+        val lautBild = LautBild(this, true).apply { elevation = dp(12).toFloat(); outlineProvider = null }; laut = LautGriff(this, lautBild); laut.melden = { wer, x -> if (wer.isEmpty()) spielerSeite?.lautStand(x) else lautRegler[wer]?.invoke(Math.round(x * 100)) }
+        rahmen.addView(lautBild, FrameLayout.LayoutParams(VOLL, VOLL))
         setContentView(rahmen)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         rahmen.setOnApplyWindowInsetsListener { _, i -> raender = raenderAus(i); saeule.setPadding(raender[0], raender[1], raender[2], raender[3])
@@ -104,7 +106,22 @@ class MainActivity : Activity() {
     private var aufZeit = 0L
     // Der zweite Tipp eines Doppeltipps soll nicht die Taste treffen, die gerade erst unter dem Finger erschienen ist
     private var schluckt = false
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) schluckt = android.os.SystemClock.elapsedRealtime() - aufZeit < 250; return schluckt || super.dispatchTouchEvent(e) }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { schluckt = android.os.SystemClock.elapsedRealtime() - aufZeit < 250; lautZieht = false; tx = e.x; ty = e.y; amRand = !schluckt && spielerSeite?.amRand(e.x, e.y) == true }
+        if (schluckt) return true
+        if (lautZieht) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) laut.fertig() else laut.ziehen(e.getY(0), e.eventTime); return true }
+        if (amRand && e.actionMasked == MotionEvent.ACTION_MOVE) { val dx = Math.abs(e.x - tx); val dy = Math.abs(e.y - ty)
+            if (e.pointerCount > 1 || dx > dp(16) && dx > dy) amRand = false
+            else if (dy > dp(12) && dy > 1.5f * dx) { lautZieht = true; val c = MotionEvent.obtain(e); c.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(c); c.recycle(); laut.anfangen(e.y); return true } }
+        return super.dispatchTouchEvent(e) }
+
+    // ---- Lautstärke: Tasten (nur bei einer Anlage) und Ziehen am rechten Rand des Spielers ----
+    lateinit var laut: LautGriff; private set
+    /** Regler im offenen Blatt „Anlage“, je Adresse: gehen mit, wenn die Tasten stellen. */
+    val lautRegler = HashMap<String, (Int) -> Unit>()
+    private var lautZieht = false; private var amRand = false; private var tx = 0f; private var ty = 0f
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = laut.taste(e) || super.dispatchKeyEvent(e)
+
     /** Quer ist die Höhe knapp: Dort stehen Mini-Spieler und Leiste nebeneinander statt übereinander. */
     private fun fussStellen() { val k = resources.configuration; val quer = k.screenWidthDp > k.screenHeightDp && k.screenHeightDp < 520; fuss.orientation = if (quer) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         for (x in listOf(mini.v, leiste)) x.layoutParams = if (quer) lp(0, SOVIEL, 1f) else lp(VOLL, SOVIEL) }

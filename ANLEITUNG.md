@@ -160,7 +160,9 @@ Die Anlage hat immer ein paar Sekunden Vorrat; darum kommt ein Titelwechsel dort
 - **Messen:** „Anlage › Gleichlauf › Mit Testton messen“. Beide Lautsprecher zwitschern alle sechs Sekunden, das Handy hört zu und stellt den Unterschied ein. Stehen sie in verschiedenen Räumen, erst zum einen, dann zum anderen gehen. Das Mikrofon wird nur dabei benutzt, aufgenommen wird nichts.
 - **Nach Gehör:** „Testton nach Gehör“ einschalten und den Regler schieben, bis nur noch ein Ton zu hören ist. Der Wert wird je Kombination gemerkt. Nach einem neuen Start der Anlage kann er etwas abweichen; dann kurz neu messen.
 - **Zwei gekoppelte WiiM:** Sie halten den Takt selbst. Mukke misst, welche später dran ist (Handy erst an die eine, dann an die andere halten). Ausgeglichen wird das in der WiiM-Home-App: Geräte › Zahnrad › Sync Audio. Fehlt der Punkt, hilft „Getrennt senden“: Dann bekommt die zweite Anlage einen eigenen Strom und einen Regler in Mukke.
-- **Lautstärke:** Jeder Lautsprecher, der gerade spielt, hat im Blatt „Anlage“ einen Regler. − und + ändern um genau 1, gedrückt halten läuft weiter.
+- **Lautstärketasten:** Solange Mukke offen ist, stellen die Tasten des Handys die Anlage, je Druck um 1, gedrückt halten läuft weiter. Spielen mehrere, geht jede von ihrem eigenen Wert aus, der Unterschied bleibt. Ist Mukke nicht zu sehen, stellen die Tasten wie immer das Handy.
+- **Leiste im Spieler:** Rechts neben dem Cover auf oder ab ziehen. Das geht für die Anlage und für das Handy; langsam ziehen ist fein, schnell ist grob.
+- **Einzeln:** Jeder Lautsprecher, der gerade spielt, hat im Blatt „Anlage“ einen Regler. − und + ändern um genau 1, gedrückt halten läuft weiter.
 - **Anlage spielt weiter, obwohl sie aus sein soll:** Im Blatt „Anlage“ steht sie dann mit „… ausschalten“, auch nach einem Neustart der App. „Alle Anlagen ausschalten“ hält die Musik an und trennt alle Boxen.
 - **Anlage wird nicht gefunden:** „Nicht dabei? Adresse eingeben“ und die IP-Adresse eintippen.
 

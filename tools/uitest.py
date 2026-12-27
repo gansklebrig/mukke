@@ -484,7 +484,14 @@ def anlagen():
     for i in range(3): m and tippe(m); time.sleep(1.5)
     time.sleep(2); c = Anlage.vorrat(); pruefe("Titelwechsel vergrößern die Verzögerung der Anlage nicht", abs(c - a) < 0.35, f"Vorrat {a:.2f} s → {c:.2f} s")
     w = np.frombuffer(bytes(Anlage.daten[: len(Anlage.daten) // 4 * 4]), "<i2")[0::2]; pruefe("Auf der Anlage kommt wirklich Musik an", w.size > 48000 and np.abs(w[-48000 * 3:].astype(int)).max() > 500)
-    klick("Anlage"); time.sleep(2.5); n = len(echos()); Anlage.laut = 30
+    # Tasten des Handys und Ziehen am rechten Rand stellen die Anlage, solange Mukke offen ist
+    Anlage.laut = 30; time.sleep(2); android = adb("dumpsys audio | grep -A4 'STREAM_MUSIC:' | grep -m1 streamVolume"); [adb("input keyevent 24") for _ in range(3)]; time.sleep(0.4); foto("laut_tasten"); time.sleep(1); hoch = Anlage.laut; [adb("input keyevent 25") for _ in range(5)]; time.sleep(2)
+    pruefe("Lautstärketasten stellen die Anlage Schritt für Schritt", hoch == 33 and Anlage.laut == 28, f"30 → {hoch} → {Anlage.laut}")
+    pruefe("Das Handy selbst bleibt dabei, wie es war", android == adb("dumpsys audio | grep -A4 'STREAM_MUSIC:' | grep -m1 streamVolume"), android.strip())
+    s = [z for z in echos() if z.startswith("Spielt ")][-1:]; adb("input motionevent DOWN 1050 1000"); [adb(f"input motionevent MOVE 1050 {y}") for y in (960, 900, 840, 780, 720)]; foto("laut_rand"); adb("input motionevent UP 1050 720"); time.sleep(2); hoch = Anlage.laut
+    pruefe("Am rechten Rand des Spielers ziehen macht die Anlage lauter", 30 < hoch < 80 and bool(finde("Laufender Titel") or finde("Spieler schließen")) and s == [z for z in echos() if z.startswith("Spielt ")][-1:], f"28 → {hoch}")
+    klick("Anlage"); time.sleep(2.5); n = len(echos()); Anlage.laut = 30; adb("input keyevent 24"); time.sleep(2.5); m = teil("Testbox: Lautstärke"); foto("laut_blatt"); pruefe("Tasten wirken auch im offenen Blatt, und der Regler geht mit", Anlage.laut == 31 and "Testbox: Lautstärke 31" in baum(), f"{Anlage.laut} {m and m.group(0)[:80]}"); zurueck(); time.sleep(1)
+    klick("Anlage"); time.sleep(2.5); Anlage.laut = 31; klick("Testbox leiser", 1); n = len(echos())
     for s in ("Testbox lauter", "Testbox lauter", "Testbox leiser", "Testbox lauter"): klick(s, 0.7)
     pruefe("Lautstärke lässt sich in Einerschritten stellen", Anlage.laut == 32, f"{Anlage.laut} {[e for e in echos()[n:] if 'Lautst' in e]}"); m = teil("spielt mit"); foto("anlage_wege")
     if pruefe("Handy/Bluetooth lässt sich dazunehmen", bool(m)): tippe(m); time.sleep(3)

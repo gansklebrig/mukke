@@ -30,6 +30,11 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private val textFeld = FrameLayout(a).apply { visibility = View.GONE }; private var textVon = ""; private var songtext: Songtext? = null; private val zeilen = ArrayList<TextView>(); private var zeileJetzt = -2
     private val textKnopf = a.werkzeug(R.drawable.i_text, "Text") { textUmschalten() }
     private var zieht = -1f
+    private val strich = LautStrich(a); private var lautUhr = 0L; private var lautVon = ""; private val ort = IntArray(2)
+    fun lautStand(x: Float) { strich.stand = x }
+    private fun drin(w: View, x: Float, y: Float, rand: Int): Boolean { if (!w.isShown) return false; w.getLocationInWindow(ort); return x >= ort[0] - rand && x <= ort[0] + w.width + rand && y >= ort[1] && y <= ort[1] + w.height }
+    /** Darf ein Zug von hier aus die Lautstärke stellen? Auf der Leiste immer, sonst am rechten Rand, wo nichts anderes gerollt oder gezogen wird. */
+    fun amRand(x: Float, y: Float) = drin(strich, x, y, a.dp(10)) || !quer && textFeld.visibility != View.VISIBLE && x > v.width - a.dp(56) && !drin(welle, x, y, 0)
     private fun istQuer() = a.resources.configuration.let { it.screenWidthDp > it.screenHeightDp }
     private val quer = istQuer()
     /** Nach dem Drehen passt der Aufbau nicht mehr: dann baut [MainActivity] den Spieler neu, mit Text und Klangbild wie vorher. */
@@ -85,9 +90,9 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
             addView(gleich, lp(VOLL, SOVIEL))
             addView(a.waagrecht().apply { for (w in listOf(textKnopf, a.werkzeug(R.drawable.i_eq, "Equalizer") { klangBlatt(a) }.apply { setOnLongClickListener { a.equalizer(); true } }, blende, timer, anlage, a.werkzeug(R.drawable.i_schlange, "Schlange") { schlangeAuf() })) addView(w, lp(0, a.dp(62), 1f)) }) }
         val z = a.waagrecht().apply { gravity = Gravity.CENTER; addView(angaben) }
-        val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle) else listOf(kopf, z, unten)
-        val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, a.dp(8), a.dp(12))); addView(rolle.apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
-        else a.senkrecht(kopf).apply { addView(buehne, lp(VOLL, 0, 1f, a.dp(24), a.dp(6), a.dp(24), a.dp(7))); addView(z, lp(VOLL, SOVIEL, u = a.dp(5))); addView(unten) }
+        val rolle = ScrollView(a); randWeg = if (quer) listOf(kopf, rolle, strich) else listOf(kopf, z, unten, strich)
+        val ganz = if (quer) a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 0.8f, a.dp(20), 0, 0, a.dp(12))); addView(strich, lp(a.dp(28), VOLL)); addView(rolle.apply { addView(a.senkrecht(z, unten)) }, lp(0, VOLL, 1.2f)) }, lp(VOLL, 0, 1f)) }
+        else a.senkrecht(kopf).apply { addView(a.waagrecht().apply { addView(buehne, lp(0, VOLL, 1f, a.dp(24), a.dp(6), 0, a.dp(7))); addView(strich, lp(a.dp(24), VOLL)) }, lp(VOLL, 0, 1f)); addView(z, lp(VOLL, SOVIEL, u = a.dp(5))); addView(unten) }
         ganz.setBackgroundColor(F.GRUND); ganz.isClickable = true
         if (a.e.klangbild) klangSetzen(true)
         return ganz
@@ -97,6 +102,8 @@ class SpielerSeite(a: MainActivity) : Seite(a) {
     private var laeuftUhr = false; private var zu = false
     fun ende() { zu = true }
     private fun zeit() {
+        // Leiste: das Handy jede Sekunde, eine Anlage seltener (jede Frage geht durchs WLAN) – und sofort, wenn der Ausgang wechselt
+        val j = android.os.SystemClock.elapsedRealtime(); val von = sp.box?.ort ?: ""; if (von != lautVon || j - lautUhr > (if (sp.box == null) 1000 else 8000)) { if (von != lautVon) strich.stand = -1f; lautVon = von; lautUhr = j; a.laut.nachsehen() }
         val d = sp.dauerMs; val p = if (zieht >= 0) (zieht * d).toLong() else sp.positionMs; val t = sp.titel
         val zl = zeitText(p); val zr = if (d > 0) "-" + zeitText((d - p).coerceAtLeast(0)) else ""; if (links.text.toString() != zl) links.text = zl; if (rechts.text.toString() != zr) rechts.text = zr
         welle.setzen(t?.let { a.bib.angaben(it.id)?.welle }, if (d > 0) (sp.positionMs / d.toFloat()).coerceIn(0f, 1f) else 0f)
@@ -187,11 +194,12 @@ fun schlafBlatt(a: MainActivity) { val b = Blatt(a, "Einschlafen", "Die Musik wi
 
 /** Lautstärke mit − und + außen: ein Tipp ist genau ein Schritt, gedrückt halten läuft weiter. [setzen] läuft im Hintergrund, es zählt immer der letzte Wert. */
 @SuppressLint("ClickableViewAccessibility")
-fun lautRegler(a: MainActivity, name: String, bis: Int, wert: Int, setzen: (Int) -> Unit): View {
+fun lautRegler(a: MainActivity, name: String, bis: Int, wert: Int, wer: String = "", setzen: (Int) -> Unit): View {
     val text = a.text("", 14f, F.MATT, zeilen = 1).apply { setPadding(a.dp(8), a.dp(6), a.dp(8), 0) }
     val soll = java.util.concurrent.atomic.AtomicInteger(-1); val laeuft = java.util.concurrent.atomic.AtomicBoolean(false)
-    fun los(n: Int) { soll.set(n); if (laeuft.compareAndSet(false, true)) App.im { try { while (true) { val v = soll.getAndSet(-1); if (v < 0) break; setzen(v); App.echo("Lautstärke $name $v") } } catch (_: Exception) { App.oben { a.sp.hinweis("$name nimmt die Lautstärke nicht an") } } finally { laeuft.set(false); if (soll.get() >= 0) los(soll.get()) } } }
+    fun los(n: Int) { a.laut.vergessen(); soll.set(n); if (laeuft.compareAndSet(false, true)) App.im { try { while (true) { val v = soll.getAndSet(-1); if (v < 0) break; setzen(v); App.echo("Lautstärke $name $v") } } catch (_: Exception) { App.oben { a.sp.hinweis("$name nimmt die Lautstärke nicht an") } } finally { laeuft.set(false); if (soll.get() >= 0) los(soll.get()) } } }
     val r = Regler(a, 0, bis, wert, wert.coerceIn(0, bis), { text.text = "$name: Lautstärke $it" + if (bis != 100) " von $bis" else "" }) { los(it) }
+    if (wer.isNotEmpty()) a.lautRegler[wer] = { if (r.isAttachedToWindow) r.setzen(Math.round(it * bis / 100f)) }
     fun knopf(um: Int, bild: Int, was: String) = a.bild(bild, "$name $was", F.GOLD, 44, 12) { r.setzen(r.wert + um); los(r.wert) }.apply {
         val weiter = object : Runnable { override fun run() { if (!isPressed || !isAttachedToWindow) return; r.setzen(r.wert + um); los(r.wert); postDelayed(this, 110) } }
         setOnLongClickListener { post(weiter); true } }
@@ -212,8 +220,8 @@ fun boxBlatt(a: MainActivity) {
         // je Lautsprecher, der gerade spielt, ein eigener Regler
         val halter = a.senkrecht().apply { setPadding(a.dp(12), a.dp(4), a.dp(12), 0) }; b.inhalt.addView(halter)
         val alle = listOf(x) + listOfNotNull(a.sp.zweitBox) + a.sp.mitspieler
-        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v) { n -> a.sp.boxLaut(y, n) }) } } catch (_: Exception) { } } }
-        if (a.sp.motor.lokalAn) { val am = a.getSystemService(android.media.AudioManager::class.java); val art = android.media.AudioManager.STREAM_MUSIC; halter.addView(lautRegler(a, a.sp.lokalName(), am.getStreamMaxVolume(art), am.getStreamVolume(art)) { n -> am.setStreamVolume(art, n, 0) }) } }
+        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v, y.ort) { n -> a.sp.boxLaut(y, n) }) } } catch (_: Exception) { } } }
+        if (a.sp.motor.lokalAn) { val am = a.getSystemService(android.media.AudioManager::class.java); val art = android.media.AudioManager.STREAM_MUSIC; halter.addView(lautRegler(a, a.sp.lokalName(), am.getStreamMaxVolume(art), am.getStreamVolume(art), "handy") { n -> am.setStreamVolume(art, n, 0) }) } }
     b.zeigen()
     // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort
     val haupt = a.sp.box; val schon = HashSet<String>(); a.sp.mitspieler.mapTo(schon) { Wiim.ip(it) }

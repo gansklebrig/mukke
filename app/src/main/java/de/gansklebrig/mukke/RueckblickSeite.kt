@@ -90,6 +90,8 @@ private class Buehne(ctx: Context, private val gewechselt: (Int, Szene) -> Unit,
 
 /** Der animierte Rückblick im Vollbild. Alle Zahlen kommen aus dem Verlauf auf dem Handy, nichts geht irgendwohin. */
 class RueckblickActivity : Activity() {
+    private val laut by lazy { LautGriff(this) }
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = laut.taste(e) || super.dispatchKeyEvent(e)
     private lateinit var buehne: Buehne; private lateinit var unten: LinearLayout; private lateinit var teilen: ImageView; private lateinit var zu: ImageView; private lateinit var warten: View
     private var daten: RbDaten? = null; private var titel = ""; private var lieder = listOf<Titel>(); private var teiltGerade = false
 

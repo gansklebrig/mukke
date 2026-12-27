@@ -243,6 +243,11 @@ fun feinLaut(v: Int, stufen: Int, db: (Int) -> Float?): Pair<Int, Float> {
 /** Wie weit ein Finger für einen Schritt wandert (in dp): langsam ziehen = fein, schnell = grob. [tempo] in dp je ms. */
 fun lautWeg(tempo: Float, fein: Float, grob: Float): Float = fein + (grob - fein) * ((tempo - 0.25f) / 0.9f).coerceIn(0f, 1f)
 
+/** Mehrere Lautsprecher zusammen lauter oder leiser: jeder von seinem eigenen Wert aus, der Unterschied bleibt. [um] zählt ab [v]; 0…100 ist das Ende. */
+fun lautZusammen(v: List<Int>, um: Int): List<Int> = v.map { (it + um).coerceIn(0, 100) }
+/** Wie weit es gemeinsam geht: hoch, bis der lauteste voll ist (sonst holten die leisen auf), runter, bis alle still sind. */
+fun lautSpanne(v: List<Int>): IntRange = if (v.isEmpty()) 0..0 else -maxOf(0, v.max())..maxOf(0, 100 - v.max())
+
 /** Was sich Mukke zu einem Ausgang merkt. [laut] = halbe Prozent beim Handy, 0…100 bei Anlagen, -1 = noch nichts. Klang in dB. */
 data class Ausgang(val laut: Int = -1, val bass: Int = 0, val mitte: Int = 0, val hoehen: Int = 0)
 object Ausgaenge {
