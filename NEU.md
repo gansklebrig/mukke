@@ -1,5 +1,3 @@
-App-Symbol: Bei eingefärbten Symbolen bleibt jetzt die Form sichtbar, eine Schallplatte mit M.
-SoundCloud: Suche in ganz SoundCloud nach Titeln, Playlists und Leuten.
-Neu dort: „Meine Uploads“ mit allem, was du hochgeladen hast, auch Privatem, und „Leute“, denen du folgst.
-Nacheinander hören: Der SoundCloud-Player spielt jetzt ganze Listen durch.
-Originaldatei verloren? Titel in „Meine Uploads“ gedrückt halten, dort steht der Weg zurück.
+Mukke gibt es jetzt auch für Windows: github.com/gansklebrig/mukke/releases/latest/download/Mukke-Setup.exe
+Handy und PC gleich halten: Herzen, Playlists, Genres und „Weiterhören“ sind auf allen Geräten gleich. Einrichten unter Einstellungen › Sichern und Teilen › Geräte abgleichen.
+Ein Lied, das auf einem Gerät fehlt, behält seinen Platz in der Playlist.

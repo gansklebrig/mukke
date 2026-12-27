@@ -165,9 +165,23 @@ Einmal einrichten, am besten am PC:
 3. Bei „Repository access“ **Only select repositories** und dort `mukke-abgleich` wählen.
 4. Bei „Permissions“ das Recht **Contents** auf **Read and write** stellen. Alles andere bleibt, wie es ist.
 5. „Generate token“ und den Schlüssel (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt.
-6. In Mukke: **Einstellungen › Sichern und Teilen › Geräte abgleichen**, Repository und Schlüssel eintragen, „Verbinden“. Auf jedem Gerät derselbe Schlüssel.
+6. In Mukke Repository und Schlüssel eintragen und „Verbinden“. Am Handy: **Einstellungen › Sichern und Teilen › Geräte abgleichen**. Am PC: **Einstellungen › Handy und PC gleich halten**. Auf jedem Gerät derselbe Schlüssel; schick ihn dir ans Handy nur über etwas, dem du vertraust, oder erstelle fürs Handy einen zweiten.
 
 Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
+
+<a name="windows"></a>
+## Mukke für Windows
+**Installieren:** https://github.com/gansklebrig/mukke/releases/latest/download/Mukke-Setup.exe laden und öffnen. Windows warnt beim ersten Mal („Der Computer wurde durch Windows geschützt“), weil das Programm keine gekaufte Unterschrift trägt: „Weitere Informationen“, dann „Trotzdem ausführen“. Administratorrechte braucht es nicht.
+
+**Musik:** Den Ordner „Musik“ liest Mukke beim ersten Start selbst ein. Andere Ordner kommen unter „Einstellungen › Musikordner“ dazu. Gespielt wird alles Übliche, von MP3 bis FLAC.
+
+**Bedienen:** Doppelklick spielt. Rechtsklick (oder ⋮) öffnet das Menü. In Playlists und in der Warteschlange ziehst du Titel mit der Maus an ihren Platz, „Entf“ nimmt sie heraus. Doppelklick auf einen Regler stellt den Grundwert ein.
+
+**Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
+
+**Updates:** Mukke holt sie selbst und nimmt sie beim nächsten Start. Neu installieren musst du nicht.
+
+**Noch nicht am PC:** Bandcamp-Streaming, Podcasts, Hörbücher, WiiM und SoundCloud.
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.

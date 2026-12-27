@@ -41,9 +41,11 @@ object Zeichen {
 
 fun zeile(vararg k: Component, luecke: Int = 0) = JPanel().apply { layout = BoxLayout(this, BoxLayout.X_AXIS); isOpaque = false; for ((i, x) in k.withIndex()) { if (i > 0 && luecke > 0) add(Box.createHorizontalStrut(luecke)); add(x) } }
 fun spalte(vararg k: JComponent, luecke: Int = 0) = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS); isOpaque = false; for ((i, x) in k.withIndex()) { x.alignmentX = 0f; if (i > 0 && luecke > 0) add(Box.createVerticalStrut(luecke)); add(x) } }
-fun text(s: String, f: Font = Schrift.n(14), c: Color = C.TEXT) = JLabel(s).apply { font = f; foreground = c }
+/** Beschriftung mit derselben weichen Schrift wie alles selbst Gezeichnete. */
+open class Schild(s: String) : JLabel(s) { override fun paintComponent(g: Graphics) { val h = g.fein(); super.paintComponent(h); h.dispose() }; override fun getPreferredSize(): Dimension = super.getPreferredSize().let { Dimension(it.width * 107 / 100 + 4, it.height) }; override fun getMaximumSize(): Dimension = if (isMaximumSizeSet) super.getMaximumSize() else preferredSize; override fun getMinimumSize(): Dimension = Dimension(20, preferredSize.height) }
+fun text(s: String, f: Font = Schrift.n(14), c: Color = C.TEXT): JLabel = Schild(s).apply { font = f; foreground = c }
 /** Mehrzeiliger Text, der sich der Breite anpasst. */
-fun absatz(s: String, c: Color = C.MATT, breite: Int = 620) = JLabel("<html><div style='width:${breite}px'>${s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")}</div></html>").apply { font = Schrift.n(13); foreground = c }
+fun absatz(s: String, c: Color = C.MATT, breite: Int = 400) = Schild("<html><div style='width:${breite}px'>${s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")}</div></html>").apply { font = Schrift.n(13); foreground = c }
 
 open class Flaeche(val hinten: () -> Color = { C.GRUND }) : JPanel() { init { isOpaque = true }; override fun paintComponent(g: Graphics) { g.color = hinten(); g.fillRect(0, 0, width, height) } }
 
