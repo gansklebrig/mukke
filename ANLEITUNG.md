@@ -181,6 +181,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
 
+**Klemmt etwas?** Einstellungen › „Fehlerprotokoll kopieren“ und den Text in den Chat einfügen. Schlüssel stehen nie darin.
+
 **Updates:** Mukke holt sie selbst und nimmt sie beim nächsten Start. Neu installieren musst du nicht.
 
 **Groß anzeigen:** Unten links auf Cover oder Titel klicken (oder T). Dort läuft der Songtext mit (Klick auf eine Zeile springt dorthin), daneben stehen „Danach“, „Passt dazu“ und bei Podcasts die Kapitel. „Klangbild“ tauscht das Cover gegen die Visualisierung; ein Klick darauf wechselt die Welt, F11 füllt den Bildschirm. Der Mond ist der Einschlaf-Timer.

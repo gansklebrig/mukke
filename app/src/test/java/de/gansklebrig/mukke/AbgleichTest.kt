@@ -50,6 +50,7 @@ class AbgleichTest {
     @Test fun anzeigeWartetNie() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("Tau")), lager); h.los(); val drin = java.util.concurrent.CountDownLatch(1); val auf = java.util.concurrent.CountDownLatch(1)
         val zaeh = object : Ablage by lager { override fun lesen(name: String): String { drin.countDown(); auf.await(); return lager.lesen(name) } }; val p = Seite("pc", Geraet("C:/", listOf("Tau")), lager); val f = Thread { p.ab.abgleichen(zaeh) { } }.apply { start() }; drin.await()
         var da: List<String>? = null; val o = Thread { da = p.ab.andere }.apply { start() }; o.join(1000); val gut = da != null; auf.countDown(); f.join(); assertTrue("Anzeige wartete auf den Durchgang", gut); assertEquals(listOf("handy"), p.ab.andere) }
+    @Test fun ohneAenderungNichtsAufDiePlatte() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("Tau")), lager); h.g.herz("lokal:Tau", true, 5); h.los(); h.los(); var n = 0; repeat(5) { h.ab.abgleichen(lager) { n++ } }; assertEquals(0, n); h.g.herz("lokal:Tau", false, 0); h.ab.abgleichen(lager) { n++ }; assertTrue(n > 0) }
     @Test fun playlists() { val lager = Lager(); val h = Seite("handy", Geraet("lokal:", listOf("A", "B", "C")), lager); val p = Seite("pc", Geraet("C:/", listOf("A", "C")), lager)
         val a = h.g.listeNeu("Feuer", listOf("lokal:A", "lokal:B", "lokal:C")); p.g.listeNeu("Feuer", listOf("C:/C")); h.los(); p.los(); h.los()
         val b = p.g.l.values.single(); assertEquals(listOf("C:/A", "fern:reh|b", "C:/C"), b.titel)

@@ -88,8 +88,9 @@ class Abgleicher(private val geraet: String, private val name: String, private v
         for ((i, x) in offen.withIndex()) { val (d, f) = x; schritt("Holt die Listen der anderen Geräte", 0.1f + 0.2f * i / offen.size); AbText.lesen(ort.lesen(d))?.let { fremd[d] = Pair(f, it) } }          // halb Geschriebenes: beim nächsten Mal
         fremd.keys.retainAll(da.keys); andereMerken(); schritt("Vergleicht", 0.32f)
         if (ersterMal) lokal.vorbereiten(zusammen().mapValues { it.value.wert })
-        val vorher = lokal.stand(); erfassen(vorher)
+        val vorher = lokal.stand(); val neues = erfassen(vorher)
         val tun = zusammen().filter { (k, e) -> e.wert != vorher[k] }.mapValues { it.value.wert }
+        val still = tun.isEmpty() && offen.isEmpty() && !neues && !ungesendet && meine in da; if (still) return false          // nichts zu tun: dann auch nichts auf die Platte schreiben
         var anders = false
         if (tun.isNotEmpty()) { schritt("Übernimmt ${tun.size} Änderungen", 0.4f); lokal.anwenden(tun); val nachher = lokal.stand(); val b = HashMap(basis)
             // nur was übernommen werden sollte, zählt als abgeglichen: Was der Mensch inzwischen getippt hat, fällt beim nächsten Vergleich auf
