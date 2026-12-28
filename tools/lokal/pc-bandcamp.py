@@ -53,6 +53,7 @@ class Bc(http.server.BaseHTTPRequestHandler):
             return self.raus("<html><title>Client Challenge</title><div id=_fs-ch-1>Bist du ein Mensch?</div><script>if(!navigator.userAgent.includes('Headless'))setTimeout(()=>{document.cookie='mensch=1;path=/;max-age=9999';location.href='/'},1500)</script></html>")
         if p == "/": return self.raus("<html>Bandcamp</html>")
         if p == "/login": return self.raus("<html><body style='font-family:sans-serif'><h2>Log in</h2><form method=post action=/login><input name=u><input name=p type=password><button>Log in</button></form><script>setTimeout(()=>document.forms[0].submit(),2500)</script></body></html>") if self.command == "GET" else self.raus("", c=303, kopf=[("Set-Cookie", "identity=geheim; Path=/; Max-Age=99999; HttpOnly"), ("Location", "/")])
+        if p == "/mail?t=einmal": return self.raus("", c=303, kopf=[("Set-Cookie", "identity=geheim; Path=/; Max-Age=99999; HttpOnly"), ("Location", "/")])
         if p == "/api/fan/2/collection_summary": return self.raus({"fan_id": 4242, "collection_summary": {"username": "gans"}} if self.angemeldet else {"error": True, "error_message": "must be logged in"})
         if p == "/api/discover/1/discover_web":
             f = json.loads(k); t = "-".join(f["tag_norm_names"]); s = 0 if f["cursor"] == "*" else int(f["cursor"]); assert f["slice"] in ("new", "top", "rand") and f["include_result_types"] == ["a", "s"]
@@ -106,4 +107,6 @@ c = start(AUS, "alles"); schlecht += c != 0; time.sleep(3); pruefe("Nach dem Bee
 pruefe("Fremdes wurde nie gestreamt", not [x for x in Bc.log if x[0].startswith("/strom/fremd")]); pruefe("Pfade im Zip brechen nicht aus", not [d for d, _, f in os.walk(ORT) if "boese.mp3" in f and "Geladen" not in d])
 Bc.was = "ok"; c = start(os.path.join(AUS, "absturz"), "absturz"); time.sleep(4); pruefe("Absturz: Browser lief", c == 7, c); pruefe("Nach einem Absturz kein Browser übrig", not reste(), reste()[:2])
 alles = open(os.path.join(AUS, "protokoll.txt"), encoding="utf-8", errors="replace").read() + "".join(open(os.path.join(daten, f), encoding="utf-8", errors="replace").read() for f in os.listdir(daten) if f.endswith(".json")); pruefe("Cookie steht nirgends bei Mukke", "geheim" not in alles)
+if os.environ.get("ECHT"):                      # fremde Seite: Ergebnis nur melden, nie daran scheitern
+    B = "https://bandcamp.com"; c = start(os.path.join(AUS, "echt"), "echt"); print("MERKE  echtes Bandcamp:", "alles wie erwartet" if c == 0 else "Abweichungen, siehe oben")
 print("alles bestanden" if not schlecht else f"{schlecht} fehlgeschlagen"); sys.exit(1 if schlecht else 0)

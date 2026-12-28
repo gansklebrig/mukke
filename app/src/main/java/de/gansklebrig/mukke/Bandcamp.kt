@@ -270,6 +270,8 @@ data class BcBlatt(val l: List<BcNeu>, val weiter: String?)
 /** Schlagwort in Bandcamps Schreibweise: „Drum & Bass“ → „drum-bass“. */
 fun bcMarke(s: String): String = s.lowercase().map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").trim().replace(Regex("\\s+"), "-")
 private val BC_ALLERWELT = setOf("electronic", "experimental", "alternative", "electronica", "music", "instrumental", "acoustic", "various-artists", "compilation", "other")
+/** Bandcamp hängt an die Schlagworte eines Albums den Ort an. Er fällt weg, wenn das Wort in der ganzen Sammlung immer nur hinten steht. */
+fun bcOhneOrte(alben: Map<String, List<String>>): Map<String, List<String>> { val vorn = alben.values.flatMapTo(HashSet()) { l -> (if (l.size > 1) l.dropLast(1) else l).map { bcMarke(it) } }; return alben.mapValues { (_, l) -> if (l.size > 1 && bcMarke(l.last()) !in vorn) l.dropLast(1) else l } }
 /**
  * Die häufigsten Schlagworte einer Sammlung in ihrer üblichen Schreibweise, wichtigste zuerst. Jedes Album bringt seine Schlagworte und ein Gewicht mit.
  * Das letzte Schlagwort eines Albums ist bei Bandcamp meist der Ort; es zählt nur, wenn es woanders auch vorne steht. Allerweltsworte kommen ans Ende.

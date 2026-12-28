@@ -207,6 +207,11 @@ jobs:
       - name: Störtest – kaputte Dateien, beschädigte Daten, wilde Bedienung
         run: |
           D="$(cygpath -u "$(dirname "$EXE")")/app"; FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-stoeren.py "$EXE"
+      - name: Bandcamp – nachgebaut, mit echtem Edge
+        env:
+          ECHT: ${{ github.ref_name != 'main' && '1' || '' }}
+        run: |
+          D="$(cygpath -u "$(dirname "$EXE")")/app"; AUS="$(cygpath -w "$PWD/pc-bericht/bandcamp")" FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-bandcamp.py "$EXE"
       - name: Belastung messen
         run: |
           D="$(cygpath -u "$(dirname "$EXE")")/app"; pip install -q psutil; ZAHL=800 FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-last.py "$EXE"

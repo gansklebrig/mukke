@@ -32,6 +32,7 @@ object Bc {
     @Volatile var merkliste: List<BcNeu> = emptyList(); private set
     @Volatile private var haeuser: Map<String, Pair<Long, Set<String>>> = emptyMap(); @Volatile private var neu: List<BcNeu> = emptyList(); @Volatile private var neuWeg: Set<String> = emptySet(); @Volatile private var neuStand = 0L
 
+    fun alleMarken() = marken
     fun marken(album: String) = marken[album] ?: emptyList()
     /** Alle Titel; ein Album, dessen Titel noch fehlen, ist mit einem Platzhalter vertreten, damit es Cover und Namen schon zeigt. */
     fun titel(): List<Titel> = alben.values.flatMap { a -> je[a.id]?.takeIf { it.isNotEmpty() } ?: listOf(platz(a)) }
@@ -51,7 +52,7 @@ object Bc {
         "titel" to je.mapValues { e -> e.value.map { listOf(it.id, it.name, it.kuenstler, it.nr.toDouble(), it.dauerMs.toDouble()) } }, "marken" to marken, "listen" to listen.map { listOf(it.id.toDouble(), it.name, it.herkunft, it.titel) }, "haeuser" to haeuser.mapValues { listOf(it.value.first.toDouble(), it.value.second.toList()) }, "neu" to neu.map { nl(it) }, "neuWeg" to neuWeg.toList(), "neuStand" to neuStand.toDouble()))) }
 
     /** Nach dem Start, wenn Fenster und Musik stehen. */
-    fun beginnen() { Spieler.hoerer += { if (Spieler.spielt) BcHoeren.aus() }; if (System.getProperty("mukke.pruefung") == null) Ort.spaeter.scheduleWithFixedDelay({ auffrischen() }, 12, 3 * 3600, java.util.concurrent.TimeUnit.SECONDS); BcLader.weiter() }
+    fun beginnen() { if (System.getProperty("mukke.pruefung") == null) Ort.spaeter.scheduleWithFixedDelay({ auffrischen() }, 12, 3 * 3600, java.util.concurrent.TimeUnit.SECONDS); BcLader.weiter() }
     /** Höchstens alle zwölf Stunden von allein. */
     private fun auffrischen() { if (!an) return; if (jetzt() - stand > 12 * 3600 && !abgemeldet && pruefung.isEmpty()) abgleichen() else { indexAnstossen(); neuesSuchen() } }
 
@@ -59,9 +60,10 @@ object Bc {
     @Volatile private var abbruch = false; @Volatile private var mailLink: String? = null
     fun anmeldenAbbrechen() { abbruch = true }
     /** Link aus der Bandcamp-Mail im Anmeldefenster öffnen, nicht im gewöhnlichen Browser. */
-    fun linkOeffnen(u: String): Boolean { if (!bandcampLink(u) && !(BASIS.startsWith("http://127") && bcErlaubt(u))) return false; mailLink = u.trim(); return true }
+    fun linkOeffnen(u: String): Boolean { if (!linkGut(u)) return false; mailLink = u.trim(); return true }
+    fun linkGut(u: String) = bandcampLink(u) || BASIS.startsWith("http://127") && u.trim().startsWith("$BASIS/")
     /** [fertig] bekommt null oder den Grund (Oberflächen-Faden). */
-    fun anmelden(fertig: (String?) -> Unit) { abbruch = false; mailLink = null; val seite = pruefung; Thread({ val f = try { val k = BcKontoNetz.anmelden(seite.ifEmpty { "$BASIS/login" }, seite.isNotEmpty(), { abbruch }) { mailLink.also { mailLink = null } }; if (k == null) "Nicht angemeldet" else { uebernehmen(k); null } } catch (e: Exception) { e.message ?: "Ging nicht" }; Ort.oben { fertig(f) }; if (f == null) abgleichen() }, "mukke-anmelden").apply { isDaemon = true; start() } }
+    fun anmelden(link: String? = null, fertig: (String?) -> Unit) { abbruch = false; mailLink = null; val seite = link ?: pruefung; Thread({ val f = try { val k = BcKontoNetz.anmelden(seite.ifEmpty { "$BASIS/login" }, link == null && seite.isNotEmpty(), { abbruch }) { mailLink.also { mailLink = null } }; if (k == null) "Nicht angemeldet" else { uebernehmen(k); null } } catch (e: Exception) { e.message ?: "Ging nicht" }; Ort.oben { fertig(f) }; if (f == null) abgleichen() }, "mukke-anmelden").apply { isDaemon = true; start() } }
     private fun uebernehmen(k: BcKonto) { synchronized(this) { if (fan.isNotEmpty() && fan != "${k.fanId}") { alben = emptyMap(); je = emptyMap(); marken = emptyMap(); listen = emptyList(); haeuser = emptyMap(); neu = emptyList() }; fan = "${k.fanId}"; name = k.name; abgemeldet = false; pruefung = ""; fehler = "" }; sichern(); Bib.melden() }
     /** Sammlung und Anmeldung verschwinden; Merkliste und Heruntergeladenes bleiben. */
     fun abmelden() { synchronized(this) { fan = ""; name = ""; stand = 0; abgemeldet = false; pruefung = ""; fehler = ""; alben = emptyMap(); je = emptyMap(); marken = emptyMap(); listen = emptyList(); haeuser = emptyMap(); neu = emptyList(); neuStand = 0 }; Bib.bandcampNeu(); Ort.im { BcLader.leeren(); stroeme.clear(); BcPuffer.leeren(); datei.delete(); sichern(); BcKontoNetz.abmelden(); Ort.echo("Bandcamp abgemeldet") } }

@@ -167,7 +167,7 @@ Einmal einrichten, am besten am PC:
 5. „Generate token“ und den Schlüssel (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt.
 6. In Mukke Repository und Schlüssel eintragen und „Verbinden“. Am Handy: **Einstellungen › Sichern und Teilen › Geräte abgleichen**. Am PC: **Einstellungen › Handy und PC gleich halten**. Auf jedem Gerät derselbe Schlüssel; schick ihn dir ans Handy nur über etwas, dem du vertraust, oder erstelle fürs Handy einen zweiten.
 
-Der erste Abgleich kann bei großen Sammlungen etwas dauern. Ein Balken zeigt, wie weit er ist; du kannst dabei weiter Musik hören. Was sonst im Hintergrund läuft, zeigt die goldene Linie über der Leiste (am PC links unten). Antippen zeigt alles.
+Der erste Abgleich kann bei großen Sammlungen etwas dauern. Ein Balken zeigt, wie weit er ist; du kannst dabei weiter Musik hören. Was sonst im Hintergrund läuft, zeigt die goldene Linie über der Leiste (am PC oben neben der Suche). Antippen zeigt alles.
 
 Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
 
@@ -179,21 +179,34 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Bedienen:** Doppelklick spielt. Rechtsklick (oder ⋮) öffnet das Menü. In Playlists und in der Warteschlange ziehst du Titel mit der Maus an ihren Platz, „Entf“ nimmt sie heraus. Doppelklick auf einen Regler stellt den Grundwert ein.
 
+**Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
+
+**Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen deine Genres als Knöpfe (Mausrad schiebt sie seitlich, mit Strg wählst du mehrere). „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
+
+**Aussehen:** Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf Farbwelten.
+
 **Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
 
 **Klemmt etwas?** Einstellungen › „Fehlerprotokoll kopieren“ und den Text in den Chat einfügen. Schlüssel stehen nie darin.
 
 **Updates:** Mukke holt sie selbst und nimmt sie beim nächsten Start. Neu installieren musst du nicht.
 
-**Groß anzeigen:** Unten links auf Cover oder Titel klicken (oder T). Dort läuft der Songtext mit (Klick auf eine Zeile springt dorthin), daneben stehen „Danach“, „Passt dazu“ und bei Podcasts die Kapitel. „Klangbild“ tauscht das Cover gegen die Visualisierung; ein Klick darauf wechselt die Welt, F11 füllt den Bildschirm. Der Mond ist der Einschlaf-Timer.
+**Groß anzeigen:** Auf das Cover klicken (oder T). Dort läuft der Songtext mit (Klick auf eine Zeile springt dorthin), daneben stehen „Danach“, „Passt dazu“ und bei Podcasts die Kapitel. „Klangbild“ tauscht das Cover gegen die Visualisierung; ein Klick darauf wechselt die Welt, F11 füllt den Bildschirm. Der Mond ist der Einschlaf-Timer.
 
 **Podcasts und Hörbücher:** wie am Handy. Abos, Gehörtes und die Stelle in einer Folge gleicht Mukke ab. Rechtsklick auf eine Folge: herunterladen oder als gehört markieren.
 
-**Anlage im WLAN:** Unten auf das Lautsprecher-Zeichen (oder A). Fragt die Windows-Firewall beim ersten Mal, „Private Netzwerke“ erlauben, sonst kommt kein Ton an.
+**Anlage im WLAN:** Im Spieler auf das Lautsprecher-Zeichen (oder A). Fragt die Windows-Firewall beim ersten Mal, „Private Netzwerke“ erlauben, sonst kommt kein Ton an.
 
 **Noch mehr:** M macht aus Mukke ein kleines Fenster, das immer oben bleibt. Ordner und M3U-Listen lassen sich einfach ins Fenster ziehen. „Rückblick“ zeigt, was du wann gehört hast, auch vom Handy.
 
-**Noch nicht am PC:** Bandcamp-Streaming, Heimserver und SoundCloud.
+**Bandcamp am PC:** Oben auf „Bandcamp“, dann „Bei Bandcamp anmelden“. Es öffnet sich ein Fenster von Microsoft Edge mit der echten Bandcamp-Seite. Dort meldest du dich an, Mukke sieht dein Passwort nicht. Danach kommen Käufe und Bandcamp-Playlists von allein.
+- **Schickt Bandcamp eine Mail?** Den Link darin kopieren (nicht anklicken) und auf der Anmeldeseite unter „Kam eine Mail von Bandcamp?“ einfügen.
+- **Gekauft:** suchen (auch nach Genre), sortieren, alles mischen. Rechtsklick auf ein Album lädt es herunter, Vorgabe MP3 320 nach `Musik/Mukke`. Qualität und Ordner stehen im Menü mit den drei Punkten.
+- **Für dich** und **Entdecken:** Jedes Regal lässt sich seitlich endlos weiterschieben (Umschalt + Mausrad, ziehen oder Pfeile). Weiter unten kommen immer neue Regale dazu.
+- **Reinhören** öffnet Bandcamps eigenen Player in einem kleinen Fenster, Mukke macht dabei Pause. Gekauft wird auf Bandcamp. Die Merkliste liegt nur auf diesem PC.
+- Womit der Bereich öffnet, steht unter Einstellungen › Bandcamp.
+
+**Noch nicht am PC:** Heimserver und SoundCloud.
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.

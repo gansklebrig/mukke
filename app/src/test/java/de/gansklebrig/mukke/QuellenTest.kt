@@ -54,7 +54,8 @@ class QuellenTest {
     @Test fun bandcampKonto() { assertEquals(null, Bandcamp(Fest { _, _ -> """{"error":true,"error_message":"must be logged in"}""" }).konto()); assertEquals(4242L, Bandcamp(FalschesBandcamp()).konto()!!.fanId)
         for (k in listOf(null, "<html>", "{\"x\":1}")) try { Bandcamp(Fest { _, _ -> k }).konto(); assertTrue("darf nicht als abgemeldet gelten: $k", false) } catch (_: BcFehler) { } }
     @Test fun bandcampGeschmack() { assertEquals("drum-bass", bcMarke(" Drum & Bass ")); assertEquals("hip-hop-rap", bcMarke("Hip-Hop/Rap"))
-        val g = bcGeschmack(listOf(Pair(listOf("Electronic", "dub", "München"), 1.0), Pair(listOf("electronic", "Dub", "ambient", "Berlin"), 1.0), Pair(listOf("electronic", "psytrance", "München"), 3.0), Pair(listOf("Folk"), 0.5))); assertEquals(listOf("Psytrance", "Dub", "Ambient", "Folk", "Electronic"), g) }
+        val g = bcGeschmack(listOf(Pair(listOf("Electronic", "dub", "München"), 1.0), Pair(listOf("electronic", "Dub", "ambient", "Berlin"), 1.0), Pair(listOf("electronic", "psytrance", "München"), 3.0), Pair(listOf("Folk"), 0.5))); assertEquals(listOf("Psytrance", "Dub", "Ambient", "Folk", "Electronic"), g)
+        assertEquals(mapOf("a" to listOf("Dub", "Ambient"), "b" to listOf("Ambient"), "c" to listOf("Köln")), bcOhneOrte(mapOf("a" to listOf("Dub", "Ambient"), "b" to listOf("Ambient", "Berlin"), "c" to listOf("Köln")))) }
 
     @Test fun subsonic() {
         fun r(s: String) = Antwort(200, """{"subsonic-response": {"status": "ok", $s}}""")
