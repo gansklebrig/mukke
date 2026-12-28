@@ -443,6 +443,14 @@ def hoerbuecher():
             if merke("Buch aus dem Archiv geöffnet", bool(w), w):
                 klick("Von Anfang an"); merke("Kapitel wird gestreamt", bool(warte("Spielt .* ab 0", 45, n)), " | ".join(echos()[n:][-3:])); pruefe("Abspielen stellt das Buch von allein ins Regal", bool(warte("Regal ", 5, n))); time.sleep(12); klick("Laufender Titel"); time.sleep(1); foto("archiv_spieler"); (finde("Pause", letzte=True) and klick("Pause", letzte=True)); zurueck()
                 frisch(); regal(); foto("regal_archiv"); pruefe("Buch aus dem Archiv steht nach dem Neustart noch im Regal", "Kafka" in baum())
+    # Gekauftes ZIP über die Dateiauswahl ins Regal
+    import zipfile
+    with zipfile.ZipFile(M + "/Die_Eule.zip", "w") as z:
+        for i in (1, 2): run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={300 + i * 40}:duration=40' -metadata title='Nacht {i}' -metadata artist='Uhu' -metadata album='Die Eule' -metadata track={i} '{M}/e.mp3'"); z.write(M + "/e.mp3", f"Die Eule/CD 1/Nacht {i}.mp3")
+    run(f"adb push {M}/Die_Eule.zip /sdcard/Download/Die_Eule.zip"); adb("content call --method scan_volume --uri content://media --arg external_primary", 120); frisch(); regal(); klick("Kaufen oder hinzufügen"); time.sleep(1.2); foto("buch_dazu"); x = baum()
+    pruefe("Blatt zeigt Läden, Import und Nextory", all(finde(t, x) for t in ("Bei Thalia kaufen", "Bei Libro.fm kaufen", "Gekauftes ins Regal stellen", "Nextory öffnen"))); n = len(echos()); klick("Gekauftes ins Regal stellen"); time.sleep(4); foto("buch_auswahl")
+    if not finde("Die_Eule.zip", baum()): klick("Show roots"); time.sleep(1.5); klick("Downloads", letzte=True); time.sleep(2); foto("buch_auswahl2")
+    klick("Die_Eule.zip"); w = warte("Buch holen: .*Die Eule.* steht gleich", 40, n); pruefe("Gekauftes ZIP wird ausgepackt", bool(w), w or " | ".join(echos()[n:][-4:])); time.sleep(8); frisch(); regal(); foto("buch_gekauft"); pruefe("Gekauftes Buch steht im Regal", bool(finde("Die Eule", baum()))); adb("rm -r '\"/sdcard/Audiobooks/Die Eule\"' /sdcard/Download/Die_Eule.zip")
     n = len(echos()); heil("Hörbücher insgesamt", n); adb("rm -r /sdcard/Audiobooks/Gansbuch /sdcard/Audiobooks/Igelnacht.m4b"); adb(suche); time.sleep(5); frisch()
 def lautstaerke():
     def zieh(ys):

@@ -131,7 +131,7 @@ object Bib : AbBestand {
     fun einlesen() { if (!liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; Taetigkeit.weg("einlesen"); melden() } } }
     private fun lesen() {
         laeuft = "Sieht deine Musikordner durch …"; Taetigkeit.setze("einlesen", "Sieht deine Musikordner durch"); melden(); val da = ArrayList<File>()
-        for (o in Einst.ordner) File(o).walkTopDown().onEnter { !it.name.startsWith(".") && !it.name.startsWith("$") }.onFail { _, _ -> }.forEach { if (it.isFile && it.extension.lowercase() in AUDIO_ENDUNGEN && !it.name.startsWith("._")) da += it }
+        for (o in Einst.ordner) File(o).walkTopDown().onEnter { !it.name.startsWith(".") && !it.name.startsWith("$") }.onFail { _, _ -> }.forEach { if (it.isFile && it.extension.lowercase() in AUDIO_ENDUNGEN && !it.name.startsWith("._") && !EigeneBuecher.istBuch(it.path)) da += it }
         // Ist die Festplatte gerade nicht da, bleibt der alte Bestand, statt leer zu werden
         val weg = Einst.ordner.filter { !File(it).isDirectory }.map { File(it).path }
         val alt = lokal; val neu = java.util.Collections.synchronizedList(ArrayList<Titel>()); alt.values.filterTo(neu) { t -> weg.any { t.ort.startsWith(it) } }
@@ -146,7 +146,7 @@ object Bib : AbBestand {
     private fun stempel(f: File) = "${f.length()}|${f.lastModified()}"
     /** Liegt die Datei nur in der Cloud (OneDrive „bei Bedarf“)? Dann nicht anfassen, sonst lüde Windows alles herunter. */
     fun nurCloud(f: File) = Ort.windows && try { (Files.getAttribute(f.toPath(), "dos:attributes") as Int) and 0x400000 != 0 } catch (_: Exception) { false }
-    private fun ansehen(f: File): Titel {
+    internal fun ansehen(f: File): Titel {
         val w = Einst.ordner.firstOrNull { f.path.startsWith(it) } ?: f.parent; val aus = ausPfad(Quelle.LOKAL, "", f.path.removePrefix(w).replace('\\', '/').trim('/'), f.length(), f.lastModified() / 1000, f.path)
         val g = HashMap<String, String>(); var ms = 0L; val selbst = if (nurCloud(f)) null else Schilder.lesen(f.path)
         if (selbst != null) { g["title"] = selbst.name; g["artist"] = selbst.kuenstler; g["album"] = selbst.album; g["track"] = "${selbst.nr}"; g["genre"] = selbst.genre; g["date"] = "${selbst.jahr}"; ms = selbst.dauerMs } else if (!nurCloud(f)) Werkzeug.lauf(Werkzeug.ffprobe, "-v", "error", "-show_entries", "format=duration:format_tags:stream_tags", "-of", "json", f.path)?.let { d -> val m = Json.lesen(d.toString(Charsets.UTF_8)) as Map<*, *>

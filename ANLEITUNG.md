@@ -172,6 +172,9 @@ Der erste Abgleich kann bei großen Sammlungen etwas dauern. Ein Balken zeigt, w
 Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
 
 <a name="windows"></a>
+## Hörbücher kaufen
+„Hörbücher“ › „Kaufen oder hinzufügen“: Läden öffnen, Gekauftes (ZIP, MP3, M4B) ins Regal stellen, Nextory starten. Lässt Nextory es zu, zeigt Mukke, welches Buch dort läuft, mit Pause-Taste.
+
 ## Mukke für Windows
 **Installieren:** https://github.com/gansklebrig/mukke/releases/latest/download/Mukke-Setup.exe laden und öffnen. Windows warnt beim ersten Mal („Der Computer wurde durch Windows geschützt“), weil das Programm keine gekaufte Unterschrift trägt: „Weitere Informationen“, dann „Trotzdem ausführen“. Administratorrechte braucht es nicht.
 
@@ -192,6 +195,10 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 **Updates:** Mukke holt sie selbst und nimmt sie beim nächsten Start. Neu installieren musst du nicht.
 
 **Groß anzeigen:** Auf das Cover klicken (oder T). Dort läuft der Songtext mit (Klick auf eine Zeile springt dorthin), daneben stehen „Danach“, „Passt dazu“ und bei Podcasts die Kapitel. „Klangbild“ tauscht das Cover gegen die Visualisierung; ein Klick darauf wechselt die Welt, F11 füllt den Bildschirm. Der Mond ist der Einschlaf-Timer.
+
+**Hörbücher kaufen:** Unter „Hörbücher“ öffnen „Thalia“ und „Libro.fm“ den Laden; steht unten etwas im Suchfeld, wird gleich danach gesucht. Nach dem Kauf lädst du das Buch herunter. Zurück in Mukke steht es unter „Wartet in Downloads“: „Ins Regal“ packt es nach Musik › Hörbücher aus. Eigene Ordner und Dateien holst du mit „Eigene dazuholen“ oder ziehst sie ins Fenster.
+
+**Nextory am PC:** Nextory gibt es nicht für Windows. Mukke zeigt deshalb die App von deinem Handy in einem Fenster, der Ton kommt am PC. Einmal nötig: am Handy „USB-Debugging“ einschalten (Mukke zeigt die Schritte) und das Handy anstecken. Danach geht es auf Wunsch auch ohne Kabel, bis das Handy neu startet. Brauchst du es nicht mehr, schalte USB-Debugging wieder aus. Rechtsklick auf „Nextory“ wechselt zu GameLoop oder einem anderen Emulator.
 
 **Podcasts und Hörbücher:** wie am Handy. Abos, Gehörtes und die Stelle in einer Folge gleicht Mukke ab. Rechtsklick auf eine Folge: herunterladen oder als gehört markieren.
 

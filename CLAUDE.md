@@ -23,6 +23,8 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Genre-Knöpfe** (`Stile.kt`, rein, Tests in `BuchUndStilTest.kt`): Zuordnung von Hand vor Schlagworten (`Bibliothek.marken`, Tabelle `marken`) vor Klang. Reihenfolge nur neu rechnen, wenn niemand hinsieht (`StartSeite.stilOrdnen`).
 - **Von allein laden:** `autoPlan()` in `Podcast.kt`, `Podcasts.vonAllein()`, `HolAuftrag` (JobScheduler, alle 6 h, nur WLAN). Nur Folgen aus `podAuto` dürfen von allein gelöscht werden.
 - **Hörbücher** (`Buecher.kt` rein, `HoerbuchSeite.kt`, Regal in `Podcasts.kt`): aus dem Internet Archive als `Quelle.PODCAST` mit `pod:lv-…`, eigene Dateien als `Quelle.BUCH` mit `buch:…`. Gesprochenes immer über `Titel.wort` prüfen, nie einzeln über die Quelle.
+- **Gekaufte Hörbücher** (`BuchImport.kt` rein mit Tests, `BuchKauf.kt` Handy, `pc/src/Hoerbuecher.kt` PC): Läden nur verlinken, nie dort anmelden oder bezahlen; Kopierschutz nie umgehen. Auspacken immer erst daneben, nie Wege aus dem ZIP ungeprüft nehmen.
+- **Nextory:** hat keine offene Schnittstelle und keinen Web-Player. PC: `HandyApp.kt` zeigt die echte App über scrcpy (feste Fassung + Prüfsumme). Handy: öffnen, Steuerung nur über `MediaBrowserService`. Nie Benachrichtigungs-Zugriff oder Bedienungshilfe verlangen: Play Protect blockiert sonst seitlich installierte Apps.
 - **Rückblick** (`Rueckblick.kt` rein, `RueckblickSzenen.kt` Bilder, `RueckblickSeite.kt` Activity): Geldbeträge immer als Schätzung kennzeichnen.
 - **Passende Titel** (`Aehnlich.kt`, rein): nur aus der eigenen Sammlung.
 - **Schnellblättern:** eigener Griff statt Androids `isFastScrollEnabled` – der lag über den Mehr-Tasten.
