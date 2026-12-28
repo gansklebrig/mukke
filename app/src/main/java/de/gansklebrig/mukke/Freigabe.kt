@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lässt die Bilder-App „Piks“ Lieder aus der eigenen Sammlung wählen, um sie unter Videos zu legen.
- * Nur Piks mit der echten Unterschrift darf herein, nur lesend, und nie mit Zugangsdaten oder Netz-Adressen.
+ * Nur Piks mit der echten Unterschrift darf herein, nur lesend, und nie mit Zugangsdaten oder Ton-Adressen.
  *
  * `titel` = Liste · Aufruf `holen` mit der Kennung = Lied bereitlegen, mehrfach rufen, bis `fertig` · `ton/<Kennung>` = die Datei
  */
@@ -41,10 +41,13 @@ class Freigabe : ContentProvider() {
     private fun ordner() = File(context!!.cacheDir, "piks").apply { mkdirs() }
     private fun name(t: Titel) = Integer.toHexString(t.id.hashCode()) + "-" + t.dauerMs
 
+    /** Die öffentliche Bandcamp-Seite, zum Weitergeben in Piks. Nur sie, nie eine Tonadresse oder die eines eigenen Servers. */
+    private fun seite(t: Titel) = if (t.quelle == Quelle.BANDCAMP && Regex("https://[^/?#@]+/(album|track)/[^?#]+").matches(t.ort)) t.ort else ""
+
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor = darf {
         if (u.pathSegments != listOf("titel")) throw IllegalArgumentException("$u")
-        val c = MatrixCursor(arrayOf("id", "name", "kuenstler", "album", "nr", "dauer", "quelle", "hinzu", "bpm", "da"))
-        for (t in App.bib.sichtbar(setOf(Quelle.LOKAL))) c.addRow(arrayOf<Any>(t.id, t.name, t.kuenstler, t.album, t.nr, t.dauerMs, t.quelle.text, t.hinzu, App.bib.angaben(t.id)?.bpm ?: 0f, if (datei(t) != null) 1 else 0))
+        val c = MatrixCursor(arrayOf("id", "name", "kuenstler", "album", "nr", "dauer", "quelle", "hinzu", "bpm", "da", "seite"))
+        for (t in App.bib.sichtbar(setOf(Quelle.LOKAL))) c.addRow(arrayOf<Any>(t.id, t.name, t.kuenstler, t.album, t.nr, t.dauerMs, t.quelle.text, t.hinzu, App.bib.angaben(t.id)?.bpm ?: 0f, if (datei(t) != null) 1 else 0, seite(t)))
         c
     }
 
