@@ -27,6 +27,7 @@
     <queries>
         <package android:name="de.eq.app" />
         <package android:name="de.gansklebrig.piks" />
+        <package android:name="com.gtl.nextory" />
         <intent><action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" /></intent>
     </queries>
 

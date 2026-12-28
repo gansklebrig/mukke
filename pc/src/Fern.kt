@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 object Strom {
     fun ordner() = File(Ort.daten, "Podcasts").apply { mkdirs() }
     fun datei(t: Titel) = File(ordner(), Rss.kurz(t.id) + "." + (t.pfad.substringBefore('\n').ifEmpty { "mp3" }).filter { it.isLetterOrDigit() }.take(4).ifEmpty { "mp3" })
-    fun daheim(t: Titel) = t.quelle == Quelle.LOKAL || t.wort && datei(t).isFile
+    fun daheim(t: Titel) = t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH || t.wort && datei(t).isFile
     fun adresse(t: Titel): Adresse = when (t.quelle) {
         Quelle.LOKAL, Quelle.BUCH -> if (File(t.ort).isFile) Adresse(t.ort) else throw QuellFehler("die Datei ist nicht da")
         Quelle.PODCAST -> datei(t).let { if (it.isFile) Adresse(it.path) else Adresse(t.ort) }
@@ -18,7 +18,7 @@ object Strom {
     fun laden(l: List<Titel>, fertig: () -> Unit = {}) { val neu = l.filter { it.wort && !daheim(it) && laedt.add(it.id) }; if (neu.isEmpty()) return
         Ort.im { try { for ((i, t) in neu.withIndex()) { val z = datei(t); val teil = File(z.path + ".teil"); val kopf = "Lädt ${t.name}" + if (neu.size > 1) " (${i + 1} von ${neu.size})" else ""; Taetigkeit.setze("laden", kopf)
             if (Netz.laden(Adresse(t.ort), teil) { n, von -> if (von > 0) Taetigkeit.setze("laden", kopf, n / von.toFloat()) }) teil.renameTo(z); laedt -= t.id; Bib.melden() } } catch (e: Exception) { Ort.oben { Spieler.hinweis("Download ging nicht: ${e.message}", null) } } finally { neu.forEach { laedt -= it.id }; Taetigkeit.weg("laden"); Ort.oben(fertig) } } }
-    fun loeschen(l: List<Titel>) { for (t in l) if (t.wort) datei(t).delete(); Bib.melden() }
+    fun loeschen(l: List<Titel>) { for (t in l) if (t.quelle == Quelle.PODCAST) datei(t).delete(); Bib.melden() }
 }
 
 /** Podcasts und Hörbücher. Abos, Gehörtes und Stellen stehen in [Bib] und reisen mit dem Abgleich; hier liegt, was man jederzeit neu holen kann. */
@@ -27,7 +27,10 @@ object Wort {
     @Volatile var podcasts: List<Podcast> = emptyList(); private set
     @Volatile var regal: List<Podcast> = emptyList(); private set
     @Volatile private var folgen: Map<String, List<Titel>> = emptyMap(); @Volatile private var nachId: Map<String, Titel> = emptyMap(); private val kapitelRoh = ConcurrentHashMap<String, String>()
-    fun titel(id: String) = nachId[id]; fun folgen(id: String) = folgen[id] ?: emptyList()
+    @Volatile private var eigene: Map<String, List<Titel>> = emptyMap(); @Volatile private var eigeneNach: Map<String, Titel> = emptyMap()
+    /** Hörbücher aus eigenen Dateien; sie werden bei jedem Start neu gelesen, darum nicht mitgespeichert. */
+    fun eigeneSetzen(l: Map<String, List<Titel>>) { eigene = l; eigeneNach = l.values.flatten().associateBy { it.id } }
+    fun titel(id: String) = nachId[id] ?: eigeneNach[id]; fun folgen(id: String) = folgen[id] ?: eigene[id] ?: emptyList()
     private fun setzen(f: Map<String, List<Titel>>) { folgen = f; nachId = f.values.flatten().associateBy { it.id } }
 
     private fun pl(p: Podcast) = listOf(p.id, p.name, p.autor, p.adresse, p.cover, p.info, p.stand.toDouble())
@@ -56,7 +59,7 @@ object Wort {
     fun angefangen(): List<Titel> = Bib.stellen().keys.reversed().mapNotNull { titel(it) }.filter { !it.istKapitel }
 
     // ---- Hörbücher ----
-    fun buecher(): List<Buch> = regal.map { p -> Buch(p.id, p.name, p.autor, p.cover, p.info, folgen(p.id).sortedBy { it.nr }, p.adresse) }
+    fun buecher(): List<Buch> = regal.map { p -> Buch(p.id, p.name, p.autor, p.cover, p.info, folgen(p.id).sortedBy { it.nr }, p.adresse) } + eigene.map { (id, l) -> Buch(id, l[0].album, l[0].kuenstler, "", "", l) }.sortedByDescending { b -> b.kapitel.maxOf { it.hinzu } }
     fun buch(id: String) = buecher().firstOrNull { it.id == id }
     fun buchSuche(q: String, sprache: String, seite: Int): Pair<List<BuchFund>, Boolean> { val a = Netz.ruf(Buecher.suchAdresse(q, sprache, false, seite)); if (a.code != 200) throw QuellFehler("Das Hörbuch-Archiv antwortet gerade nicht (${a.code})"); return Buecher.sucheLesen(a.text, seite) }
     fun buchHolen(k: String): Buch { val a = Netz.ruf(Buecher.buchAdresse(k)); if (a.code != 200) throw QuellFehler("Das Hörbuch-Archiv antwortet gerade nicht (${a.code})"); return Buecher.buchLesen(a.text, k) }
@@ -67,7 +70,7 @@ object Wort {
     fun lief(t: Titel) { if (t.istKapitel) Einst.setzen("buch:${t.albumId}", t.id) }
 
     // ---- Kapitel (Hintergrund) ----
-    fun kapitel(t: Titel): List<Kapitel> { if (t.quelle == Quelle.BANDCAMP) return emptyList(); if (t.quelle == Quelle.LOKAL) return if (t.dauerMs < 600_000 || !t.ort.endsWith(".mp3", true)) emptyList() else File(t.ort).inputStream().use { Kapitelwerk.ausId3(kopf(it)) }
+    fun kapitel(t: Titel): List<Kapitel> { if (t.quelle == Quelle.BANDCAMP) return emptyList(); if (t.quelle == Quelle.BUCH) return if (t.dauerMs < 600_000) emptyList() else Werkzeug.lauf(Werkzeug.ffprobe, "-v", "error", "-show_chapters", "-of", "json", t.ort)?.let { d -> ((Json.lesen(d.toString(Charsets.UTF_8)) as? Map<*, *>)?.get("chapters") as? List<*>).orEmpty().mapIndexedNotNull { i, x -> val m = x as? Map<*, *> ?: return@mapIndexedNotNull null; Kapitel(((s(m["start_time"]).toDoubleOrNull() ?: return@mapIndexedNotNull null) * 1000).toLong(), s((m["tags"] as? Map<*, *>)?.get("title")).ifEmpty { "Kapitel ${i + 1}" }) }.takeIf { it.size > 1 } } ?: emptyList(); if (t.quelle == Quelle.LOKAL) return if (t.dauerMs < 600_000 || !t.ort.endsWith(".mp3", true)) emptyList() else File(t.ort).inputStream().use { Kapitelwerk.ausId3(kopf(it)) }
         val roh = kapitelRoh[t.id]; if (roh != null && !roh.startsWith("~") && !roh.startsWith("@")) return Kapitelwerk.lesen(roh); var l = emptyList<Kapitel>()
         try { if (roh != null && roh.startsWith("@")) l = Kapitelwerk.ausJson(Netz.ruf(roh.substring(1)).text); if (l.isEmpty()) l = if (Strom.datei(t).isFile) Strom.datei(t).inputStream().use { Kapitelwerk.ausId3(kopf(it)) } else Netz.oeffnen(t.ort).let { c -> try { Kapitelwerk.ausId3(kopf(c.inputStream)) } finally { c.disconnect() } } } catch (_: Exception) { }
         if (l.isEmpty() && roh != null && roh.startsWith("~")) l = Kapitelwerk.lesen(roh.substring(1)); if (l.isNotEmpty()) { kapitelRoh[t.id] = Kapitelwerk.schreiben(l) }; return l }
