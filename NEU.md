@@ -1,4 +1,3 @@
-Mukke für Windows schont den Computer: Einlesen ist viel schneller, und das Anhören der Lieder macht Pausen. Wer es eilig hat, klickt links unten auf den Balken und dann auf „Schneller rechnen“.
-Neu am PC: Podcasts, Hörbücher, Kapitel, mitlaufende Songtexte, Klangbild auch im Vollbild, WiiM und andere Anlagen, Einschlaf-Timer, „Passt dazu“, Rückblick, kleines Fenster und M3U-Listen.
-Sicherer: Von deinen Listen gibt es am PC täglich eine Sicherung. Ist etwas beschädigt, holt Mukke sie von allein zurück.
-Podcast-Abos, Gehörtes und die Stelle in einer Folge sind auf Handy und PC gleich.
+Mukke für Windows hat ein neues Gesicht: Die Bereiche stehen oben, rechts ist immer zu sehen, was läuft, was danach kommt, der Songtext und was dazu passt.
+Neu unter Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf Farbwelten (Schwarz-Gold, Glut, Moos, Wein, Graphit).
+Die Titelleiste des Fensters ist jetzt passend eingefärbt.
