@@ -178,6 +178,11 @@ object Bib : AbBestand {
     private fun frage(t: Titel) = StilFrage(listOf(t.genre), t.name, angaben[t.id])
     fun stilTitel(name: String): List<Titel> { val h = HashMap<String, Map<String, Boolean>>(); for ((k, v) in stil) { val a = k.substringBefore('\t'); h[a] = (h[a] ?: emptyMap()) + (k.substringAfter('\t') to v) }; val alb = HashMap<String, String>(); for (p in alben) for (a in p.alle) alb[a.id] = p.haupt.schluessel
         return ohneDoppelte(titel.values.toList()).filter { name in Stile.zuordnen(frage(it), h[alb[it.albumId]] ?: emptyMap()) } }
+    /** Schlagworte eines Titels. */
+    fun marken(t: Titel): List<String> = listOf(t.genre).filter { it.isNotEmpty() }
+    /** Genres je Album: ein Genre zählt, wenn mindestens ein Drittel der Titel dazu passt. */
+    fun albumAngaben(l: List<Platte>): AlbumAngaben { val h = HashMap<String, Map<String, Boolean>>(); for ((k, v) in HashMap(stil)) { val a = k.substringBefore('\t'); h[a] = (h[a] ?: emptyMap()) + (k.substringAfter('\t') to v) }; val st = HashMap<String, Set<String>>(); val w = HashMap<String, List<String>>()
+        for (p in l) { val t = titelVon(p); val s = p.haupt.schluessel; val roh = t.flatMap { x -> marken(x).flatMap { it.split(',', ';', '/') } }.map { it.trim() }.filter { it.length > 1 }.distinctBy { Stile.marke(it) }; if (roh.isNotEmpty()) w[s] = roh; val z = HashMap<String, Int>(); for (x in t) for (n in Stile.zuordnen(frage(x), h[s] ?: emptyMap())) z[n] = (z[n] ?: 0) + 1; val g = z.filterValues { it * 3 >= t.size }.keys; if (g.isNotEmpty()) st[s] = HashSet(g) }; return AlbumAngaben(st, w) }
     fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val m = Stile.ziehen(s, stilTitel(name), { frage(it) }, 60); return if (name == "Sleep") Stile.schlafOrdnen(m) { angaben(it) } else Mischung.flussOrdnen(m, { angaben(it) }) }
 
     // ---- Für den Abgleich ----

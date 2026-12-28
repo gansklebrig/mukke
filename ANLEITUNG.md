@@ -181,6 +181,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
 
+**Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen deine Genres als Knöpfe (Mausrad schiebt sie seitlich, mit Strg wählst du mehrere). „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
+
 **Aussehen:** Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf Farbwelten.
 
 **Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
