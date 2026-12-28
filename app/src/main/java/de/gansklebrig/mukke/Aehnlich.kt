@@ -23,7 +23,8 @@ class Aehnlich(
 ) {
     // ---- Schlagworte: seltene sagen mehr als häufige ----
     private class Marken(val worte: Map<String, String>, val anteil: Map<String, Float>, val roh: List<String>) { var ids = IntArray(0); var gew = FloatArray(0); var laenge = 0f; var nr = 0; var alben = 0 }
-    private class Punkt(val t: Titel, val m: Marken, val stile: Int, val bpm: Float, val ohneBeat: Boolean, val ton: String, val lufs: Float, val wer: String, val haus: String)
+    private class Punkt(val t: Titel, val m: Marken, val stile: Int, val bpm: Float, val ohneBeat: Boolean, val ton: String, val lufs: Float, val wer: String, val haus: String, val ort: FloatArray?)
+    private val mass = Klangfarbe.Mass(titel.mapNotNull { angaben(it.id)?.klang })
 
     private val markenVon = HashMap<String, Marken>(); private val alleMarken = ArrayList<Marken>()
     private val markenJe = HashMap<String, Marken>()
@@ -71,7 +72,7 @@ class Aehnlich(
     private fun punkt(t: Titel, m: Marken): Punkt { val a = angaben(t.id)
         val instr = t.name.contains("instrumental", true)
         val s = if (m.roh.isEmpty() && !instr) 0 else stileVon.getOrPut("${m.nr}|${a?.let { "${(it.bpm / 4).toInt()}/${it.lufs.toInt()}" }}|$instr") { Stile.zuordnen(StilFrage(m.roh, if (instr) t.name else "", a)).fold(0) { x, n -> x or (1 shl (stilNr[n] ?: 0)) } }
-        return Punkt(t, m, s, a?.bpm ?: 0f, a != null && a.bpm <= 0f, a?.tonart ?: "", a?.lufs ?: 0f, normName(t.kuenstler), haus(t)) }
+        return Punkt(t, m, s, a?.bpm ?: 0f, a != null && a.bpm <= 0f, a?.tonart ?: "", a?.lufs ?: 0f, normName(t.kuenstler), haus(t), mass.ort(a?.klang)) }
 
     /** Titel, die nicht in der Sammlung standen, als sie eingelesen wurde, bekommen nachträglich ihre Gewichte. */
     private fun punktSpaeter(t: Titel): Punkt { val n = alleMarken.size; val m = markeZu(t); if (alleMarken.size > n) gewichten(m); return punkt(t, m) }
@@ -93,6 +94,7 @@ class Aehnlich(
         else if (v.ohneBeat && c.bpm > 0 || c.ohneBeat && v.bpm > 0) { s += 0.2f * 1.2f; g += 1.2f }
         if (v.ton.isNotEmpty() && c.ton.isNotEmpty()) { ton = when (tonAbstand(v.ton, c.ton)) { 0 -> 1f; 1 -> 0.8f; else -> 0.25f }; s += 0.8f * ton; g += 0.8f }
         if (v.lufs < 0 && c.lufs < 0) { s += 0.6f * maxOf(0f, 1 - abs(v.lufs - c.lufs) / 12); g += 0.6f }
+        var klang = 0f; if (v.ort != null && c.ort != null) { klang = Klangfarbe.naehe(v.ort, c.ort); s += 2f * klang; g += 2f }
         // allein nach Gehör nur, wenn eine Seite gar keine Schlagworte hat: gleiches Tempo macht aus Rock keinen Techno
         if (!beideMarken && tempo >= 0.7f && ton >= 0.8f) sinn = true
         var w = s / g
@@ -184,6 +186,11 @@ class Aehnlich(
     fun rundUm(t: Titel, n: Int, listen: List<Playliste> = emptyList(), favoriten: Set<String> = emptySet(), taugt: (Titel) -> Boolean = { true }, wuerfel: java.util.Random = java.util.Random()): List<Titel> {
         var l = emptyList<Titel>(); for (je in intArrayOf(3, 6, n)) { l = passend(listOf(t), n, emptySet(), listen, favoriten, je, maxOf(2, je - 1), listOf(t), wuerfel, taugt).map { it.t }; if (l.size >= n) break }
         return if (l.size < 2) listOf(t) + l else Mischung.flussOrdnen(listOf(t) + l, angaben, t) }
+
+    /** Ein Mix aus [aus], der in sich stimmt. [teil]/[teile] = Richtungen, die etwa gleich oft vorkommen sollen (Flow). */
+    fun wuerfeln(aus: List<Titel>, n: Int, herzen: Set<String> = emptySet(), kuerzlich: Set<String> = emptySet(), teil: ((Titel) -> List<Int>)? = null, teile: Int = 0, ordnen: Boolean = true, langes: Boolean = false, w: java.util.Random = java.util.Random()): Wurf {
+        val m = HashMap<String, Marken?>(); fun marke(t: Titel) = m.getOrPut(t.albumId + "\t" + t.genre) { markenJe[t.albumId + "\t" + t.genre]?.takeIf { it.laenge > 0 } }
+        return Wuerfel(aus.filter { !it.wort }, angaben, { x, y -> val a = marke(x); val b = marke(y); if (a == null || b == null) -1f else markenNaehe(a, b) }, mass, teil, teile, langes).werfen(n, w, herzen, kuerzlich, ordnen) }
 
     // ---- Eine Stunde dazu ----
     private fun bekannt(t: Titel): Long = if (t.dauerMs > 0) t.dauerMs else (angaben(t.id)?.dauer ?: 0).toLong()

@@ -106,8 +106,12 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     /** Zum Einschlafen kommt nur Angehörtes. Gibt es davon wenig, hört Mukke zuerst an, was nach den Schlagworten passen könnte. */
     fun schlafSuchen(da: Int) { if (da >= 60) return; stile(); val l = sichtbar(emptySet()).filter { angaben(it.id) == null && Stile.schlafKandidat((stilMarken[it.albumId] ?: emptyList()) + it.genre) }.shuffled().take(80); if (l.isNotEmpty()) { val n = App.analyse.wuenschen(l); if (n > 0) App.echo("Schlaf: hört $n Lieder an") } }
     /** Ein frischer Mix zu einem Genre-Knopf (Hintergrund). */
-    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val l = stile()[name] ?: return emptyList(); val m = Stile.ziehen(s, l, { stilFrage(it) }, 60)
-        return if (name == "Sleep") { schlafSuchen(l.size); Nacht.merken(Stile.schlafOrdnen(m) { angaben(it) }) } else Mischung.flussOrdnen(m, { angaben(it) }) }
+    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val l = stile()[name] ?: return emptyList(); if (name != "Sleep") return wuerfeln(name, l, s)
+        schlafSuchen(l.size); return Nacht.merken(Stile.schlafOrdnen(Becher.merken(name, Passend.werk().wuerfeln(l, 60, kuerzlich = Becher.kuerzlich(name), ordnen = false, langes = true))) { angaben(it) }) }
+    /** Ein Mix aus [l], der in sich stimmt; [name] merkt sich, was zuletzt kam. Was dazu noch nicht angehört ist, kommt beim Anhören zuerst dran. */
+    fun wuerfeln(name: String, l: List<Titel>, s: Stil? = null): List<Titel> { App.analyse.zuerst(l); val j = android.os.SystemClock.elapsedRealtime()
+        val m = Passend.werk().wuerfeln(l, Wuerfel.LANG, favoriten.toHashSet(), Becher.kuerzlich(name), if (s?.teile.isNullOrEmpty()) null else { t -> Stile.richtungen(s!!, stilFrage(t)) }, s?.teile?.size ?: 0)
+        App.echo("Gewürfelt $name: ${m.titel.size} von ${l.size}, ${m.thema}, Güte ${(m.guete * 100).toInt()}, ${android.os.SystemClock.elapsedRealtime() - j} ms"); return Becher.merken(name, m) }
     fun platteVon(t: Titel): Platte? = platten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 

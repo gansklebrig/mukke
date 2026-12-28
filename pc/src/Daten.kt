@@ -74,7 +74,7 @@ object Bib : AbBestand {
     @Volatile var verlauf: List<Gehoert> = emptyList(); private set
     val hoerer = ArrayList<() -> Unit>(); private var gemeldet = false
     @Volatile var laeuft = ""; private set
-    private val bestand = File(Ort.daten, "bestand.json"); private val meins = File(Ort.daten, "meins.json"); private val hoerzeit = File(Ort.daten, "verlauf.json"); private val analyse = File(Ort.daten, "analyse.txt")
+    private val bestand = File(Ort.daten, "bestand.json"); private val meins = File(Ort.daten, "meins.json"); private val hoerzeit = File(Ort.daten, "verlauf.json"); private val analyse = File(Ort.daten, "analyse.txt"); /** [Klangfarbe] in eigener Datei: So kommt auch eine ältere Fassung mit analyse.txt zurecht. */ private val klang = File(Ort.daten, "klang.txt")
 
     fun melden() = Ort.oben { if (!gemeldet) { gemeldet = true; javax.swing.Timer(60) { gemeldet = false; hoerer.toList().forEach { it() } }.apply { isRepeats = false; start() } } }
 
@@ -193,13 +193,19 @@ object Bib : AbBestand {
     private val nachMarke = ConcurrentHashMap<String, Angaben>()
     private fun zeile(a: Angaben) = listOf(ANALYSE_STAND, a.bpm, a.tonart, a.lufs, a.anfang, a.ende, a.einklang, a.ausklang, a.bpmVorn, a.beatVorn, a.bpmHinten, a.beatHinten, a.dauer, java.util.Base64.getEncoder().encodeToString(a.welle)).joinToString("\t")
     private fun ausZeile(z: List<String>): Angaben? = if (z.size != 14 || z[0].toIntOrNull() != ANALYSE_STAND) null else Angaben(z[1].toFloat(), z[2], z[3].toFloat(), z[4].toInt(), z[5].toInt(), z[6].toInt(), z[7].toInt(), z[8].toFloat(), z[9].toInt(), z[10].toFloat(), z[11].toInt(), z[12].toInt(), java.util.Base64.getDecoder().decode(z[13]))
-    private fun angabenLaden() { var n = 0; if (analyse.isFile) analyse.forEachLine { l -> n++; try { ausZeile(l.substringAfter('\t').split('\t'))?.let { nachMarke[l.substringBefore('\t')] = it } } catch (_: Exception) { } }
+    private fun klangLaden(): Map<String, ByteArray> { val o = HashMap<String, ByteArray>(); var n = 0; if (klang.isFile) klang.forEachLine { l -> n++; try { o[l.substringBefore('\t')] = java.util.Base64.getDecoder().decode(l.substringAfter('\t')) } catch (_: Exception) { } }
+        if (n > o.size * 2 + 500) Ort.schreiben(klang, o.entries.joinToString("") { klangZeile(it.key, it.value) }); return o }
+    private fun klangZeile(m: String, k: ByteArray) = m + "\t" + java.util.Base64.getEncoder().encodeToString(k) + "\n"
+    private fun angabenLaden() { val farbe = klangLaden(); var n = 0; if (analyse.isFile) analyse.forEachLine { l -> n++; try { ausZeile(l.substringAfter('\t').split('\t'))?.let { nachMarke[l.substringBefore('\t')] = it } } catch (_: Exception) { } }
         val alt = File(Ort.daten, "analyse"); if (alt.isDirectory) { alt.listFiles()?.forEach { f -> try { ausZeile(f.readText().split('\t'))?.let { nachMarke[f.name.removeSuffix(".txt")] = it } } catch (_: Exception) { } }; n = Int.MAX_VALUE }
-        if (n > nachMarke.size * 2 + 500) { Ort.schreiben(analyse, nachMarke.entries.joinToString("") { it.key + "\t" + zeile(it.value) + "\n" }); alt.deleteRecursively() } }
+        if (n > nachMarke.size * 2 + 500) { Ort.schreiben(analyse, nachMarke.entries.joinToString("") { it.key + "\t" + zeile(it.value) + "\n" }); alt.deleteRecursively() }
+        for ((m, k) in farbe) nachMarke[m]?.let { nachMarke[m] = it.copy(klang = k) } }
     private val ohneAngaben = ConcurrentHashMap.newKeySet<String>()          // schon nachgesehen: steht nichts auf der Platte
     fun angaben(id: String): Angaben? = angaben[id] ?: if (id in ohneAngaben) null else angabenLesen(id).also { if (it == null) ohneAngaben += id }
     private fun angabenLesen(id: String): Angaben? = titel[id]?.let { t -> (nachMarke[marke(t)] ?: if (t.quelle == Quelle.BANDCAMP) zwilling(t)?.let { nachMarke[marke(it)] } else null)?.also { angaben[id] = it } }
-    fun angabenSetzen(t: Titel, a: Angaben) { angaben[t.id] = a; ohneAngaben -= t.id; nachMarke[marke(t)] = a; synchronized(nachMarke) { analyse.appendText(marke(t) + "\t" + zeile(a) + "\n") }; melden() }
+    fun angabenSetzen(t: Titel, a: Angaben) { angaben[t.id] = a; ohneAngaben -= t.id; nachMarke[marke(t)] = a; synchronized(nachMarke) { analyse.appendText(marke(t) + "\t" + zeile(a) + "\n"); if (a.klang.isNotEmpty()) klang.appendText(klangZeile(marke(t), a.klang)) }; melden() }
+    /** Nur die Klangfarbe nachtragen. */
+    fun klangSetzen(t: Titel, k: ByteArray) { val a = (angaben(t.id) ?: return).copy(klang = k); angaben[t.id] = a; nachMarke[marke(t)] = a; synchronized(nachMarke) { klang.appendText(klangZeile(marke(t), k)) } }
 
     // ---- Genre-Knöpfe (gleiche Regeln wie auf dem Handy) ----
     private fun frage(t: Titel) = StilFrage(marken(t), t.name, angaben[t.id])
@@ -208,7 +214,7 @@ object Bib : AbBestand {
     /** Genres je Album: ein Genre zählt, wenn mindestens ein Drittel der Titel dazu passt. */
     fun albumAngaben(l: List<Platte>): AlbumAngaben { val h = HashMap<String, Map<String, Boolean>>(); for ((k, v) in HashMap(stil)) { val a = k.substringBefore('\t'); h[a] = (h[a] ?: emptyMap()) + (k.substringAfter('\t') to v) }; val st = HashMap<String, Set<String>>(); val w = HashMap<String, List<String>>()
         for (p in l) { val t = titelVon(p); val s = p.haupt.schluessel; val roh = t.flatMap { x -> marken(x).flatMap { it.split(',', ';', '/') } }.map { it.trim() }.filter { it.length > 1 }.distinctBy { Stile.marke(it) }; if (roh.isNotEmpty()) w[s] = roh; val z = HashMap<String, Int>(); for (x in t) for (n in Stile.zuordnen(frage(x), h[s] ?: emptyMap())) z[n] = (z[n] ?: 0) + 1; val g = z.filterValues { it * 3 >= t.size }.keys; if (g.isNotEmpty()) st[s] = HashSet(g) }; val zeit = HashMap<String, Long>(); val von = HashMap<String, String>(); for (p in l) for (t in titelVon(p)) von[t.id] = p.haupt.schluessel; for (g in verlauf) von[g.id]?.let { zeit[it] = (zeit[it] ?: 0L) + g.sek }; return AlbumAngaben(st, w, zeit) }
-    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val m = Stile.ziehen(s, stilTitel(name), { frage(it) }, 60); return if (name == "Sleep") { if (stilTitel(name).size < 60) Ansehen.wuenschen(musik.filter { angaben[it.id] == null && Stile.schlafKandidat(marken(it)) }.shuffled().take(40)); Nacht.merken(Stile.schlafOrdnen(m) { angaben(it) }) } else Mischung.flussOrdnen(m, { angaben(it) }) }
+    fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val l = stilTitel(name); if (name != "Sleep") Ansehen.zuerst(l); val m = Becher.merken(name, if (name == "Sleep") Vorschlaege.wuerfeln(name, l, 60, ordnen = false) else Vorschlaege.wuerfeln(name, l, Wuerfel.LANG, if (s.teile.isEmpty()) null else { t -> Stile.richtungen(s, frage(t)) }, s.teile.size)); Ort.echo("Gewürfelt $name: ${m.size} von ${l.size}, ${Becher.thema(name)}"); return if (name == "Sleep") { if (l.size < 60) Ansehen.wuenschen(musik.filter { angaben[it.id] == null && Stile.schlafKandidat(marken(it)) }.shuffled().take(40)); Nacht.merken(Stile.schlafOrdnen(m) { angaben(it) }) } else m }
 
     // ---- Für den Abgleich ----
     override fun titel(id: String) = wo(id); override fun finde(r: LiedRef) = nachSchluessel[r.schluessel]

@@ -80,6 +80,7 @@ object Vorschlaege { private var von: Any? = null; private var a: Aehnlich? = nu
     @Synchronized private fun rechner(): Aehnlich { if (von !== Bib.titel) { a = null; von = Bib.titel }; return a ?: Aehnlich(Bib.musik, { Bib.marken(it) }, { Bib.angaben(it) }, verlauf = Bib.verlauf).also { a = it } }
     fun zu(t: Titel, ms: Long = 2 * 3600_000L): List<Titel> = rechner().strecke(listOf(t), emptyList(), ms, t, Bib.playlists, Bib.herzTitel().mapTo(HashSet()) { it.id }).filter { it.id != t.id }.take(40)
     fun aehnliche(t: Titel, n: Int = 30): List<Titel> = rechner().rundUm(t, n, Bib.playlists, Bib.herzTitel().mapTo(HashSet()) { it.id }, { x -> x.dauerMs !in 1..39_999 && (!Spieler.nacht || Bib.angaben(x.id)?.let { Stile.ruhig(it) } == true) })
+    fun wuerfeln(name: String, l: List<Titel>, n: Int, teil: ((Titel) -> List<Int>)? = null, teile: Int = 0, ordnen: Boolean = true): Wurf = rechner().wuerfeln(l, n, if (ordnen) Bib.herzTitel().mapTo(HashSet()) { it.id } else emptySet(), Becher.kuerzlich(name), teil, teile, ordnen, langes = !ordnen)
     /** Eine Stunde, die zu einer ganzen Playlist passt. */
     fun zuListe(l: List<Titel>): List<Titel> = if (l.isEmpty()) emptyList() else rechner().strecke(l, emptyList(), 3600_000, l.last(), Bib.playlists).filter { x -> l.none { it.id == x.id } } }
 

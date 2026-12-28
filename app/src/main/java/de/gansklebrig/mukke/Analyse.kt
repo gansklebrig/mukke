@@ -26,6 +26,7 @@ data class Angaben(
     val anfang: Int = 0, val ende: Int = 0, val einklang: Int = 0, val ausklang: Int = 0,
     val bpmVorn: Float = 0f, val beatVorn: Int = 0, val bpmHinten: Float = 0f, val beatHinten: Int = 0,
     val dauer: Int = 0, val welle: ByteArray = ByteArray(0), val stand: Int = ANALYSE_STAND,
+    /** [Klangfarbe]; leer = noch nicht gemessen (ältere Fassung hat das Stück angehört). */ val klang: ByteArray = ByteArray(0),
 ) {
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)
@@ -79,9 +80,11 @@ class Analyse(dauerMs: Long) {
         val ganz = analysieren(mitte, mitteN, mitteAb)
         val h = if (hintenN < hinten.size) hinten.copyOf(hintenN.toInt()) else { val o = (hintenN % hinten.size).toInt(); hinten.copyOfRange(o, hinten.size) + hinten.copyOfRange(0, o) }
         val rv = analysieren(vorn, vornN, 0); val rh = analysieren(h, h.size, frames - h.size)
+        val cm = chroma(mitte, mitteN)
         return Angaben(
             bpm = if (ganz.bpm > 0) ganz.bpm else if (rv.bpm > 0) rv.bpm else rh.bpm,
-            tonart = tonart(mitte, mitteN).ifEmpty { tonart(vorn, vornN) },
+            klang = Klangfarbe.messen(mitte, mitteN, cm),
+            tonart = tonart(cm).ifEmpty { tonart(vorn, vornN) },
             lufs = laut.lufs(), anfang = anfang * 50, ende = min(dauer, (ende + 1) * 50),
             einklang = (ein - anfang) * 50, ausklang = (ende - aus) * 50,
             bpmVorn = rv.bpm, beatVorn = (rv.beatS * 1000).roundToInt(), bpmHinten = rh.bpm, beatHinten = (rh.beatS * 1000).roundToInt(),
@@ -104,6 +107,14 @@ class Analyse(dauerMs: Long) {
             ((s / hoch).pow(0.8f) * 127).toInt().coerceIn(2, 127).toByte()
         }
     }
+}
+
+/** Nachträglich nur die Klangfarbe: braucht statt des ganzen Stücks nur die Mitte. Misst dasselbe wie [Analyse]. */
+class Nachhoeren(dauerMs: Long) {
+    val ab = max(0L, dauerMs * RATE / 1000 / 2 - MITTE_S * RATE / 2); private val mono = ShortArray(MITTE_S * RATE); private var n = 0
+    /** false = genug gehört. */
+    fun dazu(b: FloatArray, k: Int): Boolean { for (i in 0 until k) { if (n >= mono.size) return false; mono[n++] = ((b[2 * i] + b[2 * i + 1]) * 0.5f * 32767f).coerceIn(-32768f, 32767f).toInt().toShort() }; return n < mono.size }
+    fun fertig(): ByteArray = Klangfarbe.messen(mono, n, chroma(mono, n))
 }
 
 /** Lautheit nach EBU R128 / BS.1770 (K-Filter, Blöcke von 400 ms, zwei Schwellen). */
@@ -222,10 +233,13 @@ private val DUR = doubleArrayOf(6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 
 private val MOLL = doubleArrayOf(6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 
 /** Tonart wie „Am“ oder „F#“ (Chroma + Krumhansl-Profile), leer = nicht erkennbar. */
-fun tonart(mono: ShortArray, frames: Int): String {
+fun tonart(mono: ShortArray, frames: Int): String = tonart(chroma(mono, frames))
+
+/** Wie stark jeder der zwölf Töne vorkommt; null = zu kurz oder nichts Tonales. */
+fun chroma(mono: ShortArray, frames: Int): DoubleArray? {
     val teiler = 8; val fein = 8192                               // 6 kHz, 0,73 Hz je Linie
     val m = frames / teiler
-    if (m < fein) return ""
+    if (m < fein) return null
     val x = FloatArray(m)
     val a = (1 - exp(-2 * PI * 1900.0 / RATE)).toFloat()
     var l1 = 0f; var l2 = 0f; var l3 = 0f
@@ -247,16 +261,21 @@ fun tonart(mono: ShortArray, frames: Int): String {
         val s = c.sum(); if (s > 1e-3) for (t in 0..11) chroma[t] += c[t] / s
         ab += fein / 2
     }
-    if (chroma.sum() < 1e-9) return ""
-    fun gleich(profil: DoubleArray, grund: Int): Double {
-        val mc = chroma.average(); val mp = profil.average(); var z = 0.0; var n1 = 0.0; var n2 = 0.0
-        for (i in 0..11) { val u = chroma[(i + grund) % 12] - mc; val v = profil[i] - mp; z += u * v; n1 += u * u; n2 += v * v }
-        return if (n1 <= 0) 0.0 else z / sqrt(n1 * n2)
-    }
+    return if (chroma.sum() < 1e-9) null else chroma
+}
+private fun gleich(chroma: DoubleArray, profil: DoubleArray, grund: Int): Double {
+    val mc = chroma.average(); val mp = profil.average(); var z = 0.0; var n1 = 0.0; var n2 = 0.0
+    for (i in 0..11) { val u = chroma[(i + grund) % 12] - mc; val v = profil[i] - mp; z += u * v; n1 += u * u; n2 += v * v }
+    return if (n1 <= 0) 0.0 else z / sqrt(n1 * n2)
+}
+/** Wie gut das Stück zu irgendeiner Dur- und zu irgendeiner Moll-Tonart passt. */
+fun durMoll(chroma: DoubleArray): Pair<Double, Double> = Pair((0..11).maxOf { gleich(chroma, DUR, it) }, (0..11).maxOf { gleich(chroma, MOLL, it) })
+private fun tonart(chroma: DoubleArray?): String {
+    if (chroma == null) return ""
     var best = ""; var wert = 0.45
     for (t in 0..11) {
-        gleich(DUR, t).let { if (it > wert) { wert = it; best = NOTEN[t] } }
-        gleich(MOLL, t).let { if (it > wert) { wert = it; best = NOTEN[t] + "m" } }
+        gleich(chroma, DUR, t).let { if (it > wert) { wert = it; best = NOTEN[t] } }
+        gleich(chroma, MOLL, t).let { if (it > wert) { wert = it; best = NOTEN[t] + "m" } }
     }
     return best
 }

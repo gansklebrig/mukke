@@ -80,15 +80,8 @@ object Stile {
         return o
     }
 
-    /** Ein frischer Mix. Hat der Stil mehrere Richtungen (Flow), kommen alle etwa gleich oft dran – sonst gewönne die, von der am meisten da ist. */
-    fun ziehen(s: Stil, l: List<Titel>, frage: (Titel) -> StilFrage, n: Int, w: java.util.Random = java.util.Random()): List<Titel> {
-        if (s.teile.isEmpty()) return l.shuffled(w).take(n)
-        val eimer = s.teile.map { ArrayList<Titel>() }; val rest = ArrayList<Titel>()
-        for (t in l.shuffled(w)) { val f = frage(t); val m = f.marken.map { marke(it) }; val i = s.teile.indices.filter { passtZu(s.teile[it], m, f) }.minByOrNull { eimer[it].size }; if (i == null) rest += t else eimer[i] += t }
-        val o = ArrayList<Titel>(); var k = 0
-        while (o.size < n) { var da = false; for (e in eimer.shuffled(w)) if (k < e.size && o.size < n) { o += e[k]; da = true }; if (k < rest.size && o.size < n) { o += rest[k]; da = true }; if (!da) break; k++ }
-        return o
-    }
+    /** In welche Richtungen eines Stils (Flow) gehört ein Titel? */
+    fun richtungen(s: Stil, f: StilFrage): List<Int> { val m = f.marken.map { marke(it) }; return s.teile.indices.filter { passtZu(s.teile[it], m, f) } }
     /** Zum Einschlafen: vom Lauteren zum immer Leiseren. Unbekanntes in die Mitte. */
     fun schlafOrdnen(l: List<Titel>, angaben: (String) -> Angaben?): List<Titel> { val bekannt = l.mapNotNull { t -> angaben(t.id)?.lufs?.takeIf { it < 0 } }; val mitte = if (bekannt.isEmpty()) -20f else bekannt.sorted()[bekannt.size / 2]
         return l.sortedByDescending { t -> angaben(t.id)?.lufs?.takeIf { it < 0 } ?: mitte } }

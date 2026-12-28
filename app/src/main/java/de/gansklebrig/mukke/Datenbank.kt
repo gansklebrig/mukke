@@ -7,14 +7,14 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Alles, was sich die App über Musik merkt. */
-class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 5) {
+class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 6) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE titel(id TEXT PRIMARY KEY, quelle TEXT, name TEXT, kuenstler TEXT, album TEXT, albumId TEXT, nr INTEGER, dauer INTEGER, genre TEXT, jahr INTEGER, hinzu INTEGER, ort TEXT, cover TEXT, pfad TEXT)")
         d.execSQL("CREATE INDEX titel_album ON titel(albumId)")
         d.execSQL("CREATE TABLE album(id TEXT PRIMARY KEY, quelle TEXT, name TEXT, kuenstler TEXT, cover TEXT, jahr INTEGER, hinzu INTEGER, genre TEXT, seite TEXT, laden TEXT, da INTEGER)")
-        d.execSQL("CREATE TABLE angaben(id TEXT PRIMARY KEY, bpm REAL, tonart TEXT, lufs REAL, anfang INTEGER, ende INTEGER, einklang INTEGER, ausklang INTEGER, bpmV REAL, beatV INTEGER, bpmH REAL, beatH INTEGER, dauer INTEGER, welle BLOB, stand INTEGER)")
+        d.execSQL("CREATE TABLE angaben(id TEXT PRIMARY KEY, bpm REAL, tonart TEXT, lufs REAL, anfang INTEGER, ende INTEGER, einklang INTEGER, ausklang INTEGER, bpmV REAL, beatV INTEGER, bpmH REAL, beatH INTEGER, dauer INTEGER, welle BLOB, stand INTEGER, klang BLOB)")
         d.execSQL("CREATE TABLE gehoert(zeit INTEGER, id TEXT, sekunden INTEGER, name TEXT, kuenstler TEXT, album TEXT)")
         d.execSQL("CREATE INDEX gehoert_zeit ON gehoert(zeit)")
         d.execSQL("CREATE TABLE favorit(id TEXT PRIMARY KEY, zeit INTEGER)")
@@ -32,7 +32,7 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 5) {
     private fun podcastTabellen(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS podcast(id TEXT PRIMARY KEY, name TEXT, autor TEXT, adresse TEXT, cover TEXT, info TEXT, stand INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS podgehoert(id TEXT PRIMARY KEY, zeit INTEGER)"); ab4(d) }
     private fun ab4(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS kapitel(id TEXT PRIMARY KEY, daten TEXT)"); d.execSQL("CREATE TABLE IF NOT EXISTS bchaus(haus TEXT PRIMARY KEY, zeit INTEGER, ids TEXT)"); d.execSQL("CREATE TABLE IF NOT EXISTS bcneu(id TEXT PRIMARY KEY, titel TEXT, kuenstler TEXT, cover TEXT, seite TEXT, datum INTEGER, weg INTEGER DEFAULT 0)"); ab5(d) }
     private fun ab5(d: SQLiteDatabase) { d.execSQL("CREATE TABLE IF NOT EXISTS marken(album TEXT PRIMARY KEY, worte TEXT)") }
-    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) { d.execSQL("CREATE TABLE IF NOT EXISTS listenlauf(liste INTEGER, zeit INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS albumherz(id TEXT PRIMARY KEY, zeit INTEGER)"); d.execSQL("ALTER TABLE stelle ADD COLUMN zeit INTEGER DEFAULT 0"); d.execSQL("UPDATE stelle SET zeit=${System.currentTimeMillis() / 1000}") }; if (alt < 3) podcastTabellen(d); if (alt < 4) ab4(d); if (alt < 5) ab5(d) }
+    override fun onUpgrade(d: SQLiteDatabase, alt: Int, neu: Int) { if (alt < 2) { d.execSQL("CREATE TABLE IF NOT EXISTS listenlauf(liste INTEGER, zeit INTEGER)"); d.execSQL("CREATE TABLE IF NOT EXISTS albumherz(id TEXT PRIMARY KEY, zeit INTEGER)"); d.execSQL("ALTER TABLE stelle ADD COLUMN zeit INTEGER DEFAULT 0"); d.execSQL("UPDATE stelle SET zeit=${System.currentTimeMillis() / 1000}") }; if (alt < 3) podcastTabellen(d); if (alt < 4) ab4(d); if (alt < 5) ab5(d); if (alt < 6) d.execSQL("ALTER TABLE angaben ADD COLUMN klang BLOB") }
 
     private fun <T> alle(sql: String, vararg a: String, f: (Cursor) -> T): List<T> = readableDatabase.rawQuery(sql, a).use { c -> val l = ArrayList<T>(c.count); while (c.moveToNext()) l += f(c); l }
     /** Viele Änderungen als ein Vorgang; sonst wartet jede einzeln auf den Speicher. */
@@ -78,8 +78,8 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 5) {
     /** Folgen ohne Abo, die nirgends mehr gebraucht werden (Schlange, Favorit, Playlist, angefangen, offline). */
     fun folgenAufraeumen(behalten: List<String>) { val b = behalten.toHashSet(); val l = alle("SELECT id FROM titel WHERE quelle='PODCAST' AND albumId NOT IN (SELECT id FROM podcast) AND id NOT IN (SELECT id FROM favorit) AND id NOT IN (SELECT id FROM listentitel) AND id NOT IN (SELECT id FROM stelle) AND id NOT IN (SELECT id FROM offline)") { it.getString(0) }.filter { it !in b }; if (l.isNotEmpty()) folgen(emptyList(), l) }
 
-    fun angaben(): Map<String, Angaben> = alle("SELECT * FROM angaben WHERE stand=$ANALYSE_STAND") { Pair(it.getString(0), Angaben(it.getFloat(1), it.getString(2), it.getFloat(3), it.getInt(4), it.getInt(5), it.getInt(6), it.getInt(7), it.getFloat(8), it.getInt(9), it.getFloat(10), it.getInt(11), it.getInt(12), it.getBlob(13) ?: ByteArray(0), it.getInt(14))) }.toMap()
-    fun angabenSetzen(id: String, a: Angaben) { writableDatabase.insertWithOnConflict("angaben", null, ContentValues().apply { put("id", id); put("bpm", a.bpm); put("tonart", a.tonart); put("lufs", a.lufs); put("anfang", a.anfang); put("ende", a.ende); put("einklang", a.einklang); put("ausklang", a.ausklang); put("bpmV", a.bpmVorn); put("beatV", a.beatVorn); put("bpmH", a.bpmHinten); put("beatH", a.beatHinten); put("dauer", a.dauer); put("welle", a.welle); put("stand", a.stand) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun angaben(): Map<String, Angaben> = alle("SELECT * FROM angaben WHERE stand=$ANALYSE_STAND") { Pair(it.getString(0), Angaben(it.getFloat(1), it.getString(2), it.getFloat(3), it.getInt(4), it.getInt(5), it.getInt(6), it.getInt(7), it.getFloat(8), it.getInt(9), it.getFloat(10), it.getInt(11), it.getInt(12), it.getBlob(13) ?: ByteArray(0), it.getInt(14), it.getBlob(15) ?: ByteArray(0))) }.toMap()
+    fun angabenSetzen(id: String, a: Angaben) { writableDatabase.insertWithOnConflict("angaben", null, ContentValues().apply { put("id", id); put("bpm", a.bpm); put("tonart", a.tonart); put("lufs", a.lufs); put("anfang", a.anfang); put("ende", a.ende); put("einklang", a.einklang); put("ausklang", a.ausklang); put("bpmV", a.bpmVorn); put("beatV", a.beatVorn); put("bpmH", a.bpmHinten); put("beatH", a.beatHinten); put("dauer", a.dauer); put("welle", a.welle); put("stand", a.stand); put("klang", a.klang) }, SQLiteDatabase.CONFLICT_REPLACE) }
 
     /** [zeit] = wann der Titel zuletzt lief (Sekunden seit 1970). */
     fun gehoert(t: Titel, sekunden: Int, zeit: Long = System.currentTimeMillis() / 1000) { writableDatabase.insert("gehoert", null, ContentValues().apply { put("zeit", zeit); put("id", t.id); put("sekunden", sekunden); put("name", t.name); put("kuenstler", t.kuenstler); put("album", t.album) }) }

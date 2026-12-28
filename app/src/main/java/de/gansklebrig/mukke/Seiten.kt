@@ -383,7 +383,7 @@ fun stilBlatt(a: MainActivity, p: Platte) { val k = p.haupt.schluessel; App.im {
     b.zeigen() } } }
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }
-    App.im { val l = try { Dienst.liste(w) } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Geht gerade nicht") }; return@im }; App.oben { if (l.isEmpty()) a.sp.hinweis(if (w.startsWith("mix") || w == "passend" || w == "handpan") "Dafür kennt Mukke noch zu wenige Titel – die Analyse läuft im Hintergrund" else "Da ist noch nichts drin") else a.sp.spiele(l) } } }
+    App.im { val l = try { Dienst.liste(w) } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Geht gerade nicht") }; return@im }; App.oben { if (l.isEmpty()) a.sp.hinweis(if (w.startsWith("mix") || w == "passend" || w == "handpan") "Dafür kennt Mukke noch zu wenige Titel – die Analyse läuft im Hintergrund" else "Da ist noch nichts drin") else { a.sp.spiele(l); if (Regex("(mix|stil|genre):.*").matches(w)) w.substringAfter(':').let { n -> Becher.thema(n).let { if (it.isNotEmpty()) a.sp.hinweis("$n: $it") } } } } } }
 /** Die Misch-Knöpfe auf „Start“: Läuft schon Musik, erst fragen – man sieht ihnen nicht an, dass sie das Laufende ablösen. */
 fun mischen(a: MainActivity, name: String, w: String) { if (!a.sp.spielt) { starte(a, w); return }
     Blatt(a, name, "Es läuft gerade Musik.").zeile(R.drawable.i_play, "Jetzt abspielen", "löst das Laufende ab") { starte(a, w) }

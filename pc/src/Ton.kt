@@ -183,17 +183,24 @@ object Ansehen {
     /** „Schnell“ nimmt fast alle Kerne, „Schonend“ einen halben. Läuft Musik, bleibt auch bei „Schnell“ die Hälfte frei. */
     val schnell get() = Einst.text("analyseArt", "schonend") == "schnell"
     private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
-    private fun offen(): Int = Bib.titel.values.count { it.quelle == Quelle.LOKAL && it.id !in pech && Bib.angaben(it.id) == null }
-    fun wuenschen(l: List<Titel>) { for (t in l) if (Bib.angaben(t.id) == null && t.id !in pech && vorn.none { it.id == t.id }) vorn.addLast(t); if (l.isNotEmpty()) anstossen() }
-    fun vorziehen(t: Titel) { if (t.wort || Bib.angaben(t.id) != null || t.id in pech || vorn.peekFirst()?.id == t.id) return; vorn.addFirst(t); anstossen() }
+    /** Alles bekannt, auch die Klangfarbe? Was eine ältere Fassung angehört hat, braucht nur diese noch. */
+    private fun kennt(t: Titel) = Bib.angaben(t.id)?.klang?.isNotEmpty() == true
+    private fun fehlt(t: Titel) = t.quelle == Quelle.LOKAL && t.id !in pech && !kennt(t)
+    private fun offen(): Int = Bib.titel.values.count { fehlt(it) }
+    /** Diese Titel nebenbei vor allen anderen: aus ihnen wurde eben gewürfelt. */
+    @Volatile private var bald: List<Titel> = emptyList()
+    fun zuerst(l: List<Titel>) { bald = l.filter { fehlt(it) }; if (bald.isNotEmpty()) anstossen() }
+    fun wuenschen(l: List<Titel>) { for (t in l) if (!kennt(t) && t.id !in pech && vorn.none { it.id == t.id }) vorn.addLast(t); if (l.isNotEmpty()) anstossen() }
+    fun vorziehen(t: Titel) { if (t.wort || kennt(t) || t.id in pech || vorn.peekFirst()?.id == t.id) return; vorn.addFirst(t); anstossen() }
     @Synchronized fun anstossen() { while (arbeiter.get() < soll()) { arbeiter.incrementAndGet(); Thread({ try { lauf() } finally { arbeiter.decrementAndGet() } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } } }
     /** Nächster Titel; jeder nur einmal, auch wenn mehrere zugleich fragen. */
-    @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (Bib.angaben(t.id) == null && dran.add(t.id)) return Pair(t, true) }
-        if (!Einst.an("analyse", true) || arbeiter.get() > soll()) return null; return Bib.titel.values.firstOrNull { it.quelle == Quelle.LOKAL && it.id !in pech && it.id !in dran && Bib.angaben(it.id) == null && !Bib.nurCloud(java.io.File(it.ort)) }?.also { dran += it.id }?.let { Pair(it, false) } }
+    @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (!kennt(t) && dran.add(t.id)) return Pair(t, true) }
+        if (!Einst.an("analyse", true) || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
     private fun lauf() { while (true) { val (t, eilt) = nimm() ?: break
         val rest = offen().coerceAtLeast(1); val f = erledigt.get(); Taetigkeit.setze("analyse", "Hört Lieder an: ${f + 1} von ${f + rest}", f / (f + rest).toFloat())
-        try { val a = Analyse(t.dauerMs); var n = 0L; var ab = System.nanoTime(); var seit = 0L
-            dekodieren(if (t.quelle == Quelle.BANDCAMP) BcPuffer.holen(t) else Strom.adresse(t), 0, { true }) { b, k -> a.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; if (!schnell) Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; true }
-            if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); erledigt.incrementAndGet(); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } finally { dran -= t.id } }
+        val alt = Bib.angaben(t.id)
+        try { val a = if (alt == null) Analyse(t.dauerMs) else null; val nach = Nachhoeren(alt?.dauer?.toLong() ?: 0); var n = 0L; var ab = System.nanoTime(); var seit = 0L
+            dekodieren(if (t.quelle == Quelle.BANDCAMP) BcPuffer.holen(t) else Strom.adresse(t), if (alt == null) 0 else nach.ab, { true }) { b, k -> var mehr = true; if (a != null) a.dazu(b, k) else mehr = nach.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; if (!schnell) Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; mehr }
+            if (n < RATE * 3 && alt == null) throw IllegalStateException(); if (a != null) Bib.angabenSetzen(t, a.fertig()) else Bib.klangSetzen(t, nach.fertig()); erledigt.incrementAndGet(); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } finally { dran -= t.id } }
         if (arbeiter.get() <= 1) { erledigt.set(0); Taetigkeit.weg("analyse") } }
 }

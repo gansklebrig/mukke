@@ -34,6 +34,8 @@
 
 ### Nach Genre mischen
 
+Jeder Wurf nimmt sich eine Stimmung vor: Mukke sucht sich einen Titel als Mittelpunkt und sammelt, was dazu klingt (Klangfarbe, Tempo, Tonart, Lautheit). Der Mix beginnt sanft, wird stärker und klingt ruhiger aus. Unten steht kurz, was gekommen ist, etwa „dunkel und ruhig, 70–76 BPM“. Ist ein Wurf nicht deins, würfel nochmal: Der nächste nimmt andere Titel. Je mehr Lieder angehört sind, desto treffender wird es.
+
 Ein Tipp startet einen frischen Mix aus deiner Sammlung: Flow, Sleep, Darkpsy, Tekk, Psycore, Hi-Tech, Trance, Hip-Hop, Lo-Fi, Bands, Instrumentals und Balcony Vibes, danach deine übrigen Genres.
 
 - **Flow** würfelt jedes Mal neu und nimmt gleich viel aus Breakbeat, Drum and Bass, Dubstep, Dub, Downtempo und Hip-Hop. **Sleep** nimmt nur Ruhiges und wird nach hinten immer leiser.
