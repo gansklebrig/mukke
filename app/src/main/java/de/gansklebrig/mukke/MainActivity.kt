@@ -152,6 +152,8 @@ class MainActivity : Activity() {
     // ---- Hinweis-Leiste unten, auf Wunsch mit „Rückgängig“ ----
     private var meldeText: TextView? = null; private var meldeKnopf: TextView? = null; private var meldeFeld: LinearLayout? = null; private var meldeTat: (() -> Unit)? = null
     private val meldeWeg = Runnable { meldeFeld?.animate()?.alpha(0f)?.setDuration(160)?.withEndAction { meldeFeld?.visibility = View.GONE; meldeTat = null }?.start() }
+    /** Im Spieler oben, sonst lägen sekundenlang die Tasten darunter; auf den Seiten über Mini-Spieler und Leiste. */
+    private fun hinweisLegen(f: View) { val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + fuss.height) }; f.requestLayout() }
     private fun meldung(s: String, rueck: (() -> Unit)?) {
         if (rueck == null && Blatt.liegtDa) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); return }          // hinter dem offenen Blatt sähe man die Leiste nicht
         val f = meldeFeld ?: waagrecht().apply { gravity = Gravity.CENTER_VERTICAL; background = flaeche(F.FLAECHE2, dp(14).toFloat(), 0x66C9A961, dp(1)); setPadding(dp(16), dp(4), dp(6), dp(4)); minimumHeight = dp(52); setOnClickListener { rahmen.removeCallbacks(meldeWeg); meldeWeg.run() }          // antippen räumt sie weg
@@ -159,8 +161,7 @@ class MainActivity : Activity() {
             meldeKnopf = text("Rückgängig", 14f, F.GOLD, MITTEL).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); background = tippbar(null, dp(20).toFloat()); isFocusable = true
                 setOnClickListener { val t = meldeTat; meldeTat = null; rahmen.removeCallbacks(meldeWeg); meldeFeld?.visibility = View.GONE; t?.invoke() } }.also { addView(it) }
             rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); meldeFeld = this }
-        // im Spieler oben, sonst lägen sechs Sekunden lang die Tasten darunter; auf den Seiten über Mini-Spieler und Leiste
-        val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + fuss.height) }; f.requestLayout()
+        hinweisLegen(f)
         meldeText?.text = s; meldeTat = rueck; meldeKnopf?.visibility = if (rueck != null) View.VISIBLE else View.GONE
         f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck == null) 2300 else if (App.pruefstand) 15_000 else 8000)
     }
@@ -190,7 +191,10 @@ class MainActivity : Activity() {
         if (weich) aufZeit = android.os.SystemClock.elapsedRealtime(); val s = SpielerSeite(this); spielerSeite = s; saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; s.v.setPadding(raender[0], raender[1], raender[2], raender[3])
         rahmen.addView(s.v, FrameLayout.LayoutParams(VOLL, VOLL)); s.auffrischen(); if (weich) s.v.translationY = rahmen.height.toFloat(); s.v.animate().translationY(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
     }
-    fun spielerZu() { val s = spielerSeite ?: return; spielerSeite = null; s.ende(); saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; s.v.animate().translationY(rahmen.height.toFloat()).setDuration(190).withEndAction { rahmen.removeView(s.v) }.start() }
+    fun spielerZu() { val s = spielerSeite ?: return; spielerSeite = null; s.ende()
+        // ein Hinweis aus dem Spieler steht oben; auf der Seite läge er dort über den Reitern
+        meldeFeld?.takeIf { it.visibility == View.VISIBLE }?.let { hinweisLegen(it) }
+        saeule.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; s.v.animate().translationY(rahmen.height.toFloat()).setDuration(190).withEndAction { rahmen.removeView(s.v) }.start() }
 
     fun tastaturWeg() { currentFocus?.let { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() } }
 

@@ -189,7 +189,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
 
-**Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen deine Genres als Knöpfe (Mausrad schiebt sie seitlich, mit Strg wählst du mehrere). „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
+**Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen die Genres, die du am meisten hörst; alle anderen findest du unter „Weitere“, dort auch mit Suche. Mit Strg wählst du mehrere. „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
 
 **Bandcamp und deine Dateien:** Stammt eine Datei aus einem Bandcamp-Kauf, zeigt Mukke das Album nur einmal und spielt die Datei. Erkannt wird das an Album, Künstler und Liedern; nach dem ersten Anmelden dauert es, bis alle Titel bekannt sind. „Alle herunterladen“ (Bandcamp › Gekauft oder Einstellungen) lädt nur, was noch fehlt, und zeigt vorher Anzahl, Größe und Qualität. Bei einer Bandcamp-Playlist geht es per Rechtsklick.
 
@@ -205,7 +205,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Hörbücher kaufen:** Unter „Hörbücher“ öffnen „Thalia“ und „Libro.fm“ den Laden; steht unten etwas im Suchfeld, wird gleich danach gesucht. Nach dem Kauf lädst du das Buch herunter. Zurück in Mukke steht es unter „Wartet in Downloads“: „Ins Regal“ packt es nach Musik › Hörbücher aus. Eigene Ordner und Dateien holst du mit „Eigene dazuholen“ oder ziehst sie ins Fenster.
 
-**Nextory am PC:** Nextory gibt es nicht für Windows. Mukke zeigt deshalb die App von deinem Handy in einem Fenster, der Ton kommt am PC. Einmal nötig: am Handy „USB-Debugging“ einschalten (Mukke zeigt die Schritte) und das Handy anstecken. Danach geht es auf Wunsch auch ohne Kabel, bis das Handy neu startet. Brauchst du es nicht mehr, schalte USB-Debugging wieder aus. Rechtsklick auf „Nextory“ wechselt zu GameLoop oder einem anderen Emulator.
+**Nextory am PC:** Soll die Musik am Handy beim Öffnen weiterlaufen: Rechtsklick auf „Nextory“ › „Ton am Handy lassen“. Dann klingt auch Nextory am Handy. Nextory gibt es nicht für Windows. Mukke zeigt deshalb die App von deinem Handy in einem Fenster, der Ton kommt am PC. Einmal nötig: am Handy „USB-Debugging“ einschalten (Mukke zeigt die Schritte) und das Handy anstecken. Danach geht es auf Wunsch auch ohne Kabel, bis das Handy neu startet. Brauchst du es nicht mehr, schalte USB-Debugging wieder aus. Rechtsklick auf „Nextory“ wechselt zu GameLoop oder einem anderen Emulator.
 
 **Podcasts und Hörbücher:** wie am Handy. Abos, Gehörtes und die Stelle in einer Folge gleicht Mukke ab. Rechtsklick auf eine Folge: herunterladen oder als gehört markieren.
 
