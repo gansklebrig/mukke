@@ -3,15 +3,18 @@ public class Probe {
   static final boolean WIN = System.getProperty("os.name").startsWith("Windows");
   static OutputStream raus; static InputStream rein; static int nr = 0; static Process p; static BlockingQueue<String> da = new LinkedBlockingQueue<>();
   static String s(String x) { return "\"" + x.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n") + "\""; }
+  static WebSocket ws; static StringBuilder teil = new StringBuilder();
   static void start(String exe, String profil, String... mehr) throws Exception {
-    List<String> a = new ArrayList<>(List.of("--user-data-dir=" + profil, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--do-not-de-elevate")); a.addAll(List.of(mehr));
-    ProcessBuilder b;
-    if (WIN) { StringBuilder z = new StringBuilder("\"" + exe + "\""); for (String x : a) z.append(" \"").append(x).append("\""); b = new ProcessBuilder("cmd.exe", "/d", "/s", "/c", "\"" + z + " 3<&0 4>&1 <nul >nul 2>fehler.txt\""); }
-    else { List<String> l = new ArrayList<>(List.of("sh", "-c", "exec \"$0\" \"$@\" 3<&0 4>&1 </dev/null >/dev/null 2>&1", exe)); l.addAll(a); b = new ProcessBuilder(l); }
-    p = b.start(); raus = p.getOutputStream(); rein = p.getInputStream();
-    Thread t = new Thread(() -> { try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] c = new byte[65536]; int n; while ((n = rein.read(c)) > 0) for (int i = 0; i < n; i++) if (c[i] == 0) { da.add(o.toString("UTF-8")); o.reset(); } else o.write(c[i]); } catch (IOException e) { System.out.println("Leser: " + e); } da.add("ENDE"); }); t.setDaemon(true); t.start();
+    Files.createDirectories(Path.of(profil)); Path f = Path.of(profil, "DevToolsActivePort"); Files.deleteIfExists(f);
+    List<String> l = new ArrayList<>(List.of(exe, "--user-data-dir=" + profil, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check")); l.addAll(List.of(mehr));
+    long t0 = System.currentTimeMillis(); p = new ProcessBuilder(l).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); p.getOutputStream().close();
+    while (!Files.exists(f) || Files.readString(f).split("\n").length < 2) { Thread.sleep(50); if (System.currentTimeMillis() - t0 > 20000) throw new Exception("kein Port, lebt " + p.isAlive()); }
+    String[] z = Files.readString(f).split("\n"); System.out.println("Start " + (System.currentTimeMillis() - t0) + " ms, gestarteter Prozess lebt " + p.isAlive());
+    ws = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create("ws://127.0.0.1:" + z[0].trim() + z[1].trim()), new WebSocket.Listener() {
+      public CompletionStage<?> onText(WebSocket w, CharSequence d, boolean ende) { teil.append(d); if (ende) { da.add(teil.toString()); teil.setLength(0); } w.request(1); return null; }
+      public CompletionStage<?> onClose(WebSocket w, int c, String g) { da.add("ENDE"); return null; } public void onError(WebSocket w, Throwable e) { da.add("ENDE"); } }).get(10, TimeUnit.SECONDS);
   }
-  static String ruf(String sitz, String m, String par) throws Exception { int id = ++nr; String j = "{\"id\":" + id + ",\"method\":\"" + m + "\",\"params\":" + par + (sitz != null ? ",\"sessionId\":\"" + sitz + "\"" : "") + "}"; raus.write(j.getBytes("UTF-8")); raus.write(0); raus.flush();
+  static String ruf(String sitz, String m, String par) throws Exception { int id = ++nr; String j = "{\"id\":" + id + ",\"method\":\"" + m + "\",\"params\":" + par + (sitz != null ? ",\"sessionId\":\"" + sitz + "\"" : "") + "}"; try { ws.sendText(j, true).get(5, TimeUnit.SECONDS); } catch (Exception e) { return "ENDE"; }
     long bis = System.currentTimeMillis() + 40000; while (System.currentTimeMillis() < bis) { String x = da.poll(1, TimeUnit.SECONDS); if (x == null) continue; if (x.equals("ENDE")) return "ENDE"; if (x.startsWith("{\"id\":" + id + ",")) return x; } return "ZEIT"; }
   static String feld(String j, String f) { var m = java.util.regex.Pattern.compile("\"" + f + "\":\"([^\"]*)\"").matcher(j); return m.find() ? m.group(1) : null; }
   static String kurz(String x, int n) { x = x.replaceAll("\\s+", " "); return x.length() > n ? x.substring(0, n) + "…(" + x.length() + ")" : x; }
@@ -19,7 +22,7 @@ public class Probe {
   static String auswerten(String s, String js) throws Exception { return ruf(s, "Runtime.evaluate", "{\"expression\":" + s(js) + ",\"awaitPromise\":true,\"returnByValue\":true}"); }
   public static void main(String[] a) throws Exception {
     String exe = a[0], profil = a[1], basis = a[2];
-    if (a.length > 3 && a[3].equals("sterben")) { start(exe, profil, "--headless=new", "about:blank"); System.out.println(kurz(ruf(null, "Browser.getVersion", "{}"), 300)); System.out.println(kurz(ruf(null, "SystemInfo.getProcessInfo", "{}"), 600)); System.out.flush(); Runtime.getRuntime().halt(0); }
+    if (a.length > 3 && a[3].equals("sterben")) { start(exe, profil, "--headless=new", "about:blank"); System.out.println(kurz(ruf(null, "Browser.getVersion", "{}"), 300)); System.out.println(kurz(ruf(null, "SystemInfo.getProcessInfo", "{}"), 600)); String z = ruf(null, "Target.getTargets", "{}").replaceAll("(?s).*?\"targetId\":\"([^\"]*)\",\"type\":\"page\".*", "$1"); String s = feld(ruf(null, "Target.attachToTarget", "{\"targetId\":\"" + z + "\",\"flatten\":true}"), "sessionId"); ruf(s, "Page.navigate", "{\"url\":" + s(basis + "/robots.txt") + "}"); Thread.sleep(2000); System.out.println(kurz(auswerten(s, "setTimeout(()=>window.close(),4000);history.length"), 200)); long pid = Long.parseLong(ruf(null, "SystemInfo.getProcessInfo", "{}").replaceAll("(?s).*\"browser\",\"id\":(\\d+).*", "$1")); System.out.println("PID " + pid + " " + ProcessHandle.of(pid).map(h -> h.info().toString()).orElse("?")); for (int i = 0; i < 12; i++) { Thread.sleep(1000); if (!ProcessHandle.of(pid).map(h -> h.isAlive()).orElse(false)) { System.out.println("von selbst zu nach s " + i); return; } } System.out.println("LEBT NOCH"); ProcessHandle.of(pid).get().destroy(); return; }
     String ent = "{\"category_id\":0,\"tag_norm_names\":[\"dub-techno\"],\"geoname_id\":0,\"slice\":\"new\",\"time_facet_id\":null,\"cursor\":\"*\",\"size\":5,\"include_result_types\":[\"a\",\"s\"]}";
     String such = "{\"search_text\":\"handpan\",\"search_filter\":\"a\",\"full_page\":true,\"fan_id\":null}";
     if (basis.startsWith("https")) { direkt("robots", basis + "/robots.txt", null); direkt("entdecken", basis + "/api/discover/1/discover_web", ent); direkt("suche", basis + "/api/bcsearch_public_api/1/autocomplete_elastic", such); direkt("musik", "https://cuneiformrecords.bandcamp.com/music", null); direkt("album", "https://cuneiformrecords.bandcamp.com/album/jet-propelled-photographs", null); direkt("player", basis + "/EmbeddedPlayer/album=1199024374/size=large/bgcol=0b0a08/linkcol=c9a961/tracklist=true/", null); }
