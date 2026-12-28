@@ -123,6 +123,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
     @Volatile var sender: Sender? = null; private set
     /** Gesamt-Lautstärke fürs Einschlafen (0–1). */
     @Volatile var daempfung = 1f
+    val nacht = Nachtbremse()
     /** Leiser innerhalb einer Lautstärke-Stufe des Handys. Wirkt sofort, ohne den Vorrat abzuwarten; für Anlagen gilt es nicht. */
     @Volatile var fein = 1f; set(v) { field = v; try { spur?.setVolume(v) } catch (_: Exception) { } }
     fun klang(bass: Int, mitte: Int, hoehen: Int) { mischer.klang.let { it.bass = bass.toFloat(); it.mitte = mitte.toFloat(); it.hoehen = hoehen.toFloat() } }
@@ -283,6 +284,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                 blendeMerken(); blendet = mischer.inBlende || mischer.wartet; if (restSpur != null && mischer.rest == null) { restSpur?.schliessen(); restSpur = null }
                 if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (netz != null && uhr.laeuft && uhr.vorausMs(System.nanoTime()) < -400) senden(netz, stillB, 960) else if (mischer.laufend != null) Thread.sleep(15); continue }
                 leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
+                nacht.lauf(b, n)
                 for (i in 0 until n) { daempfIst += (daempfung - daempfIst) * 0.0004f; if (daempfIst != 1f) { b[2 * i] *= daempfIst; b[2 * i + 1] *= daempfIst } }
                 val bp = bildPos; for (i in 0 until n) bild[((bp + i) and (bild.size - 1L)).toInt()] = (b[2 * i] + b[2 * i + 1]) * 0.5f; bildPos = bp + n
                 var nach = 0L

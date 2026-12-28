@@ -79,8 +79,12 @@ fun Fenster.vollbild() { val w = JFrame("Mukke"); w.isUndecorated = true; w.back
 object Vorschlaege { private var von: Any? = null; private var a: Aehnlich? = null
     @Synchronized private fun rechner(): Aehnlich { if (von !== Bib.titel) { a = null; von = Bib.titel }; return a ?: Aehnlich(Bib.musik, { Bib.marken(it) }, { Bib.angaben(it) }, verlauf = Bib.verlauf).also { a = it } }
     fun zu(t: Titel, ms: Long = 2 * 3600_000L): List<Titel> = rechner().strecke(listOf(t), emptyList(), ms, t, Bib.playlists, Bib.herzTitel().mapTo(HashSet()) { it.id }).filter { it.id != t.id }.take(40)
+    fun aehnliche(t: Titel, n: Int = 30): List<Titel> = rechner().rundUm(t, n, Bib.playlists, Bib.herzTitel().mapTo(HashSet()) { it.id }, { x -> x.dauerMs !in 1..39_999 && (!Spieler.nacht || Bib.angaben(x.id)?.let { Stile.ruhig(it) } == true) })
     /** Eine Stunde, die zu einer ganzen Playlist passt. */
     fun zuListe(l: List<Titel>): List<Titel> = if (l.isEmpty()) emptyList() else rechner().strecke(l, emptyList(), 3600_000, l.last(), Bib.playlists).filter { x -> l.none { it.id == x.id } } }
+
+/** „30 ähnliche Lieder“: spontane Liste mit [t] als Anfang; läuft es schon, geht es ohne Unterbrechung weiter. */
+fun Fenster.aehnlicheSpielen(t: Titel) { hinweis("Sucht Ähnliches zu „${t.name}“ …"); Ort.im { val l = Vorschlaege.aehnliche(t); Ort.oben { if (l.size < 2) hinweis("Dazu findet Mukke noch nichts Passendes") else { if (Spieler.titel?.id == t.id) Spieler.danach(l.drop(1)) else Spieler.spiele(l); hinweis("${l.size - 1} ähnliche Lieder zu „${t.name}“") } } } }
 
 fun Fenster.rueckblickSeite(): Fenster.Seite { val inh = spalte().apply { border = BorderFactory.createEmptyBorder(0, 26, 40, 26) }; val i = info(); var tage = Einst.zahl("rueckTage", 365); val kn = ArrayList<Knopf>(); val wahl = listOf(30 to "30 Tage", 90 to "3 Monate", 365 to "1 Jahr", 0 to "Alles"); var stand: Any? = null; lateinit var bauen: () -> Unit
     val knoepfe = wahl.map { (t, n) -> Knopf(n) { tage = t; Einst.setzen("rueckTage", t); kn.forEachIndexed { x, k -> k.an = wahl[x].first == t }; bauen() }.also { it.an = t == tage; kn += it } }

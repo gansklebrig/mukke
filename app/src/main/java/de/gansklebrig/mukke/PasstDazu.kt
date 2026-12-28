@@ -22,10 +22,17 @@ object Passend {
         val l = b.sichtbar(emptySet()); val w = Aehnlich(l, { je[it.albumId] ?: m[it.albumId] ?: emptyList() }, { b.angaben(it) }, ::haus, App.db.verlauf())
         App.echo("Passend ${l.size} Titel eingelesen in ${android.os.SystemClock.elapsedRealtime() - j} ms"); da = w; return w }
     fun zu(vorlage: List<Titel>, n: Int, ohne: Set<String>, liste: Long?) = werk().passend(vorlage, n, ohne, listen(liste), App.bib.favoriten.toHashSet())
+    /** Spontane Liste rund um ein Lied: es selbst vorn, dahinter bis zu [n] ähnliche in guter Reihenfolge. Läuft gerade ein Schlaf-Mix, kommt nur Ruhiges. */
+    fun rundUm(t: Titel, n: Int = 30): List<Titel> { val taugt = { x: Titel -> x.dauerMs !in 1..39_999 && (!App.einst.nacht || App.bib.angaben(x.id)?.let { Stile.ruhig(it) } == true) }; return werk().rundUm(t, n, listen(null), App.bib.favoriten.toHashSet(), taugt) }
     /** Was Mukke selbst zusammengestellt hat, ist kein Hinweis auf den Geschmack – sonst bestätigt es sich nur selbst. */
     private fun listen(ohne: Long?) = App.bib.listen.filter { it.id != ohne && !it.name.startsWith(RUND) }
     fun strecke(vorlage: List<Titel>, start: List<Titel>, minuten: Int, nach: Titel? = null, liste: Long? = null): Pair<List<Titel>, Long> { val w = werk(); val l = w.strecke(vorlage, start, minuten * 60_000L, nach, listen(liste), App.bib.favoriten.toHashSet(), java.util.Random()); return Pair(l, l.sumOf { w.dauer(it) }) }
 }
+
+/** „30 ähnliche Lieder“: sucht und spielt sofort. Läuft das Lied schon, geht es ohne Unterbrechung weiter. */
+fun aehnlicheSpielen(a: MainActivity, t: Titel) { a.sp.hinweis("Sucht Ähnliches zu „${t.name}“ …"); App.im { val l = try { Passend.rundUm(t) } catch (e: Exception) { android.util.Log.w("Mukke", "Passend", e); listOf(t) }; App.oben {
+    App.echo("Ähnlich zu ${t.name}: ${l.size - 1} Titel: ${l.drop(1).joinToString(" | ") { it.name }}")
+    if (l.size < 2) a.sp.hinweis("Dazu findet Mukke noch nichts Passendes. Je mehr Titel angehört sind, desto besser klappt es") else if (a.sp.titel?.id == t.id) a.sp.danach(l.drop(1)) else { a.sp.spiele(l); a.sp.hinweis("${l.size - 1} ähnliche Lieder zu „${t.name}“") } } } }
 
 private const val RUND = "Rund um "
 private val LAENGEN = listOf(30 to "30 Min", 60 to "1 Std", 120 to "2 Std")

@@ -10,7 +10,7 @@ class BuchUndStilTest {
     private fun t(id: String, album: String = "A", name: String = id, dauer: Long = 0, hinzu: Long = 0, pfad: String = "", q: Quelle = Quelle.PODCAST, nr: Int = 0) = Titel(id, q, name, "K", album, album, nr, dauer, "", 0, hinzu, "", "", pfad)
 
     @Test fun stile() {
-        assertTrue("Sleep" in s("ambient")); assertTrue("Sleep" in s("Ambient", bpm = 80f, lufs = -20f)); assertTrue("laut ist nicht zum Schlafen", "Sleep" !in s("ambient", bpm = 128f, lufs = -8f)); assertTrue("Sleep" !in s("ambient techno")); assertTrue("Sleep" !in s("ambient", "techno")); assertTrue("Sleep" !in s("dark ambient")); assertTrue("Sleep" in s("sleep music"))
+        assertTrue("Sleep" in s("Ambient", lufs = -20f)); assertTrue("Sleep" !in s("ambient", bpm = 128f, lufs = -8f)); assertTrue("Sleep" !in s("ambient techno", lufs = -20f)); assertTrue("Sleep" !in s("ambient", "techno", lufs = -20f)); assertTrue("Sleep" !in s("dark ambient", lufs = -20f)); assertTrue("Sleep" in s("sleep music", lufs = -20f))
         assertEquals(setOf("Darkpsy"), s("dark psytrance", bpm = 150f)); assertEquals(setOf("Trance"), s("psytrance", bpm = 145f)); assertEquals(setOf("Hi-Tech"), s("psytrance", bpm = 180f)); assertEquals("halbes Tempo", setOf("Hi-Tech"), s("psytrance", bpm = 90f)); assertEquals(setOf("Psycore"), s("psytrance", "darkpsy", bpm = 210f)); assertEquals(setOf("Hi-Tech"), s("hi-tech")); assertEquals(setOf("Psycore"), s("Psycore", "hitech")); assertEquals(setOf("Trance"), s("Goa"))
         assertTrue("Tekk" in s("hardtekk")); assertTrue("Tekk" in s("Free Tekno")); assertTrue("Tekk" !in s("techno")); assertTrue("Tekk" !in s("tech house")); assertTrue("Hi-Tech" !in s("tech house"))
         assertTrue("Hip-Hop" in s("hip-hop/rap")); assertTrue("Flow" in s("hip-hop/rap")); assertEquals(setOf("Lo-Fi"), s("lo-fi")); assertTrue("Hip-Hop" !in s("lofi hip hop")); assertTrue("Lo-Fi" in s("Lofi Hip Hop"))
@@ -18,11 +18,23 @@ class BuchUndStilTest {
         assertTrue("Bands" in s("Post-Rock")); assertTrue("Instrumentals" in s("Post-Rock")); assertTrue("Bands" !in s("psychedelic rock", "techno")); assertTrue("Instrumentals" in s("rap", name = "Beat (Instrumental)")); assertTrue(s().isEmpty()); assertTrue(s("").isEmpty())
         assertEquals(setOf("Sleep"), Stile.zuordnen(StilFrage(listOf("techno"), "x", null), mapOf("Sleep" to true, "Tekk" to false))); assertTrue(Stile.zuordnen(StilFrage(listOf("tekk"), "x", null), mapOf("Tekk" to false)).isEmpty())
     }
+    private fun welle(f: (Int) -> Float) = ByteArray(160) { (f(it) * 127).toInt().coerceIn(2, 127).toByte() }
     @Test fun schlafenOhneBeat() {
-        for (g in listOf("downtempo", "chillhop", "trip hop", "psybient", "lo-fi", "dub", "minimal", "house")) { assertTrue(g, "Sleep" !in s("ambient", g)); assertTrue(g, "Sleep" !in s("ambient", g, lufs = -22f)) }
-        assertTrue("Puls zu hören", "Sleep" !in s("ambient", bpm = 100f, lufs = -18f)); assertTrue("leise, aber tanzbar", "Sleep" !in s("ambient", bpm = 124f, lufs = -24f)); assertTrue("ohne Puls", "Sleep" in s("ambient", "electronic", lufs = -18f)); assertTrue("Beat erst am Ende", "Sleep" !in Stile.zuordnen(StilFrage(listOf("ambient"), "x", Angaben(bpmHinten = 120f, lufs = -16f))))
-        assertTrue("noch nicht angehört und unklar", "Sleep" !in s("ambient", "electronic")); assertTrue("Sleep" !in s("chill")); assertTrue("Sleep" in s("chill", lufs = -17f)); assertTrue("eindeutig", "Sleep" in s("drone", "electronic"))
+        for (g in listOf("downtempo", "chillhop", "trip hop", "psybient", "lo-fi", "dub", "minimal", "house")) assertTrue(g, "Sleep" !in s("ambient", g, lufs = -22f))
+        assertTrue("nie ungehört", "Sleep" !in s("ambient") && "Sleep" !in s("sleep", "drone")); assertTrue("Puls, auch langsam und leise", "Sleep" !in s("ambient", bpm = 72f, lufs = -26f)); assertTrue("zu laut", "Sleep" !in s("ambient", lufs = -13f)); assertTrue("Beat erst am Ende", !Stile.ruhig(Angaben(bpmHinten = 120f, lufs = -20f)))
+        assertTrue("Sleep" in s("ambient", "electronic", lufs = -18f)); assertTrue(Stile.schlafKandidat(listOf("Ambient"))); assertTrue(!Stile.schlafKandidat(listOf("Ambient", "Techno")))
     }
+    @Test fun schlafenOhneSchreck() { val r = { f: (Int) -> Float -> Stile.ruhig(Angaben(lufs = -22f, welle = welle(f))) }; val z = java.util.Random(3)
+        assertTrue("Fläche", r { 0.8f + z.nextFloat() * 0.2f }); assertTrue("ein- und ausgeblendet", r { minOf(1f, it / 15f, (160 - it) / 25f) }); assertTrue("langsam an- und abschwellend", r { 0.7f + 0.3f * kotlin.math.sin(it / 14f) })
+        assertTrue("leise, dann plötzlich laut", !r { if (it < 90) 0.12f else 1f }); assertTrue("ein lauter Schlag", !r { if (it == 100) 1f else 0.2f }); assertTrue("später Ausbruch", !r { if (it in 120..135) 1f else 0.25f }) }
+    @Test fun nachtbremse() { val b = Nachtbremse(); b.an = true; var spitze = 0f; val p = FloatArray(1920 * 2); var k = 0
+        // 20 s leise Fläche, dann ein voll ausgesteuerter Ausbruch
+        for (block in 0 until 1000) { val laut = block > 500; for (i in 0 until 1920) { val v = kotlin.math.sin(k++ * 0.03f) * (if (laut) 0.95f else 0.05f); p[2 * i] = v; p[2 * i + 1] = v }; val vor = p.copyOf(); b.lauf(p, 1920); if (!laut) assertEquals("Leises bleibt unberührt", vor[777], p[777], 0.0005f) else if (block > 502) for (x in p) spitze = maxOf(spitze, Math.abs(x)) }
+        assertTrue("Ausbruch bleibt leise: $spitze", spitze < 0.17f); assertTrue(b.decke(3600L * RATE) < b.decke(0) * 0.51f); assertTrue(b.decke(9000L * RATE) == b.decke(3600L * RATE))
+        assertEquals(1f, Nacht.gain(Angaben(lufs = -30f)), 0.001f); assertTrue(Nacht.gain(Angaben(lufs = -12f)) < 0.26f); assertTrue(Nacht.gain(null) < 0.51f)
+        val l = listOf(t("1"), t("2")); Nacht.merken(l); assertTrue(Nacht.ist(l.toList())); assertTrue(!Nacht.ist(l.take(1))); assertTrue(!Nacht.ist(l + t("3"))); assertTrue(!Nacht.ist(emptyList())) }
+    @Test fun rundUmEinLied() { val l = (1..80).map { Titel("a$it", Quelle.LOKAL, "Lied $it", "K${it % 12}", "A${it % 20}", "A${it % 20}", it, 200_000, if (it <= 50) "Dub Techno" else "Punk") }; val a = Aehnlich(l, { listOf(it.genre) }, { Angaben(bpm = 120f, lufs = -12f) }); val m = a.rundUm(l[0], 30)
+        assertEquals(31, m.size); assertEquals("a1", m[0].id); assertTrue(m.all { it.genre == "Dub Techno" }); assertEquals(31, m.distinctBy { it.id }.size); assertEquals("nur was taugt", 1, a.rundUm(l[0], 30, taugt = { false }).size) }
     @Test fun flowGemischt() {
         val l = (1..200).map { t("h$it") } + (1..12).map { t("d$it") } + (1..12).map { t("b$it") }; val f = { x: Titel -> StilFrage(listOf(when (x.id[0]) { 'h' -> "hip hop"; 'd' -> "dubstep"; else -> "breakbeat" }), x.name, null) }
         val m = Stile.ziehen(Stile.von("Flow")!!, l, f, 36, java.util.Random(1)); assertEquals(36, m.size); assertEquals(listOf(12, 12, 12), listOf('h', 'd', 'b').map { c -> m.count { it.id[0] == c } }); assertEquals(36, m.distinct().size); assertTrue(m != Stile.ziehen(Stile.von("Flow")!!, l, f, 36, java.util.Random(2)))

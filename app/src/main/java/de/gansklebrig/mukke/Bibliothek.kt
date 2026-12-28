@@ -101,9 +101,11 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         stilMap = o; stilVon = von; stilZeit = j; return o
     }
     private fun stilFrage(t: Titel) = StilFrage((stilMarken[t.albumId] ?: emptyList()) + t.genre, t.name, angaben(t.id))
+    /** Zum Einschlafen kommt nur Angehörtes. Gibt es davon wenig, hört Mukke zuerst an, was nach den Schlagworten passen könnte. */
+    fun schlafSuchen(da: Int) { if (da >= 60) return; stile(); val l = sichtbar(emptySet()).filter { angaben(it.id) == null && Stile.schlafKandidat((stilMarken[it.albumId] ?: emptyList()) + it.genre) }.shuffled().take(80); if (l.isNotEmpty()) { val n = App.analyse.wuenschen(l); if (n > 0) App.echo("Schlaf: hört $n Lieder an") } }
     /** Ein frischer Mix zu einem Genre-Knopf (Hintergrund). */
     fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val l = stile()[name] ?: return emptyList(); val m = Stile.ziehen(s, l, { stilFrage(it) }, 60)
-        return if (name == "Sleep") Stile.schlafOrdnen(m) { angaben(it) } else Mischung.flussOrdnen(m, { angaben(it) }) }
+        return if (name == "Sleep") { schlafSuchen(l.size); Nacht.merken(Stile.schlafOrdnen(m) { angaben(it) }) } else Mischung.flussOrdnen(m, { angaben(it) }) }
     fun platteVon(t: Titel): Platte? = platten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 

@@ -35,6 +35,8 @@ class Einstellungen(ctx: Context) {
     var tempoZiehen by an(true)
     var weichWechseln by an(true)              // auch beim Umschalten von Hand überblenden
     var gleichLaut by an(true)
+    /** Läuft gerade ein Schlaf-Mix? Gilt auch nach einem Neustart der App. */
+    var nacht by an(false)
     var zielLaut by zahl(-14)
     val blende: BlendWunsch get() = BlendWunsch(BlendArt.entries.firstOrNull { it.name == blendArt } ?: BlendArt.KLUG, blendSekunden, albumLassen, tempoZiehen)
     var stelleMerken by an(true)

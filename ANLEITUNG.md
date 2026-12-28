@@ -172,6 +172,11 @@ Der erste Abgleich kann bei großen Sammlungen etwas dauern. Ein Balken zeigt, w
 Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschlüsselt und gilt nur für dieses eine Repository.
 
 <a name="windows"></a>
+## Einschlafen und ähnliche Lieder
+**Sleep** (Start › Nach Genre mischen) spielt nur, was Mukke vorher angehört hat und was keinen Beat, keine laute Stelle und kein plötzliches Anschwellen hat. Beim Abspielen hebt Mukke nichts an und begrenzt jede Stelle; die Grenze sinkt über eine Stunde weiter. Das bleibt so, bis du etwas anderes startest. Findet Mukke zu wenig, hört es im Hintergrund weitere ruhige Lieder an (am Handy im WLAN).
+
+**30 ähnliche Lieder:** Lied gedrückt halten (am PC Rechtsklick) › „30 ähnliche Lieder spielen“. Gefällt dir die Liste, sicherst du sie über die Warteschlange als Playlist.
+
 ## Hörbücher kaufen
 „Hörbücher“ › „Kaufen oder hinzufügen“: Läden öffnen, Gekauftes (ZIP, MP3, M4B) ins Regal stellen, Nextory starten. Lässt Nextory es zu, zeigt Mukke, welches Buch dort läuft, mit Pause-Taste.
 

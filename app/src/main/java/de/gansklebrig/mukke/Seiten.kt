@@ -287,7 +287,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (stilFolge.isEmpty() || j - stilZeit > 30 * 60_000L) { stilFolge = Stile.ordnen(namen, a.e.stilFavoriten.split('\n'), Stile.nutzung(a.e.stilNutzung)); stilZeit = j } else if (namen != stilNamen) stilFolge = stilFolge.filter { it in namen } + namen.filter { it !in stilFolge }
         stilNamen = namen; return stilFolge }
     private fun stilKnopf(n: String): View { val s = Stile.von(n) != null; val da = !s || (stilZahl[n] ?: 0) > 0; val fav = n in a.e.stilFavoriten.split('\n')
-        return a.chip(n, false) { if (!da) a.sp.hinweis("Zu „$n“ kennt Mukke noch nichts. Im Menü eines Albums geht „Genre festlegen“") else { a.e.stilNutzung = Stile.gezaehlt(a.e.stilNutzung, n); mischen(a, n, if (s) "stil:$n" else "genre:$n") } }.apply { tag = n; minHeight = a.dp(44); if (!da) setTextColor(0xFF6E6656.toInt())
+        return a.chip(n, false) { if (!da && n == "Sleep") { a.sp.hinweis("Zum Einschlafen spielt Mukke nur, was es vorher angehört hat. Das läuft jetzt an, schau später nochmal"); App.im { a.bib.schlafSuchen(0) } } else if (!da) a.sp.hinweis("Zu „$n“ kennt Mukke noch nichts. Im Menü eines Albums geht „Genre festlegen“") else { a.e.stilNutzung = Stile.gezaehlt(a.e.stilNutzung, n); mischen(a, n, if (s) "stil:$n" else "genre:$n") } }.apply { tag = n; minHeight = a.dp(44); if (!da) setTextColor(0xFF6E6656.toInt())
             val b = if (fav) R.drawable.i_herz_voll else 0
             if (b != 0) { val d = a.getDrawable(b)!!.mutate(); d.setTint(F.GOLD); d.setBounds(0, 0, a.dp(17), a.dp(17)); setCompoundDrawablesRelative(d, null, null, null); compoundDrawablePadding = a.dp(7) }
             contentDescription = n + if (fav) ", Favorit" else ""

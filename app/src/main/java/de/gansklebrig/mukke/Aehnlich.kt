@@ -180,6 +180,11 @@ class Aehnlich(
         if (o.size < 3 && v.wer.isNotEmpty() && v.wer == c.wer) o += "gleicher Künstler"
         return o.take(3).joinToString(", ") }
 
+    /** [t] und dahinter bis zu [n] ähnliche Titel. Erst bunt gemischt (wenige je Künstler); reicht das nicht, dürfen es mehr je Künstler sein. */
+    fun rundUm(t: Titel, n: Int, listen: List<Playliste> = emptyList(), favoriten: Set<String> = emptySet(), taugt: (Titel) -> Boolean = { true }, wuerfel: java.util.Random = java.util.Random()): List<Titel> {
+        var l = emptyList<Titel>(); for (je in intArrayOf(3, 6, n)) { l = passend(listOf(t), n, emptySet(), listen, favoriten, je, maxOf(2, je - 1), listOf(t), wuerfel, taugt).map { it.t }; if (l.size >= n) break }
+        return if (l.size < 2) listOf(t) + l else Mischung.flussOrdnen(listOf(t) + l, angaben, t) }
+
     // ---- Eine Stunde dazu ----
     private fun bekannt(t: Titel): Long = if (t.dauerMs > 0) t.dauerMs else (angaben(t.id)?.dauer ?: 0).toLong()
     /** Länge eines Titels; Bandcamp nennt sie erst, wenn das Album eingelesen ist. Bis dahin geschätzt nach Album, Künstler, Genre. */

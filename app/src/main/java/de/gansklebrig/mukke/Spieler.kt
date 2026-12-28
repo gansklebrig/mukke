@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Der Spieler: weiß, was läuft und was kommt, und lässt den [Motor] arbeiten. Alles auf dem Haupt-Faden. */
 class Spieler(private val ctx: Context) {
     val schlange = Warteschlange()
-    val motor = Motor(ctx) { e, s -> App.haupt.post { ereignis(e, s) } }
+    val motor = Motor(ctx) { e, s -> App.haupt.post { ereignis(e, s) } }.also { it.nacht.an = App.einst.nacht }
     val hoerer = CopyOnWriteArrayList<() -> Unit>()
     private val am = ctx.getSystemService(AudioManager::class.java)
     private val e get() = App.einst
@@ -55,14 +55,14 @@ class Spieler(private val ctx: Context) {
         val jetzt = android.os.SystemClock.elapsedRealtime(); val was = "${liste.size}|${liste[start.coerceIn(liste.indices)].id}|$zufall"; if (was == startWas && jetzt - startZeit < 700) return; startWas = was; startZeit = jetzt
         val rueck = if (handarbeit && schlange.titel.size - schlange.stelle > 1) sichern() else null; handarbeit = false
         schlange.setzen(liste, if (zufall) (liste.indices).random() else start, zufall); e.zufall = zufall
-        pechFolge = 0; starten(null, true)
+        nachtSetzen(Nacht.ist(liste)); pechFolge = 0; starten(null, true)
         if (rueck != null) hinweis("Deine Warteschlange wurde ersetzt", rueck)
     }
     private var startWas = ""; private var startZeit = 0L
     // ---- Schutz vor versehentlichem Tippen: Stand merken und mit „Rückgängig“ genau dorthin zurück ----
     /** true, sobald die Warteschlange von Hand zusammengestellt wurde – dann ist sie es wert, zurückgeholt zu werden. */
     private var handarbeit = false
-    private fun sichern(): () -> Unit { val s = schlange.stand(); val h = handarbeit; val ms = positionMs; val lief = spielt || laedt; return { schlange.zurueckZu(s); e.zufall = s.zufall; handarbeit = h; pechFolge = 0; starten(ms.takeIf { it > 1500 }, lief) } }
+    private fun sichern(): () -> Unit { val s = schlange.stand(); val h = handarbeit; val ms = positionMs; val lief = spielt || laedt; val na = e.nacht; return { schlange.zurueckZu(s); if (na != e.nacht) nachtSetzen(na); e.zufall = s.zufall; handarbeit = h; pechFolge = 0; starten(ms.takeIf { it > 1500 }, lief) } }
     /** In langen Sets ist ein Fehltipp teuer: anbieten, an die alte Stelle zurückzugehen. */
     private fun langerSprung(f: () -> Unit) { val t = titel; val ms = positionMs; val lang = zeiger != null && t != null && dauerMs >= 10 * 60_000L && ms > 60_000; val r = if (lang) sichern() else null
         f(); if (r != null && (titel?.id != t?.id || Math.abs(wartetPos - ms) > 60_000)) hinweis("Du warst bei ${zeitText(ms)}", r) }
@@ -137,6 +137,10 @@ class Spieler(private val ctx: Context) {
     private var dazuWas = ""; private var dazuZeit = 0L
     private fun doppelt(l: List<Titel>): Boolean { val j = android.os.SystemClock.elapsedRealtime(); val w = l.joinToString("|") { it.id }; val d = w == dazuWas && j - dazuZeit < 700; dazuWas = w; dazuZeit = j; return d || l.isEmpty() }
     fun alsNaechstes(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
+    /** Einmal Schlaf-Mix, bleibt es leise, bis bewusst etwas anderes gestartet wird – auch wenn dahinter noch Lautes in der Schlange steht. */
+    private fun nachtSetzen(an: Boolean) { if (e.nacht != an) App.echo("Nacht $an"); e.nacht = an; motor.nacht.an = an; if (an) hinweis("Schlaf-Mix: bleibt durchgehend leise") }
+    /** Der Mix wurde hinten angehängt und ist jetzt dran. */
+    private fun nachtPruefen() { if (!e.nacht && schlange.stelle >= 0 && Nacht.ist(schlange.titel.drop(schlange.stelle))) { nachtSetzen(true); spur?.let { motor.gain(it, gain(it.titel)) } } }
     fun ansEnde(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.ansEnde(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "„${l[0].name}“ kommt ans Ende der Warteschlange" else "${l.size} Titel ans Ende der Warteschlange gestellt") { endeWeg(l) }; melden() }
     private fun endeWeg(l: List<Titel>) { val t = schlange.titel; if (t.size > l.size && schlange.stelle < t.size - l.size && t.takeLast(l.size).map { it.id } == l.map { it.id }) { repeat(l.size) { schlange.entfernen(schlange.titel.size - 1) }; naechstesNeu(); melden() } }
     fun entfernen(i: Int) { val t = schlange.titel.getOrNull(i) ?: return; val war = schlange.stelle == i; schlange.entfernen(i); if (war) { if (schlange.jetzt != null) starten(null, spielt) else halt() } else naechstesNeu(); melden()
@@ -175,6 +179,7 @@ class Spieler(private val ctx: Context) {
     }
 
     private fun gain(t: Titel): Float {
+        if (e.nacht) return Nacht.gain(App.bib.angaben(t.id))
         if (!e.gleichLaut) return 1f
         val a = App.bib.angaben(t.id) ?: return 1f
         var l = a.lufs
@@ -194,7 +199,7 @@ class Spieler(private val ctx: Context) {
         if (!nurSprung) { if (!laedt && spur?.titel?.id == titel?.id) titel?.let { stelleMerken(it) }; abschliessen(); motor.schleifeA = -1; motor.schleifeB = -1; gehoertMs = 0; gezaehlt = false }
         var pos = ab
         if (pos == null && merkt(t)) App.bib.stelle(t.id).let { if (it > merkenVon(t)) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
-        kapitelHolen(t); titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
+        nachtPruefen(); kapitelHolen(t); titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
         naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
         if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter() }
         melden()

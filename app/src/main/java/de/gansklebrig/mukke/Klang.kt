@@ -230,6 +230,18 @@ class Stimme(val strom: PcmStrom, startFrame: Long, var gain: Float, val kennung
     }
 }
 
+/**
+ * Fürs Einschlafen: Nichts wird lauter als eine feste Decke, egal was in der Datei steckt. Sie sinkt über eine Stunde um weitere 6 dB.
+ * Zugegriffen wird in Millisekunden, losgelassen über viele Sekunden, darum hört man kein Pumpen. Rechnet nur, solange [an].
+ */
+class Nachtbremse { @Volatile var an = false; set(v) { if (v && !field) seit = 0L; field = v }
+    private var seit = 0L; private var huelle = 0f; private var g = 1f
+    private val auf = (1 - exp(-1.0 / (0.004 * RATE))).toFloat(); private val ab = (1 - exp(-1.0 / (0.4 * RATE))).toFloat(); private val zu = (1 - exp(-1.0 / (0.006 * RATE))).toFloat(); private val los = (1 - exp(-1.0 / (6.0 * RATE))).toFloat()
+    /** Höchster erlaubter Pegel (Effektivwert) nach so vielen Frames. */
+    fun decke(frames: Long): Float = dbZuFaktor(-19f - 6f * (frames / (3600f * RATE)).coerceIn(0f, 1f))
+    fun lauf(b: FloatArray, frames: Int) { if (!an && g > 0.999f) { g = 1f; huelle = 0f; return }; val d = decke(seit); if (an) seit += frames
+        for (i in 0 until frames) { val l = b[2 * i]; val r = b[2 * i + 1]; val p = maxOf(l * l, r * r); huelle += (p - huelle) * (if (p > huelle) auf else ab); val e = kotlin.math.sqrt(huelle); val z = if (an && e > d) d / e else 1f; g += (z - g) * (if (z < g) zu else los); b[2 * i] = l * g; b[2 * i + 1] = r * g } } }
+
 /** Begrenzer mit 5 ms Vorausschau: nichts übersteuert, auch wenn zwei Stücke zusammenkommen. */
 class Begrenzer(private val decke: Float = 0.97f) {
     private val v = 240

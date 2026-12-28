@@ -28,6 +28,19 @@ object Stile {
     /** Schlagworte, hinter denen fast immer ein Beat steckt. */
     private val BEAT = w("techno,trance,psytrance,goa,psychill,psybient,psydub,noise,harsh noise,industrial,ebm,metal,punk,rock,post rock,dark ambient,black metal,hardcore,breakcore,breakbeat,breaks,jungle,drum and bass,drum n bass,dnb,dubstep,dub,garage,uk garage,bass music,rap,hip hop,hiphop,trap,beats,beat,beat tape,lofi,lo fi,chillhop,jazzhop,trip hop,triphop,downtempo,down tempo,house,deep house,minimal,electro,electro swing,edm,dance,club,disco,funk,reggae,ska,synthwave,synthpop,pop,idm,footwork,ambient techno,ambient house,tekk,tekno,tribe,psy,acid,hardtek,rave")
 
+    private val SCHLAF = RUHIG + w("ambient,chill,chill out,chillout,calm,space music,new age,modern classical,neoclassical,neo classical")
+    /** Könnte zum Einschlafen taugen, sobald es angehört ist? Danach richtet sich nur, was zuerst angehört wird. */
+    fun schlafKandidat(marken: List<String>): Boolean { val m = marken.map { marke(it) }; return hat(m, SCHLAF) && !hat(m, BEAT) }
+    /**
+     * Darf ein Lied jemanden begleiten, der gerade einschläft? Kein hörbarer Puls (vorn, Mitte, hinten), insgesamt leise,
+     * keine Stelle, die weit über dem Rest liegt, und kein plötzliches Anschwellen. Im Zweifel nein.
+     */
+    fun ruhig(a: Angaben): Boolean { if (maxOf(a.bpm, a.bpmVorn, a.bpmHinten) > 0f || a.lufs >= 0f || a.lufs > -16f) return false
+        val p = DoubleArray(a.welle.size) { Math.pow(a.welle[it] / 127.0, 2.5) }; if (p.size < 40) return true      // Leistung je Balken; der lauteste ist 1
+        if (-10 * Math.log10(p.average()) > 10) return false
+        val v = p.size / 12; var s = 0.0; for (i in p.indices) { if (i >= p.size / 10 && i >= v && p[i] > 0.12 && 10 * Math.log10(p[i] / maxOf(s / v, 1e-4)) > 13) return false; s += p[i]; if (i >= v) s -= p[i - v] }
+        return true }
+
     private val FLOW = listOf(
         Stil("Breakbeat", w("breakbeat,breaks,breakcore,big beat,nu skool breaks,jungle,uk garage")), Stil("Drum and Bass", w("drum and bass,drum n bass,drum bass,dnb,d and b,neurofunk,liquid funk,jungle,halftime,liquid")),
         Stil("Dubstep", w("dubstep,riddim,bass music,brostep,post dubstep,140,deep dubstep")), Stil("Dub", w("dub,dub techno,roots dub,steppa,steppers,dubwise,psydub,reggae dub")),
@@ -35,11 +48,8 @@ object Stile {
 
     val ALLE = listOf(
         Stil("Flow", FLOW.flatMap { it.worte }, teile = FLOW),
-        // Zum Schlafen kommt nur, was nachweislich keinen Beat hat: Die Analyse meldet nur dann ein Tempo, wenn ein klarer Puls zu hören ist.
-        // Noch nicht Angehörtes zählt nur, wenn schon die Schlagworte eindeutig sind – lieber einer zu wenig als ein Tanzbeat im Bett
-        Stil("Sleep", RUHIG + w("ambient,chill,chill out,chillout,calm,space music,new age,modern classical,neoclassical,neo classical"), BEAT) { f ->
-            val a = f.angaben; if (a == null) hat(f.marken.map { marke(it) }, RUHIG) || f.marken.any { marke(it) == " ambient " } && !hat(f.marken.map { marke(it) }, w("electronic,electronica,electronic music,experimental"))
-            else (a.lufs >= 0f || a.lufs <= -13f) && (maxOf(a.bpm, a.bpmVorn, a.bpmHinten) <= 0f || a.lufs <= -20f && maxOf(a.bpm, a.bpmVorn, a.bpmHinten) < 90f) },
+        // Zum Schlafen kommt nur, was angehört und für ruhig befunden ist (siehe [ruhig]). Unbekanntes bleibt immer draußen.
+        Stil("Sleep", SCHLAF, BEAT) { f -> f.angaben?.let { ruhig(it) } == true },
         Stil("Darkpsy", DARKPSY, PSYCORE + HITECH) { f -> psyTempo(f.angaben).let { it <= 0f || it < 178f } },
         Stil("Tekk", w("tekk,hardtekk,hard tekk,hardtek,hard tek,tek,tekno,freetekno,free tekno,tribe,tribecore,acidcore,mentalcore,hardtechno,hard techno,schranz,raggatek")),
         Stil("Psycore", PSYCORE),

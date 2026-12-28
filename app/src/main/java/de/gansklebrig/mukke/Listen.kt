@@ -17,10 +17,10 @@ import org.json.JSONObject
 fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     if (t.wort && entfernen == null) { folgenMenue(a, t); return }
     val b = Blatt(a, t.name, listOf(t.kuenstler, t.album).filter { it.isNotEmpty() }.joinToString(" · ")); val fav = a.bib.istFavorit(t)
+    if (!t.wort) b.zeile(R.drawable.i_wuerfel, "30 ähnliche Lieder spielen", "spontane Liste mit diesem Lied als Anfang") { aehnlicheSpielen(a, t) }
     b.zeile(R.drawable.i_play, "Als Nächstes spielen") { a.sp.alsNaechstes(listOf(t)) }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { a.sp.ansEnde(listOf(t)) }.zeile(if (fav) R.drawable.i_herz_voll else R.drawable.i_herz, if (fav) "Aus Favoriten entfernen" else "Zu Favoriten", an = fav) { a.bib.favorit(t); a.sp.hinweis(if (fav) "Kein Favorit mehr" else "Ist jetzt ein Favorit") { a.bib.favorit(t, fav) } }.zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { inListe(a, listOf(t)) }
     if (!a.bib.istOffline(t)) b.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (t.quelle == Quelle.BANDCAMP) "lädt das Album in guter Qualität und behält diesen Titel" else "") { App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } ?: a.sp.hinweis("Zu diesem Titel gibt es kein Album") }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
-    if (a.bib.angaben(t.id) != null) b.zeile(R.drawable.i_blende, "Titel, die dazu passen") { a.auf(TitelSeite(a, "Passt zu ${t.name}") { Mischung.passendZu(t, a.bib.sichtbar(emptySet())) { a.bib.angaben(it) } }) }
     if (t.quelle == Quelle.LOKAL) b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { alsBuch(a, listOf(t), t.album.ifEmpty { t.name }) }
     if (!t.wort) b.zeile(R.drawable.i_blende, "Eine Stunde dazu", "passende Titel aus deiner Sammlung") { stundeBlatt(a, t.name, listOf(t)) }
     if (entfernen != null) b.zeile(R.drawable.i_eimer, "Hier entfernen") { entfernen() }

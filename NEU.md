@@ -1,4 +1,2 @@
-Sleep spielt nur noch Ruhiges: Ambient und Chill ohne hörbaren Beat. Was noch nicht angehört wurde, kommt nur bei eindeutigen Schlagworten dazu.
-Am PC zeigen die Einstellungen alles auf einen Blick, in Karten statt Reitern.
-Bandcamp am PC: deine Playlists haben einen eigenen Bereich, die ganze Sammlung lässt sich auf einmal herunterladen, die Qualität stellst du direkt daneben ein.
-Doppelte weg: Mukke erkennt am PC, welche deiner Dateien aus Bandcamp stammen, auch wenn sie etwas anders heißen, und zeigt sie nur einmal.
+Sleep ist jetzt streng: nur vorher angehörte Lieder ohne jeden Beat und ohne laute Stellen. Beim Abspielen gilt zusätzlich eine feste Obergrenze, die über eine Stunde weiter sinkt. Lauter wird es erst, wenn du bewusst etwas anderes startest.
+Neu im Menü jedes Lieds: „30 ähnliche Lieder spielen“ macht daraus sofort eine Wiedergabeliste. Läuft das Lied schon, geht es ohne Unterbrechung weiter.

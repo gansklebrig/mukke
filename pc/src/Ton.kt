@@ -41,6 +41,7 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
     fun messen(sek: Int) { val s = netz ?: return; val v = s.gesendet * 1000 / RATE - sek * 1000L - 500; if (sek > 0 && v in 0..20_000) verzugMs = ((verzugMs * 3L + v) / 4).toInt() }
     /** Kleiner als 1 beim Einschlafen. */
     @Volatile var daempfung = 1f
+    val nacht = Nachtbremse()
     // ---- Die letzten Sekunden fürs Klangbild ----
     private val bild = FloatArray(1 shl 18); @Volatile private var bildPos = 0L; @Volatile private var bildNach = 0L; @Volatile private var bildZeit = 0L
     fun bildLesen(z: FloatArray): Boolean { val seit = ((System.nanoTime() - bildZeit) * RATE / 1_000_000_000L).coerceIn(0, RATE / 4L); val ab = minOf(bildPos, bildPos - bildNach + seit) - z.size; if (ab < 0 || !spielt) { z.fill(0f); return false }; for (i in z.indices) z[i] = bild[((ab + i) and (bild.size - 1L)).toInt()]; return true }
@@ -73,7 +74,7 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
         melde.clear(); val wer = { m.gilt?.kennung as? PcSpur }; val n = m.rendern(puf, 960) { e -> if (e == Ereignis.UEBERGANG_BEGINNT) inBlende = true; if (e == Ereignis.UEBERGANG_FERTIG) inBlende = false; if (e != Ereignis.PUFFERT) { val w = wer(); ereignis(e, w) } }
         if (n == 0) { if (m.laufend == null) { spielt = false; faden = 0f } else Thread.sleep(5); return }
         // Pause und Weiter ohne Knacken: kurz aus- und einblenden
-        val ziel = if (spielt) 1f else 0f; val l2 = laut * laut; var sp = 0f
+        nacht.lauf(puf, n); val ziel = if (spielt) 1f else 0f; val l2 = laut * laut; var sp = 0f
         for (i in 0 until n) { faden = (faden + (if (ziel > faden) 1 else -1) / 1200f).coerceIn(0f, 1f); lautIst += (l2 - lautIst) * 0.002f; val g = faden * (if (netz != null) 1f else lautIst) * daempfung; netzB[2 * i] = puf[2 * i] * g; netzB[2 * i + 1] = puf[2 * i + 1] * g
             for (c in 0..1) { val x = puf[2 * i + c]; if (x > sp) sp = x; val v = (x * g * 32767f + (Math.random() - Math.random()).toFloat() * 0.5f).toInt().coerceIn(-32768, 32767); roh[4 * i + 2 * c] = v.toByte(); roh[4 * i + 2 * c + 1] = (v shr 8).toByte() } }
         pegel = maxOf(sp, pegel * 0.93f); val nz = netz; val l = if (nz != null) null else linie; val bp = bildPos; for (i in 0 until n) bild[((bp + i) and (bild.size - 1L)).toInt()] = (puf[2 * i] + puf[2 * i + 1]) * 0.5f; bildPos = bp + n
@@ -97,12 +98,18 @@ object Spieler {
     val dauerMs: Long get() = spur?.let { s -> s.gesamt.takeIf { it > 0 }?.let { (it * s.tempo * 1000 / RATE).toLong() } } ?: titel?.dauerMs ?: 0
     private fun melden() = hoerer.toList().forEach { it() }
 
-    fun beginnen() { motor.laut = Einst.zahl("laut", 80) / 100f; motor.geraet = Einst.text("geraet"); motor.klang(Einst.zahl("bass", 0), Einst.zahl("mitte", 0), Einst.zahl("hoehen", 0))
+    fun beginnen() { motor.nacht.an = Einst.an("nacht", false); motor.laut = Einst.zahl("laut", 80) / 100f; motor.geraet = Einst.text("geraet"); motor.klang(Einst.zahl("bass", 0), Einst.zahl("mitte", 0), Einst.zahl("hoehen", 0))
         val l = Einst.text("schlange").split('\n').mapNotNull { Bib.wo(it) ?: Bib.titel["datei:$it"] }; if (l.isNotEmpty()) { schlange.setzen(l, Einst.zahl("schlangeStelle", 0), false); titel = schlange.jetzt; wartetPos = Einst.zahl("schlangeMs", 0).toLong() }
         javax.swing.Timer(250) { takt() }.start() }
     fun sichern() { Einst.setzen("schlange", schlange.titel.take(3000).joinToString("\n") { it.id }); Einst.setzen("schlangeStelle", schlange.stelle.coerceAtLeast(0)); Einst.setzen("schlangeMs", positionMs.toInt()); titel?.let { merke(it) } }
 
-    fun spiele(l: List<Titel>, i: Int = 0, mischen: Boolean = false) { if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); starten(null, true) }
+    fun spiele(l: List<Titel>, i: Int = 0, mischen: Boolean = false) { if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; nachtSetzen(Nacht.ist(l)); val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); starten(null, true) }
+    /** Läuft ein Schlaf-Mix? Dann bleibt es leise, bis bewusst etwas anderes gestartet wird. */
+    val nacht get() = motor.nacht.an
+    private fun nachtSetzen(an: Boolean) { if (an && !nacht) hinweis("Schlaf-Mix: bleibt durchgehend leise", null); motor.nacht.an = an; Einst.setzen("nacht", an) }
+    private fun nachtPruefen() { if (!nacht && schlange.stelle >= 0 && Nacht.ist(schlange.titel.drop(schlange.stelle))) nachtSetzen(true) }
+    /** Was noch kommt, durch [l] ersetzen; das Laufende läuft weiter. */
+    fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; if (Bc.aufloesen(l) { danach(it) }) return; val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; neuPlanen(); melden() }
     fun umschalten() { if (spielt) pause() else weiter() }
     fun pause() { spielt = false; motor.pause(); Anlage.halt(true); sichern(); melden() }
     fun weiter() { if (titel == null) return; if (spur == null) starten(wartetPos.takeIf { it > 0 }, true) else { spielt = true; motor.weiter(); Anlage.halt(false); melden() } }
@@ -123,8 +130,8 @@ object Spieler {
     private fun tempo(t: Titel) = if (t.wort) Einst.zahl("podTempo", 100) / 100f else 1f
     fun tempoNeu() { val t = titel ?: return; if (t.wort && spur != null) springe(positionMs) }
     private fun abschliessen() { val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); if (s >= 30 || t.dauerMs in 1..60_000 && s * 2000 > t.dauerMs) Bib.gehoertDazu(t, s); gehoertMs = 0 }
-    private fun gain(t: Titel): Float { if (t.wort) return 1f; if (!Einst.an("gleichLaut", true)) return 1f; val l = Bib.angaben(t.id)?.lufs ?: return 1f; return if (l >= 0f) 1f else dbZuFaktor((Einst.zahl("zielLaut", -14) - l).coerceIn(-14f, 9f)) }
-    private fun starten(ab: Long?, an: Boolean, sprung: Boolean = false) { val t = schlange.jetzt ?: return; val n = ++marke
+    private fun gain(t: Titel): Float { if (t.wort) return 1f; if (nacht) return Nacht.gain(Bib.angaben(t.id)); if (!Einst.an("gleichLaut", true)) return 1f; val l = Bib.angaben(t.id)?.lufs ?: return 1f; return if (l >= 0f) 1f else dbZuFaktor((Einst.zahl("zielLaut", -14) - l).coerceIn(-14f, 9f)) }
+    private fun starten(ab: Long?, an: Boolean, sprung: Boolean = false) { val t = schlange.jetzt ?: return; nachtPruefen(); val n = ++marke
         if (!sprung) { titel?.let { if (spur != null) merke(it) }; abschliessen() }; var pos = ab
         if (pos == null) Bib.stelleVon(t.id).let { if (it > 0 && (t.wort || t.dauerMs >= Einst.zahl("merkenAbMin", 15) * 60_000L)) { pos = maxOf(0, it - 3000); hinweis("Weiter bei ${zeit(it)}", null) } }
         titel = t; spielt = an; naechste = null; naechsteId = ""; motor.vormerken(null, null)
@@ -166,6 +173,7 @@ object Ansehen {
     val schnell get() = Einst.text("analyseArt", "schonend") == "schnell"
     private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
     private fun offen(): Int = Bib.titel.values.count { it.quelle == Quelle.LOKAL && it.id !in pech && Bib.angaben(it.id) == null }
+    fun wuenschen(l: List<Titel>) { for (t in l) if (Bib.angaben(t.id) == null && t.id !in pech && vorn.none { it.id == t.id }) vorn.addLast(t); if (l.isNotEmpty()) anstossen() }
     fun vorziehen(t: Titel) { if (t.wort || Bib.angaben(t.id) != null || t.id in pech || vorn.peekFirst()?.id == t.id) return; vorn.addFirst(t); anstossen() }
     @Synchronized fun anstossen() { while (arbeiter.get() < soll()) { arbeiter.incrementAndGet(); Thread({ try { lauf() } finally { arbeiter.decrementAndGet() } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } } }
     /** Nächster Titel; jeder nur einmal, auch wenn mehrere zugleich fragen. */
