@@ -14,42 +14,48 @@ import javax.swing.Box
 
 /** Beschriftung, die ihre Farbe beim Zeichnen erfragt. */
 class BcText(s: String, f: Font, private val farbe: (() -> Color)?) : Schild(s) { init { font = f; alignmentX = 0f }; override fun getForeground(): Color = @Suppress("UNNECESSARY_SAFE_CALL") farbe?.invoke() ?: super.getForeground() ?: Color.GRAY }
-private fun wort(s: String, f: Font = Schrift.n(13), c: () -> Color = { C.MATT }) = BcText(s, f, c)
-private fun luft(o: Int, u: Int = 0) = BorderFactory.createEmptyBorder(o, 0, u, 0)
+internal fun wort(s: String, f: Font = Schrift.n(13), c: () -> Color = { C.MATT }) = BcText(s, f, c)
+internal fun luft(o: Int, u: Int = 0) = BorderFactory.createEmptyBorder(o, 0, u, 0)
 /** Nebeneinander, bis die Breite voll ist, dann in der nächsten Reihe weiter. */
-private class Umbruch(private val lu: Int = 8) : FlowLayout(LEFT, 0, 0) { private fun legen(t: Container, ganz: Int, setzen: Boolean): Int { val r = t.insets; val w = ganz - r.left - r.right; var x = 0; var y = 0; var h = 0; for (c in t.components) { if (!c.isVisible) continue; val d = c.preferredSize; if (x > 0 && x + d.width > w) { x = 0; y += h + lu; h = 0 }; if (setzen) c.setBounds(r.left + x, r.top + y, minOf(d.width, w), d.height); x += d.width + lu; h = maxOf(h, d.height) }; return r.top + y + h + r.bottom }
+internal class Umbruch(private val lu: Int = 8) : FlowLayout(LEFT, 0, 0) { private fun legen(t: Container, ganz: Int, setzen: Boolean): Int { val r = t.insets; val w = ganz - r.left - r.right; var x = 0; var y = 0; var h = 0; for (c in t.components) { if (!c.isVisible) continue; val d = c.preferredSize; if (x > 0 && x + d.width > w) { x = 0; y += h + lu; h = 0 }; if (setzen) c.setBounds(r.left + x, r.top + y, minOf(d.width, w), d.height); x += d.width + lu; h = maxOf(h, d.height) }; return r.top + y + h + r.bottom }
     private fun breit(t: Container): Int { var p: Container? = t; while (p != null && p.width <= 0) p = p.parent; return maxOf(200, (p?.width ?: 900) - (if (p === t) 0 else 60)) }
     override fun preferredLayoutSize(t: Container) = Dimension(breit(t), legen(t, breit(t), false)); override fun minimumLayoutSize(t: Container) = Dimension(100, preferredLayoutSize(t).height); override fun layoutContainer(t: Container) { val alt = t.height; if (legen(t, t.width, true) != alt) SwingUtilities.invokeLater { t.revalidate() } } }
-private fun umbruch(l: List<JComponent>) = object : JPanel(Umbruch()) { override fun getMaximumSize() = Dimension(Int.MAX_VALUE, preferredSize.height) }.apply { isOpaque = false; alignmentX = 0f; l.forEach { add(it) } }
+internal fun umbruch(l: List<JComponent>) = object : JPanel(Umbruch()) { override fun getMaximumSize() = Dimension(Int.MAX_VALUE, preferredSize.height) }.apply { isOpaque = false; alignmentX = 0f; l.forEach { add(it) } }
 
 /** Für Kacheln reicht die kleine Fassung des Bildes. */
 private fun klein(u: String) = u.replace("_16.jpg", "_23.jpg")
 /** Holt Vorschläge streng nacheinander und mit kleinen Pausen. */
-private val stoebern = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mukke-stoebern").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
+internal val stoebern = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mukke-stoebern").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
 
 /** Liefert nach und nach Veröffentlichungen; null = Schluss. Läuft nur auf dem Stöber-Faden. */
-fun interface BcQuell { fun mehr(): List<BcNeu>? }
+fun interface BcQuell { fun mehr(): List<BcNeu>?
+    /** Überschrift, die erst mit dem Inhalt feststeht; leer = die geplante. */
+    fun titel(): String = "" }
 /** Eine Schlagwort-Liste: Ist eine Sortierung zu Ende, geht es mit der nächsten weiter. [gesehen] verhindert Wiederholungen auf der ganzen Seite. */
 private fun entdeckt(worte: List<String>, sorten: List<String>, gesehen: MutableSet<String>, ohneEigenes: Boolean): BcQuell { var nr = 0; var marke: String? = null
     return BcQuell { var aus: List<BcNeu>? = null; for (versuch in 0 until 4) { if (nr >= sorten.size) break; val b = Bc.offen.entdecken(worte, sorten[nr], marke); marke = b.weiter; if (marke == null) nr++; val l = b.l.filter { (!ohneEigenes || !Bc.gekauft(it)) && gesehen.add(it.id) }; Thread.sleep(200); if (l.isNotEmpty()) { aus = l; break } }; aus } }
-private fun fest(f: () -> List<BcNeu>): BcQuell { var einmal = false; return BcQuell { if (einmal) null else f().also { einmal = true } } }
+internal fun fest(f: () -> List<BcNeu>): BcQuell { var einmal = false; return BcQuell { if (einmal) null else f().also { einmal = true } } }
 
+/** Was Kacheln tun und zeigen: für Bandcamp [BcWirkung], für SoundCloud ScWirkung. Leute (Kennung „band…“) sind rund und haben keine Tasten. */
+interface KachelWirkung { fun oeffnen(n: BcNeu); fun hoeren(n: BcNeu); fun menue(n: BcNeu): JPopupMenu; val hoerText: String; val merkt: Boolean; fun gemerkt(n: BcNeu): Boolean; fun merken(n: BcNeu); fun bild(n: BcNeu, neu: () -> Unit): java.awt.image.BufferedImage? }
+class BcWirkung(private val f: Fenster) : KachelWirkung { override fun oeffnen(n: BcNeu) = f.bcOeffnen(n); override fun hoeren(n: BcNeu) = f.bcReinhoeren(n); override fun menue(n: BcNeu) = f.bcFundMenue(n); override val hoerText = "Bei Bandcamp reinhören"; override val merkt = true; override fun gemerkt(n: BcNeu) = Bc.gemerkt(n); override fun merken(n: BcNeu) = Bc.merken(n); override fun bild(n: BcNeu, neu: () -> Unit) = Bilder.netz(klein(n.cover), 320, neu) }
 /** Gemeinsames für Regal und Gitter: Kacheln mit Reinhören, Merken und Menü. */
-abstract class BcKacheln(protected val f: Fenster) : JComponent() { protected var l: List<BcNeu> = emptyList(); val inhalt get() = l; protected var ueber = -1; private var auf = 0; protected abstract fun platz(i: Int): Rectangle; protected abstract fun bei(p: Point): Int
+abstract class BcKacheln(protected val w: KachelWirkung) : JComponent() { protected var l: List<BcNeu> = emptyList(); val inhalt get() = l; protected var ueber = -1; private var auf = 0; protected abstract fun platz(i: Int): Rectangle; protected abstract fun bei(p: Point): Int
     private fun taste(r: Rectangle) = Rectangle(r.x + r.width - 48, r.y + r.width - 48, 40, 40); private fun herz(r: Rectangle) = Rectangle(r.x + 8, r.y + 8, 32, 32)
     /** 1 = Reinhören, 2 = Merken, 0 = die Kachel selbst. */
-    private fun teil(i: Int, p: Point): Int { val r = platz(i); return if (l[i].id.startsWith("band")) 0 else if (taste(r).contains(p)) 1 else if (herz(r).contains(p)) 2 else 0 }
-    protected fun zeigen(p: Point?) { val i = if (p == null) -1 else bei(p); val t = if (i >= 0) teil(i, p!!) else 0; if (i == ueber && t == auf) return; ueber = i; auf = t; cursor = Cursor.getPredefinedCursor(if (i >= 0) Cursor.HAND_CURSOR else Cursor.DEFAULT_CURSOR); toolTipText = if (i < 0) null else when (t) { 1 -> "Bei Bandcamp reinhören"; 2 -> if (Bc.gemerkt(l[i])) "Nicht mehr merken" else "Merken"; else -> "${l[i].titel} – ${l[i].kuenstler}" }; repaint() }
-    protected fun klick(e: MouseEvent) { val i = bei(e.point); if (i < 0) return; val n = l[i]; if (SwingUtilities.isRightMouseButton(e)) f.bcFundMenue(n).show(this, e.x, e.y) else if (SwingUtilities.isLeftMouseButton(e)) when (teil(i, e.point)) { 1 -> f.bcReinhoeren(n); 2 -> { Bc.merken(n); repaint() }; else -> f.bcOeffnen(n) } }
-    protected fun male(g: Graphics2D, i: Int) { val r = platz(i); val n = l[i]; val k = r.width; val band = n.id.startsWith("band"); val form: RectangularShape = if (band) Ellipse2D.Double(r.x.toDouble(), r.y.toDouble(), k.toDouble(), k.toDouble()) else RoundRectangle2D.Double(r.x.toDouble(), r.y.toDouble(), k.toDouble(), k.toDouble(), 14.0, 14.0); val b = Bilder.netz(klein(n.cover), 320) { repaint() }
+    private fun teil(i: Int, p: Point): Int { val r = platz(i); return if (l[i].id.startsWith("band")) 0 else if (taste(r).contains(p)) 1 else if (w.merkt && herz(r).contains(p)) 2 else 0 }
+    protected fun zeigen(p: Point?) { val i = if (p == null) -1 else bei(p); val t = if (i >= 0) teil(i, p!!) else 0; if (i == ueber && t == auf) return; ueber = i; auf = t; cursor = Cursor.getPredefinedCursor(if (i >= 0) Cursor.HAND_CURSOR else Cursor.DEFAULT_CURSOR); toolTipText = if (i < 0) null else when (t) { 1 -> w.hoerText; 2 -> if (w.gemerkt(l[i])) "Nicht mehr merken" else "Merken"; else -> "${l[i].titel} – ${l[i].kuenstler}" }; repaint() }
+    protected fun klick(e: MouseEvent) { val i = bei(e.point); if (i < 0) return; val n = l[i]; if (SwingUtilities.isRightMouseButton(e)) w.menue(n).show(this, e.x, e.y) else if (SwingUtilities.isLeftMouseButton(e)) when (teil(i, e.point)) { 1 -> w.hoeren(n); 2 -> { w.merken(n); repaint() }; else -> w.oeffnen(n) } }
+    protected fun male(g: Graphics2D, i: Int) { val r = platz(i); val n = l[i]; val k = r.width; val band = n.id.startsWith("band"); val form: RectangularShape = if (band) Ellipse2D.Double(r.x.toDouble(), r.y.toDouble(), k.toDouble(), k.toDouble()) else RoundRectangle2D.Double(r.x.toDouble(), r.y.toDouble(), k.toDouble(), k.toDouble(), 14.0, 14.0); val b = w.bild(n) { repaint() }
         if (b != null) { if (band) { g.paint = TexturePaint(b, form.bounds2D); g.fill(form) } else g.rund(b, r.x.toDouble(), r.y.toDouble(), k.toDouble(), 14.0) } else { g.color = C.FLAECHE2; g.fill(form); Zeichen.malen(g, if (band) "i_person" else "i_platte", r.x + k / 2 - 18.0, r.y + k / 2 - 18.0, 36.0, C.LINIE) }
         if (i == ueber) { g.color = C.GOLD; g.draw(form); if (!band) { val t = taste(r); g.color = if (auf == 1) C.HELL else C.GOLD; g.fillOval(t.x, t.y, t.width, t.height); Zeichen.malen(g, "i_play", t.x + 11.0, t.y + 11.0, 18.0, C.GRUND) } }
-        if (!band && (i == ueber || Bc.gemerkt(n))) { val h = herz(r); g.color = C.GRUND; g.fillOval(h.x, h.y, h.width, h.height); Zeichen.malen(g, if (Bc.gemerkt(n)) "i_herz_voll" else "i_herz", h.x + 8.0, h.y + 8.0, 16.0, if (auf == 2 && i == ueber) C.HELL else C.GOLD) }
+        if (w.merkt && !band && (i == ueber || w.gemerkt(n))) { val h = herz(r); g.color = C.GRUND; g.fillOval(h.x, h.y, h.width, h.height); Zeichen.malen(g, if (w.gemerkt(n)) "i_herz_voll" else "i_herz", h.x + 8.0, h.y + 8.0, 16.0, if (auf == 2 && i == ueber) C.HELL else C.GOLD) }
         g.font = Schrift.mittel(13); g.color = C.TEXT; g.gekuerzt(n.titel, r.x, r.y + k + 20, k); g.font = Schrift.n(12); g.color = C.MATT; g.gekuerzt((if (n.datum * 1000 > System.currentTimeMillis()) "ab ${tagText(n.datum)} · " else "") + n.kuenstler, r.x, r.y + k + 37, k) } }
 private fun tagText(s: Long) = java.time.format.DateTimeFormatter.ofPattern("d. MMMM yyyy", java.util.Locale.GERMAN).format(java.time.LocalDate.ofEpochDay(s / 86400))
 
 /** Cover untereinander, so viele nebeneinander, wie passen. */
-class BcGitter(f: Fenster) : BcKacheln(f) { private val lu = 20
+class BcGitter(w: KachelWirkung) : BcKacheln(w) { constructor(f: Fenster) : this(BcWirkung(f))
+    private val lu = 20
     init { alignmentX = 0f; val m = object : MouseAdapter() { override fun mouseMoved(e: MouseEvent) = zeigen(e.point); override fun mouseExited(e: MouseEvent) = zeigen(null); override fun mouseReleased(e: MouseEvent) = klick(e) }; addMouseListener(m); addMouseMotionListener(m); addComponentListener(object : ComponentAdapter() { override fun componentResized(e: ComponentEvent) = revalidate() }) }
     private fun spalten() = maxOf(2, ((if (width > 0) width else 900) + lu) / (150 + lu)); private fun kante() = ((if (width > 0) width else 900) - (spalten() - 1) * lu) / spalten()
     override fun platz(i: Int) = Rectangle(i % spalten() * (kante() + lu), i / spalten() * (kante() + 58), kante(), kante() + 44); override fun bei(p: Point): Int = l.indices.firstOrNull { platz(it).contains(p) } ?: -1
@@ -61,7 +67,7 @@ class BcGitter(f: Fenster) : BcKacheln(f) { private val lu = 20
  * Ein Regal: zwei Reihen Cover, die sich seitlich endlos weiterschieben lassen (Umschalt + Mausrad, Touchpad, Ziehen, Pfeile). Das gewöhnliche
  * Mausrad gehört immer der Seite. Geholt wird erst, wenn das Regal zu sehen ist, und dann immer kurz vor dem Ende.
  */
-class BcRegal(f: Fenster, private val quell: BcQuell, private val reihen: Int = 2, /** nach jedem Nachladen; true im zweiten Wert = es bleibt leer */ private val da: (List<BcNeu>, Boolean) -> Unit = { _, _ -> }) : BcKacheln(f) { private val k = 150; private val lu = 16; private val hoch = k + 52; private var x = 0.0; private var ziel = 0.0; private var holt = false; private var schluss = false; var fehler = ""; private set; private var zeiger: Point? = null
+class BcRegal(w: KachelWirkung, private val quell: BcQuell, private val reihen: Int = 2, /** nach jedem Nachladen; true im zweiten Wert = es bleibt leer */ private val da: (List<BcNeu>, Boolean) -> Unit = { _, _ -> }) : BcKacheln(w) { private val k = 150; private val lu = 16; private val hoch = k + 52; private var x = 0.0; private var ziel = 0.0; private var holt = false; private var schluss = false; var fehler = ""; private set; private var zeiger: Point? = null
     private val t = Timer(12) { e -> val d = ziel - x; if (Math.abs(d) < 0.5) { x = ziel; (e.source as Timer).stop() } else x += d * 0.2; repaint(); nachsehen() }
     val stelle get() = x; val laenge get() = (l.size + reihen - 1) / reihen * (k + lu) - lu; private fun ende() = maxOf(0.0, (laenge + (if (schluss) 0 else k + lu) - width).toDouble())
     fun schieben(um: Double) { ziel = (ziel + um).coerceIn(0.0, ende()); if (!t.isRunning) t.start() }
@@ -79,7 +85,7 @@ class BcRegal(f: Fenster, private val quell: BcQuell, private val reihen: Int = 
     override fun bei(p: Point): Int { val s = ((p.x + x) / (k + lu)).toInt(); val i = s * reihen + p.y / hoch; return if (p.y < reihen * hoch && i in l.indices && platz(i).contains(p)) i else -1 }
     fun nochmal() { fehler = ""; nachsehen(); repaint() }
     private fun nachsehen() { if (holt || schluss || fehler.isNotEmpty() || laenge - x > width * 2.0 + 300) return; holt = true
-        stoebern.execute { val (n, s) = try { Pair(quell.mehr(), "") } catch (e: Exception) { Pair(emptyList(), if (e is BcFehler || e is BcPruefung) e.message!! else "Bandcamp antwortet unerwartet") }
+        stoebern.execute { val (n, s) = try { Pair(quell.mehr(), "") } catch (e: Exception) { Pair(emptyList(), if (e is BcFehler || e is BcPruefung || e is QuellFehler || e is ScAbgemeldet) e.message!! else "Unerwartete Antwort") }
             Ort.oben { holt = false; fehler = s; if (n == null) schluss = true else l = l + n; if (n == null && l.isEmpty()) da(l, true) else if (s.isEmpty()) da(l, false); repaint(); if (s.isEmpty() && isShowing) nachsehen() } } }
     override fun paintComponent(g0: Graphics) { nachsehen(); val g = g0.fein(); val ab = (x / (k + lu)).toInt() * reihen; val bis = ((x + width) / (k + lu)).toInt() * reihen + reihen
         for (i in ab until bis) if (i < l.size) male(g, i) else if (!schluss && fehler.isEmpty()) { val r = platz(i); g.color = C.FLAECHE; g.fill(RoundRectangle2D.Double(r.x.toDouble(), r.y.toDouble(), k.toDouble(), k.toDouble(), 14.0, 14.0)) }
@@ -87,15 +93,16 @@ class BcRegal(f: Fenster, private val quell: BcQuell, private val reihen: Int = 
         val z = zeiger; if (z != null) for (links in listOf(true, false)) if (pfeilDa(links)) { val r = pfeil(links); g.color = if (r.contains(z)) C.GOLD else C.FLAECHE2; g.fillOval(r.x, r.y, r.width, r.height); g.color = C.LINIE; g.drawOval(r.x, r.y, r.width, r.height); Zeichen.malen(g, if (links) "i_links" else "i_rechts", r.x + 12.0, r.y + 12.0, 20.0, if (r.contains(z)) C.GRUND else C.TEXT) }; g.dispose() } }
 
 /** Regale untereinander; beim Hinunterscrollen kommen immer weitere dazu. */
-private class BcRegale(private val f: Fenster, vorn: List<JComponent>) { class Plan(val titel: String, val quell: BcQuell, val reihen: Int = 2, val da: (List<BcNeu>, Boolean) -> Unit = { _, _ -> })
+internal class BcRegale(private val w: KachelWirkung, vorn: List<JComponent>) { constructor(f: Fenster, vorn: List<JComponent>) : this(BcWirkung(f), vorn)
+    class Plan(val titel: String, val quell: BcQuell, val reihen: Int = 2, val da: (List<BcNeu>, Boolean) -> Unit = { _, _ -> })
     private val unten = spalte(); val v = Rollen(Breite(spalte(*vorn.toTypedArray(), unten).apply { border = BorderFactory.createEmptyBorder(4, 26, 40, 26) })); private var plan: Iterator<Plan> = emptyList<Plan>().iterator(); val regale = ArrayList<BcRegal>()
     init { v.verticalScrollBar.addAdjustmentListener { auffuellen() }; v.viewport.addComponentListener(object : ComponentAdapter() { override fun componentResized(e: ComponentEvent) = auffuellen(); override fun componentShown(e: ComponentEvent) = auffuellen() }) }
     fun neu(p: Iterator<Plan>) { plan = p; unten.removeAll(); regale.clear(); unten.revalidate(); unten.repaint(); auffuellen() }
     private var gleich = false
     fun auffuellen() { if (gleich) return; gleich = true; SwingUtilities.invokeLater { gleich = false; if (!v.isShowing) return@invokeLater; val b = v.verticalScrollBar; if (b.value + v.viewport.height > v.viewport.view.preferredSize.height - 500 && plan.hasNext()) { dazu(plan.next()); auffuellen() } } }
-    private fun dazu(p: Plan) { val k = wort(p.titel, Schrift.mittel(16)) { C.TEXT }.apply { border = luft(22, 12) }; lateinit var r: BcRegal; r = BcRegal(f, p.quell, p.reihen) { l, leer -> if (leer) { k.isVisible = false; r.isVisible = false; auffuellen() }; p.da(l, leer) }; regale += r; unten.add(k); unten.add(r); unten.revalidate() } }
+    private fun dazu(p: Plan) { val k = wort(p.titel, Schrift.mittel(16)) { C.TEXT }.apply { border = luft(22, 12) }; lateinit var r: BcRegal; r = BcRegal(w, p.quell, p.reihen) { l, leer -> if (leer) { k.isVisible = false; r.isVisible = false; auffuellen() }; p.quell.titel().let { if (it.isNotEmpty() && it != k.text) k.text = it }; p.da(l, leer) }; regale += r; unten.add(k); unten.add(r); unten.revalidate() } }
 
-private val ALLGEMEIN = listOf("Ambient", "Dub", "Dub Techno", "Psytrance", "Hardtek", "Tekk", "Techno", "World", "Downtempo", "Psydub", "Drone", "Handpan", "Drum & Bass", "Trip Hop", "Tribal", "Breakbeat", "Dubstep", "Organic House", "Didgeridoo", "Folk", "Post-Rock", "Jazz", "Krautrock", "Modular Synth", "Psybient", "Reggae", "Hip-Hop", "Neoclassical", "Field Recordings", "Acid", "Goa", "Electro Swing", "Soul", "Funk", "Balkan", "Afrobeat", "Lo-Fi", "Synthwave", "Trance", "Minimal")
+internal val ALLGEMEIN = listOf("Ambient", "Dub", "Dub Techno", "Psytrance", "Hardtek", "Tekk", "Techno", "World", "Downtempo", "Psydub", "Drone", "Handpan", "Drum & Bass", "Trip Hop", "Tribal", "Breakbeat", "Dubstep", "Organic House", "Didgeridoo", "Folk", "Post-Rock", "Jazz", "Krautrock", "Modular Synth", "Psybient", "Reggae", "Hip-Hop", "Neoclassical", "Field Recordings", "Acid", "Goa", "Electro Swing", "Soul", "Funk", "Balkan", "Afrobeat", "Lo-Fi", "Synthwave", "Trance", "Minimal")
 
 /** Für dich: eigene Schlagworte zuerst, dazwischen Regale zu einzelnen Alben, danach Allgemeineres; hört nie von allein auf. */
 private fun fuerDich(worte: List<String>, erstes: (String, List<BcNeu>) -> Unit): Iterator<BcRegale.Plan> = iterator { val gesehen = java.util.Collections.synchronizedSet(HashSet<String>()); val eigene = worte.map { bcMarke(it) }.toSet(); val alle = worte.take(60) + ALLGEMEIN.filter { bcMarke(it) !in eigene }
@@ -116,7 +123,7 @@ private class GrosserReiter(private val klick: () -> Unit) : JComponent() { var 
         val k = h - 46; val n = if (width > 520) minOf(4, cover.size) else if (width > 420) minOf(3, cover.size) else if (width > 340) minOf(2, cover.size) else 0; val fach = if (n == 0) 0 else k + (n - 1) * 34 + 34
         for (i in n - 1 downTo 0) { val gg = g.create() as Graphics2D; val x = width - fach + 10.0 + i * 34; gg.rotate(Math.toRadians((i - (n - 1) / 2.0) * 7), x + k / 2.0, h.toDouble()); val r = RoundRectangle2D.Double(x, 23.0, k.toDouble(), k.toDouble(), 10.0, 10.0); val b = Bilder.netz(klein(cover[i].cover), 200) { repaint() }; gg.color = C.LINIE; gg.fill(r); if (b != null) gg.rund(b, x, 23.0, k.toDouble(), 10.0); gg.color = C.GRUND; gg.draw(r); gg.dispose() }
         val w = width - fach - 34; g.font = Schrift.leicht(42); g.color = if (an) C.HELL else C.TEXT; g.gekuerzt("Gekauft", 24, 58, w); g.font = Schrift.mittel(14); g.color = C.GOLD; g.gekuerzt(zahl, 26, 84, w); g.font = Schrift.n(12); g.color = C.MATT; g.gekuerzt(letzter, 26, 104, w); g.dispose() } }
-private class KleinerReiter(private val was: String, private val klick: () -> Unit) : JComponent() { var an = false; set(v) { field = v; repaint() }; var zahl = 0; set(v) { if (v != field) { field = v; revalidate(); repaint() } }; private var u = false
+internal class KleinerReiter(private val was: String, private val klick: () -> Unit) : JComponent() { var an = false; set(v) { field = v; repaint() }; var zahl = 0; set(v) { if (v != field) { field = v; revalidate(); repaint() } }; private var u = false
     init { isFocusable = true; cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR); addMouseListener(object : MouseAdapter() { override fun mouseEntered(e: MouseEvent) { u = true; repaint() }; override fun mouseExited(e: MouseEvent) { u = false; repaint() }; override fun mouseReleased(e: MouseEvent) { if (contains(e.point)) klick() } }); registerKeyboardAction({ klick() }, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), WHEN_FOCUSED) }
     override fun getAccessibleContext(): javax.accessibility.AccessibleContext { if (accessibleContext == null) accessibleContext = object : AccessibleJComponent() { override fun getAccessibleRole() = javax.accessibility.AccessibleRole.PAGE_TAB; override fun getAccessibleName() = was }; return accessibleContext }
     private val text get() = if (zahl > 0) "$was  $zahl" else was

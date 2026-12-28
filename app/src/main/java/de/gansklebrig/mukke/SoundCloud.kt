@@ -32,6 +32,17 @@ class SoundCloud(private val kennung: String, private val geheim: String, privat
         /** Suche in ganz SoundCloud; [art] = tracks, playlists oder users. */
         fun finden(art: String, s: String) = "$API/$art?q=${kodiert(s)}&limit=50&linked_partitioning=true" + (if (art == "playlists") "&show_tracks=false" else "")
         fun titelVon(urn: String) = "$API/users/${urn.takeIf { Regex("soundcloud:users:\\d+").matches(it) } ?: throw QuellFehler("Unbekannter Nutzer")}/tracks?limit=50&linked_partitioning=true"
+        /** Neues der Leute, denen der Nutzer folgt; zuletzt Gehörtes (höchstens 25). */
+        val NEUES get() = "$API/me/feed/tracks?limit=50&access=playable,preview"
+        val ZULETZT get() = "$API/me/recently-played/tracks?access=playable,preview"
+        private fun sicher(urn: String, art: String) = urn.takeIf { Regex("soundcloud:$art:\\d+").matches(it) } ?: throw QuellFehler("Das kennt SoundCloud nicht")
+        fun aehnlich(urn: String) = "$API/tracks/${sicher(urn, "tracks")}/related?limit=50&linked_partitioning=true&access=playable,preview"
+        fun titelDerListe(urn: String) = "$API/playlists/${sicher(urn, "playlists")}/tracks?linked_partitioning=true&access=playable,preview"
+        /** Titel eines Genres, seit [ab] („yyyy-MM-dd“) hochgeladen; leer = egal. */
+        fun genre(g: String, ab: String = "") = "$API/tracks?genres=${kodiert(g)}&limit=50&linked_partitioning=true&access=playable,preview" + if (ab.isEmpty()) "" else "&created_at%5Bfrom%5D=${kodiert("$ab 00:00:00")}"
+        /** Die Rückleitung der Anmeldung: Code, wenn sie zu [stand] gehört; null = fremd oder abgebrochen. */
+        fun codeAus(adresse: String, stand: String): String? { if (stand.isEmpty() || !istRueck(adresse)) return null; val q = adresse.substringAfter('?', "").substringBefore('#').split('&').associate { it.substringBefore('=') to try { java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") } catch (_: Exception) { "" } }; return q["code"]?.takeIf { q["state"] == stand && it.isNotEmpty() } }
+        fun istRueck(adresse: String) = adresse == RUECK || adresse.startsWith("$RUECK?") || adresse.startsWith("$RUECK/?")
         const val SCHLANGE = "Mukke Warteschlange"
         private val b64 = java.util.Base64.getUrlEncoder().withoutPadding()
         fun zufall(): String = b64.encodeToString(ByteArray(48).also { SecureRandom().nextBytes(it) })
@@ -103,7 +114,7 @@ w.bind(E.PLAY_PROGRESS,function(e){var t=Math.floor(e.currentPosition/10000);if(
 
     fun seite(url: String, zugang: String): ScSeite {
         val m = hol(url, zugang)
-        val l = (m["collection"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.mapNotNull { eintrag(it) }
+        val l = (m["collection"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }.mapNotNull { eintrag(it["origin"] as? Map<*, *> ?: it) }          // im Neuigkeiten-Strom steckt der Titel eine Ebene tiefer
         return ScSeite(l, (m["next_href"] as? String)?.ifEmpty { null })
     }
     fun trennen(zugang: String) { try { web.ruf("$API/disconnect", "POST", mapOf("Authorization" to "OAuth $zugang"), "") } catch (_: Exception) { } }

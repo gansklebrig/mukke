@@ -212,6 +212,11 @@ jobs:
           ECHT: ${{ github.ref_name != 'main' && '1' || '' }}
         run: |
           D="$(cygpath -u "$(dirname "$EXE")")/app"; AUS="$(cygpath -w "$PWD/pc-bericht/bandcamp")" FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-bandcamp.py "$EXE"
+      - name: SoundCloud – nachgebaut, mit echtem Edge
+        env:
+          ECHT: ${{ github.ref_name != 'main' && '1' || '' }}
+        run: |
+          D="$(cygpath -u "$(dirname "$EXE")")/app"; AUS="$(cygpath -w "$PWD/pc-bericht/soundcloud")" FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-soundcloud.py "$EXE"
       - name: Belastung messen
         run: |
           D="$(cygpath -u "$(dirname "$EXE")")/app"; pip install -q psutil; ZAHL=800 FFMPEG="$(cygpath -w "$D/ffmpeg.exe")" python tools/lokal/pc-last.py "$EXE"

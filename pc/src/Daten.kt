@@ -38,8 +38,9 @@ object Werkzeug {
 }
 
 /** Kleine Ablage für Geheimes: unter Windows an das eigene Benutzerkonto gebunden (DPAPI), sonst nur für den Nutzer lesbar. */
-object Tresor {
-    private val f = File(Ort.daten, "schluessel")
+object Tresor : Tresorfach("schluessel")
+open class Tresorfach(name: String) {
+    private val f = File(Ort.daten, name)
     private fun ps(befehl: String, ein: String): String { val p = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", befehl).redirectError(ProcessBuilder.Redirect.DISCARD).start(); p.outputStream.use { it.write((ein + "\n").toByteArray()) }; return p.inputStream.readBytes().toString(Charsets.UTF_8).trim() }
     fun setzen(s: String) { if (s.isEmpty()) { f.delete(); return }
         val zu = if (Ort.windows) ps("ConvertFrom-SecureString (ConvertTo-SecureString ([Console]::In.ReadLine()) -AsPlainText -Force)", s).also { require(it.length > 40) { "Windows konnte den Schlüssel nicht verschlüsseln" } } else s

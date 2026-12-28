@@ -26,4 +26,6 @@ for x in os.listdir(s):
     if x != "meins-2020-01-01.json": os.remove(os.path.join(s, x))
 open(os.path.join(daten, "meins.json"), "w").write('{"herz":{"a":1'); open(os.path.join(daten, "bestand.json"), "w").write("[[[["); shutil.copy(os.path.join(daten, "einstellungen.json"), os.path.join(s, "einstellungen-2020-01-01.json")); open(os.path.join(daten, "einstellungen.json"), "a").write("}}kaputt"); open(os.path.join(daten, "podcasts.json"), "wb").write(os.urandom(500)); open(os.path.join(daten, "verlauf.json"), "w").write(""); open(os.path.join(daten, "analyse.txt"), "ab").write(os.urandom(3000))
 start("beschaedigt", "-Dmukke.saat=21", "-Dmukke.erwarte=Wichtig")
+# das wilde Klicken darf auch Einstellungen verstellen; für den letzten Durchgang zählt wieder der Musikordner
+e = json.load(open(os.path.join(daten, "einstellungen.json"), encoding="utf-8")); e["ordner"] = musik; json.dump(e, open(os.path.join(daten, "einstellungen.json"), "w", encoding="utf-8"))
 start("wild-99", "-Dmukke.saat=99", "-Dmukke.klicks=9000"); sys.exit(1 if ende else 0)

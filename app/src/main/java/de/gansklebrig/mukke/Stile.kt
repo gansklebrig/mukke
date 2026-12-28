@@ -35,7 +35,7 @@ object Stile {
      * Darf ein Lied jemanden begleiten, der gerade einschläft? Kein hörbarer Puls (vorn, Mitte, hinten), insgesamt leise,
      * keine Stelle, die weit über dem Rest liegt, und kein plötzliches Anschwellen. Im Zweifel nein.
      */
-    fun ruhig(a: Angaben): Boolean { if (maxOf(a.bpm, a.bpmVorn, a.bpmHinten) > 0f || a.lufs >= 0f || a.lufs > -16f) return false
+    fun ruhig(a: Angaben): Boolean { if (maxOf(a.bpm, a.bpmVorn, a.bpmHinten) > 0f || a.lufs >= 0f || a.lufs > -14f) return false
         val p = DoubleArray(a.welle.size) { Math.pow(a.welle[it] / 127.0, 2.5) }; if (p.size < 40) return true      // Leistung je Balken; der lauteste ist 1
         if (-10 * Math.log10(p.average()) > 10) return false
         val v = p.size / 12; var s = 0.0; for (i in p.indices) { if (i >= p.size / 10 && i >= v && p[i] > 0.12 && 10 * Math.log10(p[i] / maxOf(s / v, 1e-4)) > 13) return false; s += p[i]; if (i >= v) s -= p[i - v] }
