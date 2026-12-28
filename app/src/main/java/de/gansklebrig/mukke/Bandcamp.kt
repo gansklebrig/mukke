@@ -10,7 +10,7 @@ import java.io.File
  * die Anfragen selbst macht [BcNetz] (in der App über den eingebauten Browser, mit dessen Anmeldung).
  */
 
-class BcFehler(text: String) : Exception(text)
+open class BcFehler(text: String) : Exception(text)
 
 /** Antwort eines Datei-Downloads: ok = Datei liegt vollständig in ziel; typ = Content-Type; name = Dateiname laut Server. */
 data class BcDatei(val ok: Boolean, val typ: String, val name: String)

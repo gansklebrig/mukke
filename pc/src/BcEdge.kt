@@ -57,17 +57,20 @@ class Browser(private val profil: File) {
     val laeuft: Boolean get() = draht != null && ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
 
     /** Startet neu; ein offener wird vorher geschlossen. [fenster] = sichtbar mit dieser Größe, null = ohne Fenster. */
-    @Synchronized fun starten(url: String, fenster: java.awt.Dimension? = null, dazu: List<String> = emptyList()) { schliessen(); val exe = programm ?: throw BcFehler("Dafür braucht Mukke Microsoft Edge oder Google Chrome"); profil.mkdirs(); val merk = File(profil, "DevToolsActivePort"); merk.delete()
+    @Synchronized fun starten(url: String, fenster: java.awt.Dimension? = null, dazu: List<String> = emptyList()) { for (i in 1..3) try { einmal(url, fenster, dazu); return } catch (e: Startfehler) { if (i == 3) throw e; Ort.echo("Browser kam nicht hoch, Versuch ${i + 1}"); Thread.sleep(1500L * i) } }
+    private class Startfehler : BcFehler("Der Browser für Bandcamp startet nicht")
+    /** Gibt ein noch schließender Browser mit demselben Profil den Start an sich weiter, endet der neue sofort und meldet nie einen Anschluss. */
+    private fun einmal(url: String, fenster: java.awt.Dimension?, dazu: List<String>) { schliessen(); val exe = programm ?: throw BcFehler("Dafür braucht Mukke Microsoft Edge oder Google Chrome"); profil.mkdirs(); val merk = File(profil, "DevToolsActivePort"); merk.delete()
         val b = arrayListOf(exe.path, "--user-data-dir=${profil.path}", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-background-mode", "--disable-component-update", "--disable-features=msImplicitSignin,Translate")
         if (fenster == null) { b += "--headless=new"; b += "--mute-audio"; b += "about:blank" } else { b += "--window-size=${fenster.width},${fenster.height}"; b += "--app=$url" }; b += dazu
         if (System.getProperty("user.name") == "root" && !Ort.windows) b += "--no-sandbox"          // nur im Selbsttest unter Linux
         val q = ProcessBuilder(b).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); q.outputStream.close(); p = q; pid = q.pid(); offene += this; bewachen()
-        try { val ab = System.nanoTime(); var z: List<String>; while (true) { z = try { merk.readText().split('\n') } catch (_: java.io.IOException) { emptyList() }; if (z.size >= 2) break; if (System.nanoTime() - ab > 25_000_000_000) throw BcFehler("Der Browser für Bandcamp startet nicht"); Thread.sleep(40) }
+        try { val ab = System.nanoTime(); var z: List<String>; while (true) { z = try { merk.readText().split('\n') } catch (_: java.io.IOException) { emptyList() }; if (z.size >= 2) break; val ns = System.nanoTime() - ab; if (ns > 20_000_000_000 || !q.isAlive && ns > 6_000_000_000) throw Startfehler(); Thread.sleep(40) }
             // ohne Origin-Kopf: Der Browser nimmt Verbindungen von Webseiten gar nicht erst an, und so muss nichts dafür geöffnet werden
             draht = http.newWebSocketBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).buildAsync(URI("ws://127.0.0.1:${z[0].trim()}${z[1].trim()}"), Ohr()).get(10, TimeUnit.SECONDS)
             // Edge startet sich mitunter selbst neu (etwa ohne Adminrechte): die echte Nummer erfragen
             ((ruf("SystemInfo.getProcessInfo", sitz = null)["processInfo"] as? List<*>)?.firstOrNull { (it as? Map<*, *>)?.get("type") == "browser" } as? Map<*, *>)?.get("id")?.let { x -> val n = (x as Double).toLong(); if (n != pid) { pid = n; bewachen() } }
-            var t = ""; for (i in 0 until 50) { t = seiten().firstOrNull() ?: ""; if (t.isNotEmpty()) break; Thread.sleep(100) }; anheften(t); sichtbar = fenster != null; if (fenster == null) gehe(url) } catch (e: Exception) { schliessen(); throw if (e is BcFehler) e else BcFehler("Der Browser für Bandcamp startet nicht") } }
+            var t = ""; for (i in 0 until 50) { t = seiten().firstOrNull() ?: ""; if (t.isNotEmpty()) break; Thread.sleep(100) }; anheften(t); sichtbar = fenster != null; if (fenster == null) gehe(url) } catch (e: Exception) { schliessen(); throw if (e is BcFehler) e else Startfehler() } }
     /** Ein winziges Programm, das am Ende von Mukke hängt: Reißt die Verbindung ab (auch bei Absturz), beendet es den Browser. */
     private fun bewachen() { wache?.destroyForcibly(); wache = ProcessBuilder(if (Ort.windows) listOf("cmd.exe", "/d", "/c", "set /p x= & taskkill /F /T /PID $pid") else listOf("sh", "-c", "read x; kill $pid")).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
 
