@@ -4,9 +4,9 @@ public class Probe {
   static OutputStream raus; static InputStream rein; static int nr = 0; static Process p; static BlockingQueue<String> da = new LinkedBlockingQueue<>();
   static String s(String x) { return "\"" + x.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n") + "\""; }
   static void start(String exe, String profil, String... mehr) throws Exception {
-    List<String> a = new ArrayList<>(List.of("--user-data-dir=" + profil, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check")); a.addAll(List.of(mehr));
+    List<String> a = new ArrayList<>(List.of("--user-data-dir=" + profil, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--do-not-de-elevate")); a.addAll(List.of(mehr));
     ProcessBuilder b;
-    if (WIN) { StringBuilder z = new StringBuilder("\"" + exe + "\""); for (String x : a) z.append(" \"").append(x).append("\""); b = new ProcessBuilder("cmd.exe", "/d", "/s", "/c", "\"" + z + " 3<&0 4>&1 <nul >nul 2>nul\""); }
+    if (WIN) { StringBuilder z = new StringBuilder("\"" + exe + "\""); for (String x : a) z.append(" \"").append(x).append("\""); b = new ProcessBuilder("cmd.exe", "/d", "/s", "/c", "\"" + z + " 3<&0 4>&1 <nul >nul 2>fehler.txt\""); }
     else { List<String> l = new ArrayList<>(List.of("sh", "-c", "exec \"$0\" \"$@\" 3<&0 4>&1 </dev/null >/dev/null 2>&1", exe)); l.addAll(a); b = new ProcessBuilder(l); }
     p = b.start(); raus = p.getOutputStream(); rein = p.getInputStream();
     Thread t = new Thread(() -> { try { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] c = new byte[65536]; int n; while ((n = rein.read(c)) > 0) for (int i = 0; i < n; i++) if (c[i] == 0) { da.add(o.toString("UTF-8")); o.reset(); } else o.write(c[i]); } catch (IOException e) { System.out.println("Leser: " + e); } da.add("ENDE"); }); t.setDaemon(true); t.start();

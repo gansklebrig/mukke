@@ -21,7 +21,10 @@ jobs:
       - name: Probe
         run: |
           E="C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+          printf 'import os,sys\nr=[]\nfor f in (3,4):\n  try: os.fstat(f); r.append(f)\n  except OSError as e: r.append(str(e))\nopen("fd.txt","w").write(str(r))\n' > fd.py
+          echo hallo | cmd //d //c "python fd.py 3<&0 4>&1 <nul >nul"; cat fd.txt; echo
           java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 tools/probe/Probe.java "$E" "$RUNNER_TEMP\\Mein Profil" https://bandcamp.com || true
+          head -c 3000 fehler.txt || true
           echo ==== Absturz
           java -Dstdout.encoding=UTF-8 tools/probe/Probe.java "$E" "$RUNNER_TEMP\\Profil zwei" https://bandcamp.com sterben || true
           sleep 4; powershell -c "Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\" | Where-Object { \$_.CommandLine -like '*Profil zwei*' } | Measure-Object | % Count"
