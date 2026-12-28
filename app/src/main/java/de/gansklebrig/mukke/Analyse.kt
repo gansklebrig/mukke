@@ -32,14 +32,15 @@ data class Angaben(
     override fun hashCode() = System.identityHashCode(this)
 }
 
-const val ANALYSE_STAND = 1
+/** 2 = Tempo von 38 bis 325 BPM und Klangfarbe. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
+const val ANALYSE_STAND = 2
 private const val HUELLE_HZ = 1000
 private const val SCHRITT = RATE / HUELLE_HZ
 private const val KANTE_S = 45
 private const val MITTE_S = 90
 
 /** Nimmt das ganze Stück häppchenweise (48 kHz Stereo) entgegen und wertet es am Schluss aus. */
-class Analyse(dauerMs: Long) {
+class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis()) {
     private val vorn = ShortArray(KANTE_S * RATE); private var vornN = 0
     private val hinten = ShortArray(KANTE_S * RATE); private var hintenN = 0L
     private val mitteAb = max(0L, dauerMs * RATE / 1000 / 2 - MITTE_S * RATE / 2)
@@ -77,12 +78,15 @@ class Analyse(dauerMs: Long) {
         fun glatt(i: Int): Float { var s = 0f; var c = 0; for (k in max(0, i - 5)..min(p.size - 1, i + 5)) { s += p[k]; c++ }; return s / c }
         var ein = anfang; while (ein < ende && glatt(ein) < schwelle) ein++
         var aus = ende; while (aus > anfang && glatt(aus) < schwelle) aus--
-        val ganz = analysieren(mitte, mitteN, mitteAb)
         val h = if (hintenN < hinten.size) hinten.copyOf(hintenN.toInt()) else { val o = (hintenN % hinten.size).toInt(); hinten.copyOfRange(o, hinten.size) + hinten.copyOfRange(0, o) }
-        val rv = analysieren(vorn, vornN, 0); val rh = analysieren(h, h.size, frames - h.size)
+        val tm = Tempo(mitte, mitteN); val tv = Tempo(vorn, vornN); val th = Tempo(h, h.size); val bpm = tempoWaehlen(tm, listOf(tv, th), hinweis)
+        val ganz = if (bpm > 0) schlaege(mitte, mitteN, mitteAb, bpm).let { if (it.bpm > 0) it else Raster(bpm, 0.0) } else Raster(0f, 0.0)
+        // Ohne erkannten Beat fragt noch das strengere alte Verfahren: Zum Einschlafen darf nichts mit Puls durchrutschen (Stile.ruhig)
+        fun rand(m: ShortArray, k: Int, ab: Long) = if (ganz.bpm > 0) schlaege(m, k, ab, ganz.bpm) else analysieren(m, k, ab)
+        val rv = rand(vorn, vornN, 0); val rh = rand(h, h.size, frames - h.size).let { if (it.bpm > 0 || ganz.bpm > 0) it else analysieren(mitte, mitteN, mitteAb) }
         val cm = chroma(mitte, mitteN)
         return Angaben(
-            bpm = if (ganz.bpm > 0) ganz.bpm else if (rv.bpm > 0) rv.bpm else rh.bpm,
+            bpm = ganz.bpm,
             klang = Klangfarbe.messen(mitte, mitteN, cm),
             tonart = tonart(cm).ifEmpty { tonart(vorn, vornN) },
             lufs = laut.lufs(), anfang = anfang * 50, ende = min(dauer, (ende + 1) * 50),
@@ -107,14 +111,6 @@ class Analyse(dauerMs: Long) {
             ((s / hoch).pow(0.8f) * 127).toInt().coerceIn(2, 127).toByte()
         }
     }
-}
-
-/** Nachträglich nur die Klangfarbe: braucht statt des ganzen Stücks nur die Mitte. Misst dasselbe wie [Analyse]. */
-class Nachhoeren(dauerMs: Long) {
-    val ab = max(0L, dauerMs * RATE / 1000 / 2 - MITTE_S * RATE / 2); private val mono = ShortArray(MITTE_S * RATE); private var n = 0
-    /** false = genug gehört. */
-    fun dazu(b: FloatArray, k: Int): Boolean { for (i in 0 until k) { if (n >= mono.size) return false; mono[n++] = ((b[2 * i] + b[2 * i + 1]) * 0.5f * 32767f).coerceIn(-32768f, 32767f).toInt().toShort() }; return n < mono.size }
-    fun fertig(): ByteArray = Klangfarbe.messen(mono, n, chroma(mono, n))
 }
 
 /** Lautheit nach EBU R128 / BS.1770 (K-Filter, Blöcke von 400 ms, zwei Schwellen). */
@@ -153,13 +149,15 @@ class Lautheit {
  * Sucht Tempo und Beat (Verfahren aus dem Taschen-DJ, dort erprobt): Tiefen → Hüllkurve → Anstiege → Autokorrelation
  * (70–180 BPM), Feinsuche, dann die Phase. [mono] 48 kHz, beginnt bei Frame [ab] des Stücks.
  */
+/** Tempo ist bekannt: genau nachmessen und die Lage der Schläge finden. 0 = hier nicht deutlich genug, um darauf zu mischen. */
+fun schlaege(mono: ShortArray, frames: Int, ab: Long, bpm: Float): Raster { for (band in 0..2) analysieren(mono, frames, ab, band, bpm).let { if (it.bpm > 0) return it }; return Raster(0f, 0.0) }
 fun analysieren(mono: ShortArray, frames: Int, ab: Long): Raster {
     // Bassdrum im Tiefen zuerst; liegt dort eine Fläche oder ein Dauerbass drüber, helfen die ganz tiefen oder die hellen Schläge
     for (band in 0..2) analysieren(mono, frames, ab, band).let { if (it.bpm > 0) return it }
     return Raster(0f, 0.0)
 }
 
-private fun analysieren(mono: ShortArray, frames: Int, ab: Long, band: Int): Raster {
+private fun analysieren(mono: ShortArray, frames: Int, ab: Long, band: Int, bekannt: Float = 0f): Raster {
     val keins = Raster(0f, 0.0)
     if (frames < RATE * 6) return keins
     val n = frames / SCHRITT
@@ -185,22 +183,22 @@ private fun analysieren(mono: ShortArray, frames: Int, ab: Long, band: Int): Ras
     val mittel = (summe / n).toFloat()
     val o = FloatArray(n) { anstieg[it] - mittel }
     fun korr(lag: Int): Double { var s = 0.0; for (j in 0 until n - lag) s += o[j] * o[j + lag]; return s / (n - lag) }
-    val lagMin = (60.0 * HUELLE_HZ / 180).toInt()
-    val lagMax = (60.0 * HUELLE_HZ / 70).toInt() + 1
+    val lagMin = if (bekannt > 0) (60.0 * HUELLE_HZ / bekannt * 0.993).toInt() else (60.0 * HUELLE_HZ / 180).toInt()
+    val lagMax = if (bekannt > 0) (60.0 * HUELLE_HZ / bekannt * 1.007).toInt() + 1 else (60.0 * HUELLE_HZ / 70).toInt() + 1
     if (lagMax * 4 >= n) return keins
     val werte = DoubleArray(lagMax + 2)
     for (lag in lagMin..lagMax + 1) werte[lag] = korr(lag)
     var bester = lagMin
     for (lag in lagMin..lagMax) if (werte[lag] > werte[bester]) bester = lag
     val halb = (bester / 2.0).roundToInt()
-    if (halb >= lagMin + 2) {
+    if (bekannt <= 0 && halb >= lagMin + 2) {
         var h = halb
         for (k in halb - 2..halb + 2) if (werte[k] > werte[h]) h = k
         if (werte[h] >= (if (60.0 * HUELLE_HZ / bester < 90) 0.6 else 0.9) * werte[bester]) bester = h       // unter 90 BPM ist es oft das halbe Tempo
     }
     val sortiert = (lagMin..lagMax).map { werte[it] }.sorted()
     val null0 = korr(0)
-    if (null0 <= 0 || (werte[bester] - sortiert[sortiert.size / 2]) / null0 < 0.15) return keins
+    if (null0 <= 0 || bekannt > 0 && werte[bester] / null0 < 0.08 || bekannt <= 0 && (werte[bester] - sortiert[sortiert.size / 2]) / null0 < 0.15) return keins
     var periode = bester.toDouble(); var guete = -1.0
     var p = bester - 1.0
     while (p <= bester + 1.0) { val q = kamm(o, p); if (q > guete) { guete = q; periode = p }; p += 0.02 }

@@ -191,8 +191,8 @@ object Bib : AbBestand {
     // Eine Datei, an die nur angehängt wird, statt einer je Lied: schnell gelesen, und ein Absturz kostet höchstens die letzte Zeile
     private fun marke(t: Titel) = Integer.toHexString((t.id + t.pfad).hashCode()) + java.lang.Long.toHexString(t.dauerMs)
     private val nachMarke = ConcurrentHashMap<String, Angaben>()
-    private fun zeile(a: Angaben) = listOf(ANALYSE_STAND, a.bpm, a.tonart, a.lufs, a.anfang, a.ende, a.einklang, a.ausklang, a.bpmVorn, a.beatVorn, a.bpmHinten, a.beatHinten, a.dauer, java.util.Base64.getEncoder().encodeToString(a.welle)).joinToString("\t")
-    private fun ausZeile(z: List<String>): Angaben? = if (z.size != 14 || z[0].toIntOrNull() != ANALYSE_STAND) null else Angaben(z[1].toFloat(), z[2], z[3].toFloat(), z[4].toInt(), z[5].toInt(), z[6].toInt(), z[7].toInt(), z[8].toFloat(), z[9].toInt(), z[10].toFloat(), z[11].toInt(), z[12].toInt(), java.util.Base64.getDecoder().decode(z[13]))
+    private fun zeile(a: Angaben) = listOf(a.stand, a.bpm, a.tonart, a.lufs, a.anfang, a.ende, a.einklang, a.ausklang, a.bpmVorn, a.beatVorn, a.bpmHinten, a.beatHinten, a.dauer, java.util.Base64.getEncoder().encodeToString(a.welle)).joinToString("\t")
+    private fun ausZeile(z: List<String>): Angaben? = if (z.size != 14 || (z[0].toIntOrNull() ?: 0) !in 1..ANALYSE_STAND) null else Angaben(z[1].toFloat(), z[2], z[3].toFloat(), z[4].toInt(), z[5].toInt(), z[6].toInt(), z[7].toInt(), z[8].toFloat(), z[9].toInt(), z[10].toFloat(), z[11].toInt(), z[12].toInt(), java.util.Base64.getDecoder().decode(z[13]), z[0].toInt())
     private fun klangLaden(): Map<String, ByteArray> { val o = HashMap<String, ByteArray>(); var n = 0; if (klang.isFile) klang.forEachLine { l -> n++; try { o[l.substringBefore('\t')] = java.util.Base64.getDecoder().decode(l.substringAfter('\t')) } catch (_: Exception) { } }
         if (n > o.size * 2 + 500) Ort.schreiben(klang, o.entries.joinToString("") { klangZeile(it.key, it.value) }); return o }
     private fun klangZeile(m: String, k: ByteArray) = m + "\t" + java.util.Base64.getEncoder().encodeToString(k) + "\n"
@@ -204,8 +204,6 @@ object Bib : AbBestand {
     fun angaben(id: String): Angaben? = angaben[id] ?: if (id in ohneAngaben) null else angabenLesen(id).also { if (it == null) ohneAngaben += id }
     private fun angabenLesen(id: String): Angaben? = titel[id]?.let { t -> (nachMarke[marke(t)] ?: if (t.quelle == Quelle.BANDCAMP) zwilling(t)?.let { nachMarke[marke(it)] } else null)?.also { angaben[id] = it } }
     fun angabenSetzen(t: Titel, a: Angaben) { angaben[t.id] = a; ohneAngaben -= t.id; nachMarke[marke(t)] = a; synchronized(nachMarke) { analyse.appendText(marke(t) + "\t" + zeile(a) + "\n"); if (a.klang.isNotEmpty()) klang.appendText(klangZeile(marke(t), a.klang)) }; melden() }
-    /** Nur die Klangfarbe nachtragen. */
-    fun klangSetzen(t: Titel, k: ByteArray) { val a = (angaben(t.id) ?: return).copy(klang = k); angaben[t.id] = a; nachMarke[marke(t)] = a; synchronized(nachMarke) { klang.appendText(klangZeile(marke(t), k)) } }
 
     // ---- Genre-Knöpfe (gleiche Regeln wie auf dem Handy) ----
     private fun frage(t: Titel) = StilFrage(marken(t), t.name, angaben[t.id])

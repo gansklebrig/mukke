@@ -18,6 +18,7 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     if (t.wort && entfernen == null) { folgenMenue(a, t); return }
     val b = Blatt(a, t.name, listOf(t.kuenstler, t.album).filter { it.isNotEmpty() }.joinToString(" · ")); val fav = a.bib.istFavorit(t)
     if (!t.wort) b.zeile(R.drawable.i_wuerfel, "30 ähnliche Lieder spielen", "spontane Liste mit diesem Lied als Anfang") { aehnlicheSpielen(a, t) }
+    if (!t.wort) a.bib.angaben(t.id)?.takeIf { it.bpm > 0 }?.let { x -> b.zeile(R.drawable.i_uhr, "Tempo stimmt nicht", "erkannt: ${Math.round(x.bpm)} BPM") { tempoBlatt(a, t) } }
     b.zeile(R.drawable.i_play, "Als Nächstes spielen") { a.sp.alsNaechstes(listOf(t)) }.zeile(R.drawable.i_schlange, "Ans Ende der Warteschlange") { a.sp.ansEnde(listOf(t)) }.zeile(if (fav) R.drawable.i_herz_voll else R.drawable.i_herz, if (fav) "Aus Favoriten entfernen" else "Zu Favoriten", an = fav) { a.bib.favorit(t); a.sp.hinweis(if (fav) "Kein Favorit mehr" else "Ist jetzt ein Favorit") { a.bib.favorit(t, fav) } }.zeile(R.drawable.i_plus, "Zu Playlist hinzufügen") { inListe(a, listOf(t)) }
     if (!a.bib.istOffline(t)) b.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (t.quelle == Quelle.BANDCAMP) "lädt das Album in guter Qualität und behält diesen Titel" else "") { App.lader.titel(listOf(t)); a.sp.hinweis("Wird geladen") }
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } ?: a.sp.hinweis("Zu diesem Titel gibt es kein Album") }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
@@ -256,3 +257,8 @@ object Sicherung {
             for ((k, x) in gut) when (x) { is Boolean -> p.putBoolean(k, x); is Int -> p.putInt(k, x); is String -> p.putString(k, x) }; p.apply() }
         App.echo("Sicherung eingespielt $n"); return "Eingespielt: $n Playlists und die Favoriten" + if (passwort) ". Dein Server ist ein anderer – bitte das Passwort neu eingeben" else "" }
 }
+
+/** Erkanntes Tempo berichtigen: Meist liegt es genau um die Hälfte, das Doppelte oder ein Drittel daneben. */
+fun tempoBlatt(a: MainActivity, t: Titel) { val x = a.bib.angaben(t.id) ?: return; if (x.bpm <= 0) return; val b = Blatt(a, "Tempo", "${t.name}: erkannt sind ${Math.round(x.bpm)} BPM. Was stimmt?")
+    for ((n, f) in tempoAuswahl(x)) b.zeile(R.drawable.i_uhr, "${Math.round(x.bpm * f)} BPM", n) { a.bib.angabenSetzen(t.id, tempoMal(x, f)); a.sp.angabenDa(t); a.sp.melden(); a.sp.hinweis("„${t.name}“: ${Math.round(x.bpm * f)} BPM") { a.bib.angabenSetzen(t.id, x); a.sp.angabenDa(t); a.sp.melden() } }
+    b.zeigen() }

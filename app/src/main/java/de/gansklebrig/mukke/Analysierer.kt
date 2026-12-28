@@ -29,8 +29,8 @@ class Analysierer {
     /** Diese Titel nebenbei vor allen anderen anhören: aus ihnen wurde eben gewürfelt. */
     @Volatile private var vorn: List<Titel> = emptyList()
     fun zuerst(l: List<Titel>) { vorn = l.filter { it.quelle == Quelle.LOKAL && !kennt(it) }; if (vorn.isNotEmpty()) anstossen() }
-    /** Alles bekannt, auch die Klangfarbe? Titel, die eine ältere Fassung angehört hat, brauchen nur diese noch. */
-    private fun kennt(t: Titel) = App.bib.angaben(t.id)?.klang?.isNotEmpty() == true
+    /** Mit der jetzigen Fassung angehört? Was eine ältere wusste, gilt weiter, bis der Titel wieder dran war. */
+    private fun kennt(t: Titel) = (App.bib.angaben(t.id)?.stand ?: 0) >= ANALYSE_STAND
     fun vorziehen(t: Titel) { if (t.wort || kennt(t)) return; synchronized(riegel) { dringend.removeAll { it.id == t.id }; dringend.addFirst(t); pech.remove(t.id); while (dringend.size > 8) dringend.removeLast(); los() } }
     fun anstossen() = synchronized(riegel) { lesen(); wunsch.addAll(wartet); wartet.clear(); los() }
     private fun los() { if (faden?.isAlive != true) faden = Thread({ lauf() }, "mukke-analyse").apply { isDaemon = true; start() } else riegel.notifyAll() }
@@ -97,16 +97,15 @@ class Analysierer {
             }
             val t = n.t
             if (kennt(t)) continue
-            val alt = App.bib.angaben(t.id)
             jetzt = t.name; if (!n.eilt) { val rest = gewuenscht + (if (App.einst.allesAnalysieren) offen() else 1).coerceAtLeast(1); Taetigkeit.setze("analyse", "Hört Lieder an: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()) }
             val q = try { quelle(t) ?: (if (n.wunsch) holen(t) else null) } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse holen ${t.name}", e); null }
             if (q == null) continue                             // Netz-Titel kommt wieder, sobald er vollständig da ist
             try {
-                val a = if (alt == null) Analyse(t.dauerMs) else null; val nach = Nachhoeren(alt?.dauer?.toLong() ?: 0); var abbruch = false
-                dekodieren(q, if (alt == null) 0 else nach.ab, { !abbruch }) { b, k -> var mehr = true; if (a != null) a.dazu(b, k) else mehr = nach.dazu(b, k); if (!n.eilt) { if (synchronized(riegel) { dringend.isNotEmpty() }) abbruch = true else if (App.spieler.spielt) Thread.sleep(4) }; mehr }
+                val a = Analyse(t.dauerMs, TempoHinweis.aus(t.name, App.bib.schlagworte(t))); var abbruch = false
+                dekodieren(q, 0, { !abbruch }) { b, k -> a.dazu(b, k); if (!n.eilt) { if (synchronized(riegel) { dringend.isNotEmpty() }) abbruch = true else if (App.spieler.spielt) Thread.sleep(4) }; true }
                 if (abbruch) { if (n.wunsch) synchronized(riegel) { wunsch.addFirst(t) }; continue }
-                val r = if (alt != null) alt.copy(klang = nach.fertig()) else a!!.fertig(); if (!n.eilt) erledigt++
-                App.bib.angabenSetzen(t.id, r); App.echo((if (alt != null) "Klangfarbe" else "Analyse") + " ${t.name} bpm=${"%.1f".format(java.util.Locale.US, r.bpm)} ton=${r.tonart} lufs=${"%.1f".format(java.util.Locale.US, r.lufs)} ende=${r.ende} ausklang=${r.ausklang} farbe=${r.klang.size}")
+                val r = a.fertig(); if (!n.eilt) erledigt++
+                App.bib.angabenSetzen(t.id, r); App.echo("Analyse ${t.name} bpm=${"%.1f".format(java.util.Locale.US, r.bpm)} ton=${r.tonart} lufs=${"%.1f".format(java.util.Locale.US, r.lufs)} ende=${r.ende} ausklang=${r.ausklang} farbe=${r.klang.size}")
                 if (n.eilt) App.haupt.post { App.spieler.angabenDa(t) }
             } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse ${t.name}", e) }
             if (!n.eilt) try { Thread.sleep(150) } catch (_: InterruptedException) { return }

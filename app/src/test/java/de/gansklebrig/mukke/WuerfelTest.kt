@@ -30,7 +30,7 @@ class WuerfelTest {
         val m = Klangfarbe.Mass(emptyList()); val o = k.map { m.ort(it.klang)!! }; var fremd = 0f; var fz = 0; var gleich = 0f; var gz = 0
         for (i in o.indices) { val j = o.indices.filter { it != i }.minByOrNull { Klangfarbe.abstand(o[i], o[it]) }!!; assertEquals("nächster zu ${l[i].first} ${l[i].second} ist ${l[j].first} ${l[j].second}", l[i].first, l[j].first); for (x in 0 until i) { val d = Klangfarbe.abstand(o[i], o[x]); if (l[i].first == l[x].first) { gleich += d; gz++ } else { fremd += d; fz++ } } }
         println("  Abstand gleiche Art ${gleich / gz}, fremde ${fremd / fz}"); assertTrue(gleich / gz * 2 < fremd / fz)
-        val n = Nachhoeren(24_000); n.dazu(l[5].third, l[5].third.size / 2); assertEquals("Nachhören misst dasselbe", k[5].klang.toList(), n.fertig().toList()); assertEquals(1, hoeren(FloatArray(RATE * 2)).klang.size.coerceAtMost(1)) }
+        assertEquals(1, hoeren(FloatArray(RATE * 2)).klang.size.coerceAtMost(1)) }
 
     // ---- Eine Sammlung, in der jedes Genre mehrere Stimmungen hat; die Alben tragen nur das Genre als Schlagwort ----
     private val zu = java.util.Random(7); private val TOENE = arrayOf("Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m", "Fm", "Cm", "Gm", "Dm")

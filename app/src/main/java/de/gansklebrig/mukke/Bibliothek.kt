@@ -101,6 +101,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         stilMap = o; stilVon = von; stilZeit = j; return o
     }
     private fun stilFrage(t: Titel) = StilFrage((stilMarken[t.albumId] ?: emptyList()) + t.genre, t.name, angaben(t.id))
+    /** Alles, was über die Musikrichtung eines Titels bekannt ist (Hintergrund). */
+    fun schlagworte(t: Titel): List<String> { stile(); return ((stilMarken[t.albumId] ?: emptyList()) + t.genre).filter { it.isNotEmpty() } }
     /** Beim nächsten Fragen neu zuordnen: Inzwischen kann mehr angehört sein. */
     @Synchronized fun stileFrisch() { stilZeit = -600_000L }
     /** Zum Einschlafen kommt nur Angehörtes. Gibt es davon wenig, hört Mukke zuerst an, was nach den Schlagworten passen könnte. */
