@@ -98,7 +98,7 @@ fun bandcampLink(s: String): Boolean = try { java.net.URI(s.trim()).let { it.sch
 fun nurSicher(url: String) { if (!url.startsWith("https://") && !imHeimnetz(url)) throw QuellFehler("Unverschlüsselt geht nur im Heimnetz – bitte eine Adresse mit https:// nehmen") }
 
 /** Gleiche Platten aus verschiedenen Quellen zusammenlegen; die Fassung mit der besten Quelle steht vorn. */
-fun zusammenlegen(alben: List<Album>): List<Platte> = alben.groupBy { it.schluessel }.values.map { l ->
+fun zusammenlegen(alben: List<Album>, schluessel: (Album) -> String = { it.schluessel }): List<Platte> = alben.groupBy(schluessel).values.map { l ->
     val s = l.sortedBy { it.quelle.ordinal }; Platte(s[0], s)
 }
 

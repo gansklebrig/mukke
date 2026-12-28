@@ -109,7 +109,8 @@ object Bib : AbBestand {
     /** Bei Bandcamp hat sich etwas geändert (nie auf dem Oberflächen-Faden, wenn die Sammlung groß ist). */
     fun bandcampNeu() { ordnen(); melden() }
     /** Die eigene Datei zu einem gestreamten Titel, wenn es sie gibt. */
-    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else mehrfach[t.schluessel]?.firstOrNull { it.quelle == Quelle.LOKAL && (t.dauerMs == 0L || it.dauerMs == 0L || Math.abs(it.dauerMs - t.dauerMs) < 4000) }
+    @Volatile private var dateiZu: Map<String, Titel> = emptyMap(); @Volatile private var kaufZu: Map<String, List<String>> = emptyMap(); @Volatile private var hauptZu: Map<String, String> = emptyMap()
+    fun zwilling(t: Titel): Titel? = if (t.quelle == Quelle.LOKAL) t else dateiZu[t.id] ?: mehrfach[t.schluessel]?.firstOrNull { it.quelle == Quelle.LOKAL && (t.dauerMs == 0L || it.dauerMs == 0L || Math.abs(it.dauerMs - t.dauerMs) < 4000) }
     /** Cover von Bandcamp für eine Platte, die als Datei keins hat. */
     fun ersatzCover(album: String) = coverJe[album] ?: ""
     @Volatile private var coverJe: Map<String, String> = emptyMap()
@@ -117,7 +118,10 @@ object Bib : AbBestand {
     /** Schlagworte eines Titels: die seines Bandcamp-Albums, auch wenn die Datei auf der Platte liegt. */
     fun marken(t: Titel): List<String> = markenJe[t.albumId] ?: listOf(t.genre).filter { it.isNotEmpty() }
     @Synchronized private fun ordnen() { val bc = Bc.titel(); val l = bc + lokal.values; ohneAngaben.clear(); mehrfach = if (bc.isEmpty()) emptyMap() else l.groupBy { it.schluessel }.filterValues { it.size > 1 }; titel = l.associateBy { it.id }; musik = (if (bc.isEmpty()) l else ohneDoppelte(l).filter { !Bc.istPlatz(it) }); jeAlbum = l.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }; nachSchluessel = l.associate { Pair(it.schluessel, it.id) }
-        val pl = zusammenlegen(albenAus(lokal.values.toList(), emptyMap()) + Bc.alben.values); albumSchluessel = pl.mapTo(HashSet()) { it.haupt.schluessel }; markenJe = if (bc.isEmpty()) emptyMap() else HashMap<String, List<String>>().apply { val m = bcOhneOrte(Bc.alleMarken()); for (p in pl) { val w = p.alle.flatMap { m[it.id] ?: emptyList() }; if (w.isNotEmpty()) for (a in p.alle) put(a.id, (w + a.genre).filter { it.isNotEmpty() }.distinct()) } }
+        // eigene Dateien und Käufe zusammenführen, auch wenn die Namen nicht genau gleich sind
+        val eigene = albenAus(lokal.values.toList(), emptyMap()); val paar = if (Bc.alben.isEmpty()) emptyMap() else Paarung.alben(eigene, Bc.alben.values.toList()) { a -> (jeAlbum[a.id] ?: emptyList()).filter { !Bc.istPlatz(it) } }
+        val dz = HashMap<String, Titel>(); for ((k, e) in paar.entries.groupBy({ it.value }, { it.key })) dz += Paarung.titel(e.flatMap { jeAlbum[it] ?: emptyList() }, (jeAlbum[k] ?: emptyList()).filter { !Bc.istPlatz(it) }); dateiZu = dz; kaufZu = dz.entries.groupBy({ it.value.id }, { it.key }); if (dz.isNotEmpty()) musik = musik.filter { it.id !in dz }
+        val pl = zusammenlegen(eigene + Bc.alben.values) { a -> paar[a.id]?.let { Bc.alben[it]?.schluessel } ?: a.schluessel }; hauptZu = pl.filter { it.alle.size > 1 }.flatMap { p -> p.alle.map { it.schluessel to p.haupt.schluessel } }.toMap(); albumSchluessel = pl.mapTo(HashSet()) { it.haupt.schluessel }; markenJe = if (bc.isEmpty()) emptyMap() else HashMap<String, List<String>>().apply { val m = bcOhneOrte(Bc.alleMarken()); for (p in pl) { val w = p.alle.flatMap { m[it.id] ?: emptyList() }; if (w.isNotEmpty()) for (a in p.alle) put(a.id, (w + a.genre).filter { it.isNotEmpty() }.distinct()) } }
         coverJe = pl.filter { it.alle.size > 1 }.flatMap { p -> val c = p.alle.firstOrNull { it.cover.startsWith("http") }?.cover; if (c == null) emptyList() else p.alle.map { it.id to c } }.toMap(); alben = pl.sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr }, { it.haupt.name.lowercase() })) }
     /** Auch Podcast-Folgen und Hörbuch-Kapitel, die zwischen der Musik nie auftauchen. */
     fun wo(id: String): Titel? = titel[id] ?: Wort.titel(id)
@@ -158,12 +162,15 @@ object Bib : AbBestand {
 
     // ---- Herzen, Playlists … (Oberflächen-Faden) ----
     // Dasselbe Lied als Datei und bei Bandcamp hat ein gemeinsames Herz
-    fun istHerz(t: Titel) = herz.containsKey(t.id) || mehrfach[t.schluessel]?.any { herz.containsKey(it.id) } == true
-    fun herzen(t: Titel, an: Boolean = !istHerz(t)) { if (an) herz[t.id] = System.currentTimeMillis() else for (x in herz.keys.toList()) if (x == t.id || titel[x]?.schluessel == t.schluessel) herz.remove(x); sichern() }
+    private fun gleiche(id: String): List<String> = (kaufZu[id] ?: emptyList()) + listOfNotNull(dateiZu[id]?.id)
+    fun istHerz(t: Titel) = herz.containsKey(t.id) || gleiche(t.id).any { herz.containsKey(it) } || mehrfach[t.schluessel]?.any { herz.containsKey(it.id) } == true
+    fun herzen(t: Titel, an: Boolean = !istHerz(t)) { if (an) herz[t.id] = System.currentTimeMillis() else for (x in herz.keys.toList()) if (x == t.id || titel[x]?.schluessel == t.schluessel || x in gleiche(t.id)) herz.remove(x); sichern() }
     fun herzTitel() = herz.entries.sortedByDescending { it.value }.mapNotNull { titel[it.key]?.let { t -> zwilling(t) ?: t } }.distinctBy { it.id }
-    fun istHerzAlbum(p: Platte) = herzAlbum.containsKey(p.haupt.schluessel)
-    fun herzen(p: Platte) { val k = p.haupt.schluessel; if (herzAlbum.remove(k) == null) herzAlbum[k] = System.currentTimeMillis(); sichern() }
-    fun herzAlben(): List<Platte> { val nach = alben.associateBy { it.haupt.schluessel }; return herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { nach[it.key] } }
+    fun istHerzAlbum(p: Platte) = p.alle.any { herzAlbum.containsKey(it.schluessel) }
+    fun herzen(p: Platte) { if (istHerzAlbum(p)) p.alle.forEach { herzAlbum.remove(it.schluessel) } else herzAlbum[p.haupt.schluessel] = System.currentTimeMillis(); sichern() }
+    /** Ist ein Kauf schon (fast) ganz als Datei da? */
+    fun kaufDa(id: String): Boolean { val p = alben.firstOrNull { x -> x.alle.any { it.id == id } } ?: return false; val eigen = p.alle.filter { it.quelle == Quelle.LOKAL }.sumOf { jeAlbum[it.id]?.size ?: 0 }; val kauf = (jeAlbum[id] ?: emptyList()).count { !Bc.istPlatz(it) }; return eigen > 0 && (kauf == 0 || eigen >= kauf * 0.9) }
+    fun herzAlben(): List<Platte> { val nach = alben.associateBy { it.haupt.schluessel }; return herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { nach[it.key] ?: nach[hauptZu[it.key]] }.distinct() }
     /** Eigene, danach die von Bandcamp (negative Nummer; ändern lassen sie sich nur dort). */
     val playlists: List<Playliste> get() = pl.values.sortedByDescending { it.id } + Bc.listen; val eigene: List<Playliste> get() = pl.values.sortedByDescending { it.id }
     fun playlist(nr: Long) = pl[nr] ?: if (nr < 0) Bc.listen.firstOrNull { it.id == nr } else null; fun sichtbar(p: Playliste) = p.titel.mapNotNull { titel[it] }

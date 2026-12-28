@@ -18,6 +18,11 @@ class BuchUndStilTest {
         assertTrue("Bands" in s("Post-Rock")); assertTrue("Instrumentals" in s("Post-Rock")); assertTrue("Bands" !in s("psychedelic rock", "techno")); assertTrue("Instrumentals" in s("rap", name = "Beat (Instrumental)")); assertTrue(s().isEmpty()); assertTrue(s("").isEmpty())
         assertEquals(setOf("Sleep"), Stile.zuordnen(StilFrage(listOf("techno"), "x", null), mapOf("Sleep" to true, "Tekk" to false))); assertTrue(Stile.zuordnen(StilFrage(listOf("tekk"), "x", null), mapOf("Tekk" to false)).isEmpty())
     }
+    @Test fun schlafenOhneBeat() {
+        for (g in listOf("downtempo", "chillhop", "trip hop", "psybient", "lo-fi", "dub", "minimal", "house")) { assertTrue(g, "Sleep" !in s("ambient", g)); assertTrue(g, "Sleep" !in s("ambient", g, lufs = -22f)) }
+        assertTrue("Puls zu hören", "Sleep" !in s("ambient", bpm = 100f, lufs = -18f)); assertTrue("leise, aber tanzbar", "Sleep" !in s("ambient", bpm = 124f, lufs = -24f)); assertTrue("ohne Puls", "Sleep" in s("ambient", "electronic", lufs = -18f)); assertTrue("Beat erst am Ende", "Sleep" !in Stile.zuordnen(StilFrage(listOf("ambient"), "x", Angaben(bpmHinten = 120f, lufs = -16f))))
+        assertTrue("noch nicht angehört und unklar", "Sleep" !in s("ambient", "electronic")); assertTrue("Sleep" !in s("chill")); assertTrue("Sleep" in s("chill", lufs = -17f)); assertTrue("eindeutig", "Sleep" in s("drone", "electronic"))
+    }
     @Test fun flowGemischt() {
         val l = (1..200).map { t("h$it") } + (1..12).map { t("d$it") } + (1..12).map { t("b$it") }; val f = { x: Titel -> StilFrage(listOf(when (x.id[0]) { 'h' -> "hip hop"; 'd' -> "dubstep"; else -> "breakbeat" }), x.name, null) }
         val m = Stile.ziehen(Stile.von("Flow")!!, l, f, 36, java.util.Random(1)); assertEquals(36, m.size); assertEquals(listOf(12, 12, 12), listOf('h', 'd', 'b').map { c -> m.count { it.id[0] == c } }); assertEquals(36, m.distinct().size); assertTrue(m != Stile.ziehen(Stile.von("Flow")!!, l, f, 36, java.util.Random(2)))
