@@ -76,7 +76,7 @@ fun Fenster.vollbild() { val w = JFrame("Mukke"); w.isUndecorated = true; w.back
 
 /** Sucht Passendes in der eigenen Sammlung; gemerkt, bis sich der Bestand ändert. */
 object Vorschlaege { private var von: Any? = null; private var a: Aehnlich? = null
-    @Synchronized private fun rechner(): Aehnlich { if (von !== Bib.titel) { a = null; von = Bib.titel }; return a ?: Aehnlich(Bib.titel.values.toList(), { emptyList() }, { Bib.angaben(it) }, verlauf = Bib.verlauf).also { a = it } }
+    @Synchronized private fun rechner(): Aehnlich { if (von !== Bib.titel) { a = null; von = Bib.titel }; return a ?: Aehnlich(Bib.musik, { Bib.marken(it) }, { Bib.angaben(it) }, verlauf = Bib.verlauf).also { a = it } }
     fun zu(t: Titel, ms: Long = 2 * 3600_000L): List<Titel> = rechner().strecke(listOf(t), emptyList(), ms, t, Bib.playlists, Bib.herzTitel().mapTo(HashSet()) { it.id }).filter { it.id != t.id }.take(40)
     /** Eine Stunde, die zu einer ganzen Playlist passt. */
     fun zuListe(l: List<Titel>): List<Titel> = if (l.isEmpty()) emptyList() else rechner().strecke(l, emptyList(), 3600_000, l.last(), Bib.playlists).filter { x -> l.none { it.id == x.id } } }

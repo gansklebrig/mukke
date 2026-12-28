@@ -12,6 +12,7 @@ object Strom {
     fun adresse(t: Titel): Adresse = when (t.quelle) {
         Quelle.LOKAL, Quelle.BUCH -> if (File(t.ort).isFile) Adresse(t.ort) else throw QuellFehler("die Datei ist nicht da")
         Quelle.PODCAST -> datei(t).let { if (it.isFile) Adresse(it.path) else Adresse(t.ort) }
+        Quelle.BANDCAMP -> Bc.adresse(t)
         else -> throw QuellFehler("gibt es am PC noch nicht") }
     private val laedt = ConcurrentHashMap.newKeySet<String>()
     fun laden(l: List<Titel>, fertig: () -> Unit = {}) { val neu = l.filter { it.wort && !daheim(it) && laedt.add(it.id) }; if (neu.isEmpty()) return
@@ -66,7 +67,7 @@ object Wort {
     fun lief(t: Titel) { if (t.istKapitel) Einst.setzen("buch:${t.albumId}", t.id) }
 
     // ---- Kapitel (Hintergrund) ----
-    fun kapitel(t: Titel): List<Kapitel> { if (t.quelle == Quelle.LOKAL) return if (t.dauerMs < 600_000 || !t.ort.endsWith(".mp3", true)) emptyList() else File(t.ort).inputStream().use { Kapitelwerk.ausId3(kopf(it)) }
+    fun kapitel(t: Titel): List<Kapitel> { if (t.quelle == Quelle.BANDCAMP) return emptyList(); if (t.quelle == Quelle.LOKAL) return if (t.dauerMs < 600_000 || !t.ort.endsWith(".mp3", true)) emptyList() else File(t.ort).inputStream().use { Kapitelwerk.ausId3(kopf(it)) }
         val roh = kapitelRoh[t.id]; if (roh != null && !roh.startsWith("~") && !roh.startsWith("@")) return Kapitelwerk.lesen(roh); var l = emptyList<Kapitel>()
         try { if (roh != null && roh.startsWith("@")) l = Kapitelwerk.ausJson(Netz.ruf(roh.substring(1)).text); if (l.isEmpty()) l = if (Strom.datei(t).isFile) Strom.datei(t).inputStream().use { Kapitelwerk.ausId3(kopf(it)) } else Netz.oeffnen(t.ort).let { c -> try { Kapitelwerk.ausId3(kopf(c.inputStream)) } finally { c.disconnect() } } } catch (_: Exception) { }
         if (l.isEmpty() && roh != null && roh.startsWith("~")) l = Kapitelwerk.lesen(roh.substring(1)); if (l.isNotEmpty()) { kapitelRoh[t.id] = Kapitelwerk.schreiben(l) }; return l }

@@ -230,6 +230,34 @@ class Bandcamp(private val netz: BcNetz, private val basis: String = "https://ba
     private fun rein(s: String) = htmlText(s.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
     private fun bildAdresse(a: Any?) = (a as? Double)?.toLong()?.takeIf { it > 0 }?.let { "https://f4.bcbits.com/img/a%010d_16.jpg".format(it) } ?: ""
     private fun tralbum(html: String) = Regex("data-tralbum=([\"'])(.*?)\\1", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.get(2)?.let { try { Json.lesen(htmlText(it)) as? Map<*, *> } catch (_: Exception) { null } }
+    /** Wie [pruefen], unterscheidet aber: null = nicht angemeldet; kein Netz oder Unlesbares wirft, damit niemand aus Versehen als abgemeldet gilt. */
+    fun konto(): BcKonto? { val d = objekt(hol("$basis/api/fan/2/collection_summary")); val fan = (d["fan_id"] as? Double)?.toLong() ?: 0L
+        if (fan > 0) return BcKonto(fan, ((d["collection_summary"] as? Map<*, *>)?.get("username") as? String).orEmpty())
+        if (d["error"] == true || "fan_id" in d) return null else throw BcFehler("Bandcamp antwortet unerwartet") }
+    /**
+     * Die Entdecken-Seite von Bandcamp. [worte] = Schlagworte (alle müssen passen), [sorte] = new, top oder rand, [marke] = von der vorigen Seite.
+     * Ende 2026 hat Bandcamp die Feldnamen der Antwort umgestellt (item_url → itemUrl); gelesen wird beides, gefragt weiterhin in der alten Schreibweise.
+     */
+    fun entdecken(worte: List<String>, sorte: String, marke: String? = null, zahl: Int = 40): BcBlatt {
+        val d = objekt(schick("$basis/api/discover/1/discover_web", """{"category_id": 0, "tag_norm_names": [${worte.map { bcMarke(it) }.filter { it.isNotEmpty() }.joinToString(", ") { Json.text(it) }}], "geoname_id": 0, "slice": ${Json.text(sorte)}, "time_facet_id": null, "cursor": ${Json.text(marke ?: "*")}, "size": $zahl, "include_result_types": ["a", "s"]}"""))
+        val roh = d["results"] as? List<*> ?: throw BcFehler("Bandcamp antwortet unerwartet")
+        fun Map<*, *>.f(k: String): Any? = this[k] ?: this[Regex("_(\\w)").replace(k) { it.groupValues[1].uppercase() }]
+        val l = roh.mapNotNull { x -> val m = x as? Map<*, *> ?: return@mapNotNull null; val nr = ((m.f("item_id") ?: m["id"]) as? Double)?.toLong() ?: return@mapNotNull null
+            val art = when (m.f("result_type")) { "t" -> "track"; "a", null -> "album"; else -> return@mapNotNull null }
+            val u = (m.f("item_url") as? String ?: "").substringBefore('?'); val t = m["title"] as? String ?: ""; if (!u.startsWith("http") || t.isEmpty()) return@mapNotNull null
+            val wer = (m.f("album_artist") as? String)?.ifBlank { null } ?: m.f("band_name") as? String ?: ""
+            BcNeu("$art-$nr", t, wer, bildAdresse((m.f("primary_image") as? Map<*, *>)?.f("image_id")), u, tag(m.f("release_date") as? String)) }
+        return BcBlatt(l, (d["cursor"] as? String)?.takeIf { it.isNotEmpty() && it != marke && roh.isNotEmpty() }) }
+    private fun tag(s: String?): Long = Regex("^(\\d{4})-(\\d\\d)-(\\d\\d)").find(s ?: "")?.let { try { java.time.LocalDate.parse(it.value).toEpochDay() * 86400 } catch (_: Exception) { null } } ?: datum(s)
+    /** Suche auf Bandcamp. Künstler und Labels kommen mit der Kennung „band-…“, ihre Seite ist dann das Haus. */
+    fun suchen(frage: String): List<BcNeu> {
+        val d = objekt(schick("$basis/api/bcsearch_public_api/1/autocomplete_elastic", """{"search_text": ${Json.text(frage)}, "search_filter": "", "full_page": true, "fan_id": null}"""))
+        val roh = (d["auto"] as? Map<*, *>)?.get("results") as? List<*> ?: throw BcFehler("Bandcamp antwortet unerwartet")
+        return roh.mapNotNull { x -> val m = x as? Map<*, *> ?: return@mapNotNull null; val nr = (m["id"] as? Double)?.toLong() ?: return@mapNotNull null; val name = m["name"] as? String ?: return@mapNotNull null
+            val art = when (m["type"]) { "a" -> "album"; "t" -> "track"; "b" -> "band"; else -> return@mapNotNull null }; val u = ((if (art == "band") m["item_url_root"] else m["item_url_path"]) as? String ?: "").substringBefore('?').trimEnd('/'); if (!u.startsWith("http")) return@mapNotNull null
+            val bild = if (art == "band") (m["img_id"] as? Double)?.toLong()?.takeIf { it > 0 }?.let { "https://f4.bcbits.com/img/%010d_16.jpg".format(it) } ?: "" else bildAdresse(m["art_id"])
+            BcNeu("$art-$nr", name, if (art == "band") (m["location"] as? String ?: "") else m["band_name"] as? String ?: "", bild, u) } }
+
     /** Wann eine Veröffentlichung erschienen ist (auch in der Zukunft: Vorbestellung), 0 = steht nicht da. */
     fun erschienen(seite: String): Long = tralbum(hol(seite))?.let { d -> datum(d["album_release_date"] as? String).takeIf { it > 0 } ?: datum((d["current"] as? Map<*, *>)?.get("release_date") as? String) } ?: 0
 }
@@ -237,3 +265,17 @@ class Bandcamp(private val netz: BcNetz, private val basis: String = "https://ba
 data class BcNeu(val id: String, val titel: String, val kuenstler: String, val cover: String, val seite: String, val datum: Long = 0)
 /** „https://name.bandcamp.com/album/x“ → „https://name.bandcamp.com“. */
 fun bcHaus(seite: String): String? = Regex("^https://[^/]+").find(seite)?.value?.takeIf { it != "https://bandcamp.com" && it != "https://www.bandcamp.com" }
+/** Ein Stück aus „Entdecken“; [weiter] = Marke für das nächste, null = Schluss. */
+data class BcBlatt(val l: List<BcNeu>, val weiter: String?)
+/** Schlagwort in Bandcamps Schreibweise: „Drum & Bass“ → „drum-bass“. */
+fun bcMarke(s: String): String = s.lowercase().map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").trim().replace(Regex("\\s+"), "-")
+private val BC_ALLERWELT = setOf("electronic", "experimental", "alternative", "electronica", "music", "instrumental", "acoustic", "various-artists", "compilation", "other")
+/**
+ * Die häufigsten Schlagworte einer Sammlung in ihrer üblichen Schreibweise, wichtigste zuerst. Jedes Album bringt seine Schlagworte und ein Gewicht mit.
+ * Das letzte Schlagwort eines Albums ist bei Bandcamp meist der Ort; es zählt nur, wenn es woanders auch vorne steht. Allerweltsworte kommen ans Ende.
+ */
+fun bcGeschmack(alben: List<Pair<List<String>, Double>>): List<String> {
+    val punkte = HashMap<String, Double>(); val namen = HashMap<String, HashMap<String, Int>>()
+    for ((m, g) in alben) { val l = if (m.size > 1) m.dropLast(1) else m; for (w in l.distinctBy { bcMarke(it) }) { val k = bcMarke(w); if (k.length < 2) continue; punkte.merge(k, g, Double::plus); namen.getOrPut(k) { HashMap() }.merge(w.trim(), 1, Int::plus) } }
+    return punkte.entries.sortedWith(compareBy({ it.key in BC_ALLERWELT }, { -it.value }, { it.key })).map { e -> namen[e.key]!!.entries.sortedWith(compareBy({ -it.value }, { it.key })).first().key.replaceFirstChar { it.uppercase() } }
+}
