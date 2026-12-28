@@ -1,6 +1,7 @@
 package de.gansklebrig.mukke.pc
 
 import de.gansklebrig.mukke.*
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.sound.sampled.*
 
@@ -160,10 +161,20 @@ fun zeit(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 
 /** Sieht Lieder im Hintergrund an (Tempo, Tonart, Lautheit) – Grundlage für gute Übergänge und die Genre-Knöpfe. */
 object Ansehen {
-    private val vorn = java.util.concurrent.LinkedBlockingDeque<Titel>(); private var laeuft = false; private val pech = HashSet<String>(); private var erledigt = 0; private var eilig: Titel? = null
-    private fun offen() = Bib.titel.values.count { it.id !in pech && Bib.angaben(it.id) == null }
+    private val vorn = java.util.concurrent.LinkedBlockingDeque<Titel>(); private val pech = ConcurrentHashMap.newKeySet<String>(); private val dran = ConcurrentHashMap.newKeySet<String>(); private val arbeiter = java.util.concurrent.atomic.AtomicInteger(); private val erledigt = java.util.concurrent.atomic.AtomicInteger()
+    /** „Schnell“ nimmt fast alle Kerne, „Schonend“ einen halben. Läuft Musik, bleibt auch bei „Schnell“ die Hälfte frei. */
+    val schnell get() = Einst.text("analyseArt", "schonend") == "schnell"
+    private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
+    private fun offen(): Int = Bib.titel.values.count { it.id !in pech && Bib.angaben(it.id) == null }
     fun vorziehen(t: Titel) { if (t.wort || Bib.angaben(t.id) != null || t.id in pech || vorn.peekFirst()?.id == t.id) return; vorn.addFirst(t); anstossen() }
-    @Synchronized fun anstossen() { if (laeuft) return; laeuft = true; Thread({ while (true) { val t = vorn.pollFirst()?.also { eilig = it } ?: (if (Einst.an("analyse", true)) Bib.titel.values.firstOrNull { it.id !in pech && Bib.angaben(it.id) == null && !Bib.nurCloud(java.io.File(it.ort)) } else null); if (t == null) { erledigt = 0; Taetigkeit.weg("analyse"); synchronized(this) { laeuft = false }; break }; if (Bib.angaben(t.id) != null) continue
-        val rest = offen().coerceAtLeast(1); Taetigkeit.setze("analyse", "Hört Lieder an: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()); erledigt++
-        try { val a = Analyse(t.dauerMs); var n = 0L; val eilt = t === eilig; eilig = null; var ab = System.nanoTime(); var seit = 0L; dekodieren(Strom.adresse(t), 0, { true }) { b, k -> a.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; true }; if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } }
+    @Synchronized fun anstossen() { while (arbeiter.get() < soll()) { arbeiter.incrementAndGet(); Thread({ try { lauf() } finally { arbeiter.decrementAndGet() } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } } }
+    /** Nächster Titel; jeder nur einmal, auch wenn mehrere zugleich fragen. */
+    @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (Bib.angaben(t.id) == null && dran.add(t.id)) return Pair(t, true) }
+        if (!Einst.an("analyse", true) || arbeiter.get() > soll()) return null; return Bib.titel.values.firstOrNull { it.id !in pech && it.id !in dran && Bib.angaben(it.id) == null && !Bib.nurCloud(java.io.File(it.ort)) }?.also { dran += it.id }?.let { Pair(it, false) } }
+    private fun lauf() { while (true) { val (t, eilt) = nimm() ?: break
+        val rest = offen().coerceAtLeast(1); val f = erledigt.get(); Taetigkeit.setze("analyse", "Hört Lieder an: ${f + 1} von ${f + rest}", f / (f + rest).toFloat())
+        try { val a = Analyse(t.dauerMs); var n = 0L; var ab = System.nanoTime(); var seit = 0L
+            dekodieren(Strom.adresse(t), 0, { true }) { b, k -> a.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; if (!schnell) Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; true }
+            if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); erledigt.incrementAndGet(); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } finally { dran -= t.id } }
+        if (arbeiter.get() <= 1) { erledigt.set(0); Taetigkeit.weg("analyse") } }
 }
