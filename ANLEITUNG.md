@@ -186,6 +186,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen deine Genres als Knöpfe (Mausrad schiebt sie seitlich, mit Strg wählst du mehrere). „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
 
+**Bandcamp und deine Dateien:** Stammt eine Datei aus einem Bandcamp-Kauf, zeigt Mukke das Album nur einmal und spielt die Datei. Erkannt wird das an Album, Künstler und Liedern; nach dem ersten Anmelden dauert es, bis alle Titel bekannt sind. „Alle herunterladen“ (Bandcamp › Gekauft oder Einstellungen) lädt nur, was noch fehlt, und zeigt vorher Anzahl, Größe und Qualität. Bei einer Bandcamp-Playlist geht es per Rechtsklick.
+
 **Aussehen:** Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf Farbwelten.
 
 **Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.

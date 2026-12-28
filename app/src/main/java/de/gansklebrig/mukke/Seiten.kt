@@ -27,7 +27,7 @@ fun kopfzeile(a: MainActivity, titel: String, zurueck: Boolean, vararg rechts: V
     setPadding(a.dp(if (zurueck) 4 else 20), a.dp(8), a.dp(6), a.dp(4)); minimumHeight = a.dp(60)
     if (zurueck) addView(a.bild(R.drawable.i_links, "Zurück") { a.zurueck() })
     addView(a.text(titel, if (zurueck) 20f else 27f, F.HELL, LICHT, 1).apply { tag = "titel" }, lp(0, SOVIEL, 1f, l = if (zurueck) a.dp(4) else 0)); rechts.forEach { addView(it) } }
-fun ueberschrift(a: Context, s: String, mehr: String = "", tipp: (() -> Unit)? = null) = a.waagrecht().apply { setPadding(a.dp(20), a.dp(if (tipp == null) 24 else 14), a.dp(12), a.dp(if (tipp == null) 10 else 0)); addView(a.text(s, 17f, F.TEXT, MITTEL), lp(0, SOVIEL, 1f)); if (tipp != null) addView(a.text(mehr, 14f, F.GOLD).apply { gravity = Gravity.CENTER; minHeight = a.dp(44); setPadding(a.dp(12), 0, a.dp(12), 0); hinter(tippbar(null, a.dp(16).toFloat()), 5); setOnClickListener { tipp() } }) }
+fun ueberschrift(a: Context, s: String, mehr: String = "", bild: Int = 0, tipp: (() -> Unit)? = null) = a.waagrecht().apply { setPadding(a.dp(20), a.dp(if (tipp == null) 24 else 14), a.dp(12), a.dp(if (tipp == null) 10 else 0)); addView(a.text(s, 17f, F.TEXT, MITTEL).apply { if (bild != 0) { setCompoundDrawablesRelative(a.getDrawable(bild)!!.mutate().also { it.setTint(F.GOLD); it.setBounds(0, 0, a.dp(20), a.dp(20)) }, null, null, null); compoundDrawablePadding = a.dp(9) } }, lp(0, SOVIEL, 1f)); if (tipp != null) addView(a.text(mehr, 14f, F.GOLD).apply { gravity = Gravity.CENTER; minHeight = a.dp(44); setPadding(a.dp(12), 0, a.dp(12), 0); hinter(tippbar(null, a.dp(16).toFloat()), 5); setOnClickListener { tipp() } }) }
 fun leer(a: Context, bild: Int, s: String, info: String, knopf: View? = null) = a.senkrecht().apply { gravity = Gravity.CENTER; setPadding(a.dp(36), a.dp(40), a.dp(36), a.dp(40)); addView(ImageView(a).apply { setImageResource(bild); farbe(0xFF5D5340.toInt()) }, lp(a.dp(52), a.dp(52))); addView(a.text(s, 18f, F.TEXT, MITTEL).apply { gravity = Gravity.CENTER }, lp(SOVIEL, SOVIEL, o = a.dp(16))); addView(a.text(info, 14f, F.MATT).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f) }, lp(SOVIEL, SOVIEL, o = a.dp(8), u = a.dp(18))); if (knopf != null) addView(knopf, lp(SOVIEL, SOVIEL)) }
 
 /** Eine Zeile für einen Titel; wird beim Blättern wiederverwendet. */
@@ -288,8 +288,8 @@ class StartSeite(a: MainActivity) : Seite(a) {
         stilNamen = namen; return stilFolge }
     private fun stilKnopf(n: String): View { val s = Stile.von(n) != null; val da = !s || (stilZahl[n] ?: 0) > 0; val fav = n in a.e.stilFavoriten.split('\n')
         return a.chip(n, false) { if (!da) a.sp.hinweis("Zu „$n“ kennt Mukke noch nichts. Im Menü eines Albums geht „Genre festlegen“") else { a.e.stilNutzung = Stile.gezaehlt(a.e.stilNutzung, n); mischen(a, n, if (s) "stil:$n" else "genre:$n") } }.apply { tag = n; minHeight = a.dp(44); if (!da) setTextColor(0xFF6E6656.toInt())
-            val b = if (n == "Flow") R.drawable.i_wuerfel else if (fav) R.drawable.i_herz_voll else 0
-            if (b != 0) { val d = a.getDrawable(b)!!.mutate(); d.setTint(F.GOLD); d.setBounds(0, 0, a.dp(17), a.dp(17)); setCompoundDrawablesRelative(d, null, if (b != R.drawable.i_herz_voll && fav) a.getDrawable(R.drawable.i_herz_voll)!!.mutate().also { it.setTint(F.GOLD); it.setBounds(0, 0, a.dp(13), a.dp(13)) } else null, null); compoundDrawablePadding = a.dp(7) }
+            val b = if (fav) R.drawable.i_herz_voll else 0
+            if (b != 0) { val d = a.getDrawable(b)!!.mutate(); d.setTint(F.GOLD); d.setBounds(0, 0, a.dp(17), a.dp(17)); setCompoundDrawablesRelative(d, null, null, null); compoundDrawablePadding = a.dp(7) }
             contentDescription = n + if (fav) ", Favorit" else ""
             setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); stilFavorit(n); true } } }
     private fun stilFavorit(n: String) { val war = a.e.stilFavoriten; val l = war.split('\n').filter { it.isNotEmpty() }; val an = n !in l; a.e.stilFavoriten = (if (an) listOf(n) + l else l - n).joinToString("\n"); val folge = stilFolge
@@ -329,7 +329,7 @@ class StartSeite(a: MainActivity) : Seite(a) {
         if (zuletzt.isNotEmpty()) teil("zuletzt", platten(zuletzt)) { addView(ueberschrift(a, "Zuletzt gehört")); addView(cover("zuletzt", zuletzt)) }
         if (neu.size > 2 && zuletzt.isNotEmpty()) teil("neu", platten(neu)) { addView(ueberschrift(a, "Neu dabei")); addView(cover("neu", neu)) }
         if (a.bib.platten.isNotEmpty()) { val l = stilOrdnen(Stile.ALLE.map { it.name } + genres)
-            teil("genres", l.joinToString("|") { "$it${Stile.von(it) == null || (stilZahl[it] ?: 0) > 0}" } + a.e.stilFavoriten) { addView(ueberschrift(a, "Nach Genre mischen", "Alle") { a.auf(StilSeite(a)) }); addView(a.reihe(l.map { stilKnopf(it) }, 20)) } }
+            teil("genres", l.joinToString("|") { "$it${Stile.von(it) == null || (stilZahl[it] ?: 0) > 0}" } + a.e.stilFavoriten) { addView(ueberschrift(a, "Nach Genre mischen", "Alle", R.drawable.i_wuerfel) { a.auf(StilSeite(a)) }); addView(a.reihe(l.map { stilKnopf(it) }, 20)) } }
         if (lange.size > 5 && zuletzt.isNotEmpty()) teil("lange", platten(lange)) { addView(ueberschrift(a, "Lange nicht gehört")); addView(cover("lange", lange)) }
         if (sammlung.isNotEmpty()) teil("sammlung", "") { addView(ueberschrift(a, "Deine Sammlung, Neuestes zuerst", "Sortieren") { a.zuTab("musik") }) }
         // eigene Reihenfolge; die Sammlung steht immer unten, weil ihr Raster dort weitergeht

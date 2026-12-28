@@ -24,6 +24,10 @@ object Stile {
     private val LOFI = w("lofi,lo fi,chillhop,jazzhop,lofi hip hop,beat tape")
     private val HIPHOP = w("hip hop,hiphop,rap,deutschrap,boom bap,trap,grime,conscious hip hop,turntablism,instrumental hip hop,trip hop")
 
+    private val RUHIG = w("sleep,sleeping,sleep music,schlaf,schlafmusik,einschlafen,lullaby,lullabies,schlaflied,drone,meditation,meditative,deep listening,healing,sound bath,relaxation,entspannung,yoga,singing bowls,klangschalen,soundscape,soundscapes")
+    /** Schlagworte, hinter denen fast immer ein Beat steckt. */
+    private val BEAT = w("techno,trance,psytrance,goa,psychill,psybient,psydub,noise,harsh noise,industrial,ebm,metal,punk,rock,post rock,dark ambient,black metal,hardcore,breakcore,breakbeat,breaks,jungle,drum and bass,drum n bass,dnb,dubstep,dub,garage,uk garage,bass music,rap,hip hop,hiphop,trap,beats,beat,beat tape,lofi,lo fi,chillhop,jazzhop,trip hop,triphop,downtempo,down tempo,house,deep house,minimal,electro,electro swing,edm,dance,club,disco,funk,reggae,ska,synthwave,synthpop,pop,idm,footwork,ambient techno,ambient house,tekk,tekno,tribe,psy,acid,hardtek,rave")
+
     private val FLOW = listOf(
         Stil("Breakbeat", w("breakbeat,breaks,breakcore,big beat,nu skool breaks,jungle,uk garage")), Stil("Drum and Bass", w("drum and bass,drum n bass,drum bass,dnb,d and b,neurofunk,liquid funk,jungle,halftime,liquid")),
         Stil("Dubstep", w("dubstep,riddim,bass music,brostep,post dubstep,140,deep dubstep")), Stil("Dub", w("dub,dub techno,roots dub,steppa,steppers,dubwise,psydub,reggae dub")),
@@ -31,10 +35,11 @@ object Stile {
 
     val ALLE = listOf(
         Stil("Flow", FLOW.flatMap { it.worte }, teile = FLOW),
-        // ruhig heißt hier wirklich ruhig: Was die Analyse als schnell oder laut kennt, fliegt raus, auch wenn „Ambient“ dransteht
-        Stil("Sleep", w("sleep,sleeping,sleep music,schlaf,schlafmusik,einschlafen,lullaby,lullabies,schlaflied,ambient,drone,meditation,meditative,deep listening,healing,sound bath,relaxation,relax,entspannung,yoga,singing bowls,klangschalen,space music,new age,soundscape,soundscapes"),
-            w("techno,trance,psytrance,noise,harsh noise,industrial,metal,punk,dark ambient,black metal,hardcore,breakcore,drum and bass,rap,hip hop,house,ambient techno,tekk,psy")) { f ->
-            val a = f.angaben; if (a == null) true else a.lufs >= 0f || a.lufs <= -13f && (a.bpm <= 0f || a.bpm < 112f || a.lufs <= -19f) },
+        // Zum Schlafen kommt nur, was nachweislich keinen Beat hat: Die Analyse meldet nur dann ein Tempo, wenn ein klarer Puls zu hören ist.
+        // Noch nicht Angehörtes zählt nur, wenn schon die Schlagworte eindeutig sind – lieber einer zu wenig als ein Tanzbeat im Bett
+        Stil("Sleep", RUHIG + w("ambient,chill,chill out,chillout,calm,space music,new age,modern classical,neoclassical,neo classical"), BEAT) { f ->
+            val a = f.angaben; if (a == null) hat(f.marken.map { marke(it) }, RUHIG) || f.marken.any { marke(it) == " ambient " } && !hat(f.marken.map { marke(it) }, w("electronic,electronica,electronic music,experimental"))
+            else (a.lufs >= 0f || a.lufs <= -13f) && (maxOf(a.bpm, a.bpmVorn, a.bpmHinten) <= 0f || a.lufs <= -20f && maxOf(a.bpm, a.bpmVorn, a.bpmHinten) < 90f) },
         Stil("Darkpsy", DARKPSY, PSYCORE + HITECH) { f -> psyTempo(f.angaben).let { it <= 0f || it < 178f } },
         Stil("Tekk", w("tekk,hardtekk,hard tekk,hardtek,hard tek,tek,tekno,freetekno,free tekno,tribe,tribecore,acidcore,mentalcore,hardtechno,hard techno,schranz,raggatek")),
         Stil("Psycore", PSYCORE),
