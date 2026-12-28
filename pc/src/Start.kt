@@ -33,8 +33,8 @@ object Start {
     init { val p = java.util.Properties(); Start::class.java.getResourceAsStream("/fassung.properties")?.use { p.load(it) }; VERSION = p.getProperty("name", "Entwicklung"); NUMMER = p.getProperty("nummer", "0").toInt() }
     @Volatile var fehlerZahl = 0; @Volatile var hakt = 0L
     private fun versuch(f: File) = Update.versuch(f.name.split('-')[1].toInt())
-    /** Steht das Fenster länger als zwei Sekunden, steht im Protokoll, wo. */
-    private fun waechter() = Thread({ val dran = java.util.concurrent.atomic.AtomicBoolean(); var edt: Thread? = null; javax.swing.SwingUtilities.invokeLater { edt = Thread.currentThread() }; while (true) { dran.set(false); val t = System.nanoTime(); javax.swing.SwingUtilities.invokeLater { dran.set(true) }; var gesagt = false; while (!dran.get()) { Thread.sleep(20); val ms = (System.nanoTime() - t) / 1_000_000; if (ms > hakt) hakt = ms; if (ms > 2000 && !gesagt) { gesagt = true; println("HAKT seit $ms ms: " + edt?.stackTrace?.take(25)?.joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }) } }; Thread.sleep(200) } }, "mukke-waechter").apply { isDaemon = true; start() }
+    /** Steht das Fenster länger als 0,7 Sekunden, steht im Protokoll, wo. */
+    private fun waechter() = Thread({ val dran = java.util.concurrent.atomic.AtomicBoolean(); var edt: Thread? = null; javax.swing.SwingUtilities.invokeLater { edt = Thread.currentThread() }; while (true) { dran.set(false); val t = System.nanoTime(); javax.swing.SwingUtilities.invokeLater { dran.set(true) }; var gesagt = false; while (!dran.get()) { Thread.sleep(20); val ms = (System.nanoTime() - t) / 1_000_000; if (ms > hakt) hakt = ms; if (ms > 700 && !gesagt) { gesagt = true; println("HAKT seit $ms ms: " + edt?.stackTrace?.take(25)?.joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }) } }; Thread.sleep(200) } }, "mukke-waechter").apply { isDaemon = true; start() }
     lateinit var fenster: Fenster; private var riegel: java.nio.channels.FileLock? = null
 
     @JvmStatic fun main(a: Array<String>) {
