@@ -632,6 +632,7 @@ def passendes():
     for i, (n, k, al, g) in enumerate(stuecke):
         p = f"{OUT}/_musik/p{i}.mp3"; run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency={200 + i * 7}:duration={240 + i * 11}' -b:a 32k -metadata title='{n}' -metadata artist='{k}' -metadata album='{al}' -metadata track=1 -metadata genre='{g}' {p}"); run(f"adb push {p} /sdcard/Music/Test/p{i}.mp3")
     adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(8); adb("logcat -b crash -c"); frisch()
+    adb("dumpsys battery unplug"); adb("dumpsys battery set level 30")   # bei wenig Akku hört Mukke nichts nebenbei an: sonst ist ein Hinweis weg, bevor der Emulator ihn abliest
     def listen(): klick("Listen"); time.sleep(1.2)
     def neue(name): klick("Neue Playlist"); klick("Neue leere Playlist"); time.sleep(1); adb(f"input text {name}"); time.sleep(0.6); klick("Fertig"); time.sleep(1.2)
     def vorschlaege(z): return [(m.group(1), m.group(2)) for t in z.split("): ", 1)[-1].split(" | ") if (m := re.match(r"(.+) \[(.*)\]$", t))]
@@ -661,6 +662,8 @@ def passendes():
     # Favoriten haben auch Vorschläge
     listen(); n = len(echos()); klick("Laufender Titel"); time.sleep(1.2); f = finde("Favorit", letzte=True) or finde("Zu Favoriten", letzte=True); f and tippe(f); time.sleep(0.8); zurueck(); klick("Favoriten"); w = warte(r"Passt dazu \(Favoriten\)", 12, n); foto("passt_favoriten"); pruefe("Vorschläge unter den Favoriten", len(vorschlaege(w)) >= 3, w); zurueck(); heil("Passendes insgesamt", n)
     adb("'rm /sdcard/Music/Test/p*.mp3'"); adb("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(4); frisch()
+    adb("dumpsys battery reset")
+
 def verlauf_anlegen(zeilen, mehr=None):
     """Hörverlauf direkt in die Datenbank schreiben: [(zeit, id, sekunden, name, kuenstler, album)]. Danach ist die App beendet."""
     import sqlite3
