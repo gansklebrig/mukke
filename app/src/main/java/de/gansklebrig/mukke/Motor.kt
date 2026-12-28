@@ -209,6 +209,10 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
 
     init { Thread({ lauf() }, "mukke-ton").apply { isDaemon = true; start() } }
 
+    /** Was der Ton-Kern gerade wirklich spielt; null = nichts. */
+    @Volatile private var dran: Spur? = null
+    /** Alle Aufträge sind durch, und trotzdem läuft etwas anderes als [s] (oder gar nichts). */
+    fun verloren(s: Spur) = auftraege.isEmpty() && dran !== s
     private fun auftrag(f: () -> Unit) { auftraege += f; synchronized(riegel) { riegel.notifyAll() } }
 
     val positionMs: Long get() = hoerMs
@@ -264,7 +268,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
         val b = FloatArray(1920 * 2); var leerSeit = 0L
         while (true) {
             try {
-                while (true) (auftraege.poll() ?: break)()
+                while (true) { val f = auftraege.peek() ?: break; try { f() } finally { auftraege.poll(); dran = mischer.gilt?.kennung as? Spur } }
                 val netz = sender
                 if (netz != null) { if (netzStill) uhr.anhalten(System.nanoTime()) else uhr.weiter(System.nanoTime()) }
                 if (netz != null && !netzStill && testton != 0 && netz.anzahl > 0) { testSenden(netz, testton); continue }
@@ -282,6 +286,7 @@ class Motor(private val ctx: Context, private val ereignis: (Ereignis, Spur?) ->
                     if (e == Ereignis.UEBERGANG_FERTIG) alteSchliessen()
                 }
                 blendeMerken(); blendet = mischer.inBlende || mischer.wartet; if (restSpur != null && mischer.rest == null) { restSpur?.schliessen(); restSpur = null }
+                dran = mischer.gilt?.kennung as? Spur
                 if (n == 0) { if (leerSeit == 0L) leerSeit = System.nanoTime(); if (System.nanoTime() - leerSeit > 300_000_000 && !puffert) { puffert = true; ereignis(Ereignis.PUFFERT, null) }; if (netz != null && uhr.laeuft && uhr.vorausMs(System.nanoTime()) < -400) senden(netz, stillB, 960) else if (mischer.laufend != null) Thread.sleep(15); continue }
                 leerSeit = 0; if (puffert) { puffert = false; ereignis(Ereignis.NICHTS, null) }
                 nacht.lauf(b, n)

@@ -47,6 +47,14 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
     fun bildLesen(z: FloatArray): Boolean { val seit = ((System.nanoTime() - bildZeit) * RATE / 1_000_000_000L).coerceIn(0, RATE / 4L); val ab = minOf(bildPos, bildPos - bildNach + seit) - z.size; if (ab < 0 || !spielt) { z.fill(0f); return false }; for (i in z.indices) z[i] = bild[((ab + i) and (bild.size - 1L)).toInt()]; return true }
     private var linie: SourceDataLine? = null; private var stummSeit = 0L; private var lautIst = 1f; private var faden = 0f
     fun klang(bass: Int, mitte: Int, hoehen: Int) { m.klang.let { it.bass = bass.toFloat(); it.mitte = mitte.toFloat(); it.hoehen = hoehen.toFloat() } }
+    /** Was der Ton-Kern gerade wirklich spielt; null = nichts. */
+    @Volatile private var dran: PcSpur? = null
+    /** Alle Aufträge sind durch, und trotzdem läuft etwas anderes als [s] (oder gar nichts). */
+    fun verloren(s: PcSpur) = auftraege.isEmpty() && dran !== s
+    private val offen = arrayOfNulls<PcSpur>(3)
+    /** Merkt, was läuft, und schließt Stücke, die der Mischer losgelassen hat – sonst bliebe nach jedem Umschalten ein ffmpeg übrig. */
+    private fun nachsehen() { val a = m.laufend?.kennung as? PcSpur; val b = m.naechste?.kennung as? PcSpur; val c = m.rest?.kennung as? PcSpur; dran = m.gilt?.kennung as? PcSpur
+        for (i in 0..2) offen[i]?.let { if (it !== a && it !== b && it !== c) it.schliessen() }; offen[0] = a; offen[1] = b; offen[2] = c }
     private fun auftrag(f: () -> Unit) { auftraege += f; synchronized(riegel) { riegel.notifyAll() } }
     fun starten(s: PcSpur, an: Boolean) = auftrag { jetzt(s, an) }
     private fun jetzt(s: PcSpur, an: Boolean) { val war = listOf(m.laufend, m.naechste, m.rest); m.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? PcSpur)?.takeIf { x -> x !== s }?.schliessen() }; linie?.flush(); positionMs = (s.stimme.pos * s.tempo * 1000 / RATE).toLong(); spielt = an; inBlende = false }
@@ -67,11 +75,11 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
     init { Thread({ while (true) try { runde() } catch (e: Throwable) { e.printStackTrace(); linie?.close(); linie = null; Thread.sleep(300) } }, "mukke-ton").apply { isDaemon = true; priority = Thread.MAX_PRIORITY; start() } }
     private val puf = FloatArray(960 * 2); private val netzB = FloatArray(960 * 2); private val roh = ByteArray(960 * 4); private var versucht = 0L; private var uhr = 0L; private val melde = ArrayList<Ereignis>()
     private fun runde() {
-        while (true) (auftraege.poll() ?: break)()
+        while (true) { val f = auftraege.peek() ?: break; try { f() } finally { auftraege.poll(); nachsehen() } }
         if (neuesGeraet) { neuesGeraet = false; linie?.close(); linie = null; versucht = 0 }
         if (!spielt && faden <= 0f) { if (netz != null) frisch.anhalten(System.nanoTime()); synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(200) }; uhr = 0; pegel = 0f; return }
         if (linie == null && System.currentTimeMillis() - versucht > 3000) { versucht = System.currentTimeMillis(); linie = oeffnen() }
-        melde.clear(); val wer = { m.gilt?.kennung as? PcSpur }; val n = m.rendern(puf, 960) { e -> if (e == Ereignis.UEBERGANG_BEGINNT) inBlende = true; if (e == Ereignis.UEBERGANG_FERTIG) inBlende = false; if (e != Ereignis.PUFFERT) { val w = wer(); ereignis(e, w) } }
+        melde.clear(); val wer = { m.gilt?.kennung as? PcSpur }; val n = m.rendern(puf, 960) { e -> if (e == Ereignis.UEBERGANG_BEGINNT) inBlende = true; if (e == Ereignis.UEBERGANG_FERTIG) inBlende = false; if (e != Ereignis.PUFFERT) { val w = wer(); ereignis(e, w) } }; nachsehen()
         if (n == 0) { if (m.laufend == null) { spielt = false; faden = 0f } else Thread.sleep(5); return }
         // Pause und Weiter ohne Knacken: kurz aus- und einblenden
         nacht.lauf(puf, n); val ziel = if (spielt) 1f else 0f; val l2 = laut * laut; var sp = 0f
@@ -103,7 +111,7 @@ object Spieler {
         javax.swing.Timer(250) { takt() }.start() }
     fun sichern() { Einst.setzen("schlange", schlange.titel.take(3000).joinToString("\n") { it.id }); Einst.setzen("schlangeStelle", schlange.stelle.coerceAtLeast(0)); Einst.setzen("schlangeMs", positionMs.toInt()); titel?.let { merke(it) } }
 
-    fun spiele(l: List<Titel>, i: Int = 0, mischen: Boolean = false) { if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; nachtSetzen(Nacht.ist(l)); val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); starten(null, true) }
+    fun spiele(l: List<Titel>, i: Int = 0, mischen: Boolean = false) { if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; nachtSetzen(Nacht.ist(l)); val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); pech = 0; starten(null, true) }
     /** Läuft ein Schlaf-Mix? Dann bleibt es leise, bis bewusst etwas anderes gestartet wird. */
     val nacht get() = motor.nacht.an
     private fun nachtSetzen(an: Boolean) { if (an && !nacht) hinweis("Schlaf-Mix: bleibt durchgehend leise", null); motor.nacht.an = an; Einst.setzen("nacht", an) }
@@ -115,7 +123,7 @@ object Spieler {
     fun weiter() { if (titel == null) return; if (spur == null) starten(wartetPos.takeIf { it > 0 }, true) else { spielt = true; motor.weiter(); Anlage.halt(false); melden() } }
     fun naechster() { if (schlange.weiter(true)) starten(null, true) }
     fun zurueck() { if (positionMs > 4000) springe(0) else if (schlange.zurueck()) starten(null, true) else springe(0) }
-    fun gehe(i: Int) { schlange.gehe(i); starten(null, true) }
+    fun gehe(i: Int) { pech = 0; schlange.gehe(i); starten(null, true) }
     fun springe(ms: Long) { if (titel == null) return; val d = dauerMs; starten(ms.coerceIn(0, maxOf(0, d - 500)), spielt, true) }
     fun mischen() { schlange.mischen(!schlange.zufall); neuPlanen(); melden() }
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; neuPlanen(); melden() }
@@ -142,7 +150,10 @@ object Spieler {
     private fun box() = Anlage.box != null
     private fun fehler(t: Titel, f: String) { hinweis("${t.name}: $f", null); if (++pech < 5 && spielt && schlange.weiter(true)) starten(null, true) else { spielt = false; spur = null; motor.halt(); melden() } }
 
-    private fun takt() { val j = System.currentTimeMillis(); if (spielt) { BcHoeren.aus(); ScHoeren.still() }; schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
+    /** Endet ein Lied genau dann, wenn das vorbereitete nächste ausfällt oder getauscht wird, wartet sonst jeder auf den anderen: Stille, und angezeigt bleibt das alte. */
+    private var verlorenSeit = 0
+    private fun aufholen() { val s = spur; if (!spielt || s == null || !motor.verloren(s)) { verlorenSeit = 0; return }; if (++verlorenSeit < 3) return; verlorenSeit = 0; Ort.echo("Ton-Kern war weiter als ${s.titel.name}"); naechste = null; naechsteId = ""; ereignis(Ereignis.ENDE, s) }
+    private fun takt() { val j = System.currentTimeMillis(); aufholen(); if (spielt) { BcHoeren.aus(); ScHoeren.still() }; schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
     private var merkTakt = 0L
     // ---- Einschlafen ----
     var schlafBis = 0L; private set

@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         // im Spieler oben, sonst lägen sechs Sekunden lang die Tasten darunter; auf den Seiten über Mini-Spieler und Leiste
         val oben = spielerSeite != null; (f.layoutParams as FrameLayout.LayoutParams).apply { gravity = if (oben) Gravity.TOP else Gravity.BOTTOM; setMargins(dp(14) + raender[0], if (oben) raender[1] + dp(58) else 0, dp(14) + raender[2], if (oben) 0 else raender[3] + dp(16) + fuss.height) }; f.requestLayout()
         meldeText?.text = s; meldeTat = rueck; meldeKnopf?.visibility = if (rueck != null) View.VISIBLE else View.GONE
-        f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck != null) 6000 else 2300)
+        f.animate().cancel(); f.visibility = View.VISIBLE; f.alpha = 1f; f.bringToFront(); rahmen.removeCallbacks(meldeWeg); rahmen.postDelayed(meldeWeg, if (rueck == null) 2300 else if (App.pruefstand) 15_000 else 8000)
     }
 
     // ---- Mehrfachauswahl: Leiste mit dem, was man mit den gewählten Titeln tun kann ----

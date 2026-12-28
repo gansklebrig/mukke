@@ -67,7 +67,7 @@ class Spieler(private val ctx: Context) {
     private fun langerSprung(f: () -> Unit) { val t = titel; val ms = positionMs; val lang = zeiger != null && t != null && dauerMs >= 10 * 60_000L && ms > 60_000; val r = if (lang) sichern() else null
         f(); if (r != null && (titel?.id != t?.id || Math.abs(wartetPos - ms) > 60_000)) hinweis("Du warst bei ${zeitText(ms)}", r) }
     fun springeVonHand(ms: Long) = langerSprung { springe(ms) }
-    fun gehe(i: Int) { schlange.gehe(i); starten(null, true) }
+    fun gehe(i: Int) { pechFolge = 0; schlange.gehe(i); starten(null, true) }
     fun umschalten() { if (spielt) pause() else weiter() }
     fun weiter() {
         val t = titel ?: schlange.jetzt ?: return
@@ -309,7 +309,15 @@ class Spieler(private val ctx: Context) {
         motor.fein = f; feinWert = v; feinStufe = stufe(); feinGeraet = geraet()?.id ?: -1
         if (feinStufe != i) { feinWert = -1; motor.fein = 1f }          // Android hat etwas anderes daraus gemacht (z. B. Gehörschutz)
     }
+    /** Endet ein Titel genau dann, wenn der vorbereitete nächste ausfällt oder getauscht wird, wartet sonst jeder auf den anderen: Stille, und angezeigt bleibt der alte. */
+    private var verlorenSeit = 0
+    private fun aufholen() {
+        val s = spur; if (!spielt || laedt || s == null || !motor.verloren(s)) { verlorenSeit = 0; return }
+        if (++verlorenSeit < 3) return
+        verlorenSeit = 0; App.echo("Ton-Kern war weiter als ${s.titel.name}"); naechste = null; naechsteId = ""; ereignis(Ereignis.ENDE, s)
+    }
     private fun tick() {
+        aufholen()
         val t = titel; val jetzt = android.os.SystemClock.elapsedRealtime(); val d = jetzt - tickAlt; tickAlt = jetzt
         feinPruefen(); ausgangPruefen(jetzt)
         if (!spielt || laedt || t == null) return

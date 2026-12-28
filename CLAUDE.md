@@ -4,6 +4,7 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 
 - **Ton-Kern:** `Klang.kt` (Umrechnen, Mischer, Überblenden, Begrenzer) und `Analyse.kt` (Tempo, Tonart, Lautheit, `planen()` = Übergang wählen). Ohne `android.*`, im Ton-Faden nichts anlegen und nie sperren.
 - `Motor.kt` Dekoder + Ton-Faden, `Spieler.kt` Ablauf (nur Haupt-Faden), `Dienst.kt` Hintergrund/Benachrichtigung/Auto, `Strom.kt` Streamen mit Zwischenspeicher.
+- **Wer spielt wirklich?** `Motor.verloren(spur)` + `Spieler.aufholen()` (beide Fassungen): Ablauf und Ton-Kern reden über Aufträge und Ereignisse, die sich am Liedende überholen können. Der Wächter merkt es und macht mit dem nächsten weiter; Test „immer weiter“ in `Stoertest.kt`.
 - **Quellen:** `Bandcamp.kt` (inoffizielle Wege, wie Taschen-DJ und ZynSimple), `BcWeb.kt` (eingebauter Browser), `Quellen.kt` (Subsonic, WebDAV, OneDrive, lrclib, Zynthian), `Zugaenge.kt` (Verdrahtung), `Dlna.kt` (WiiM: endloser WAV-Strom vom Handy), `Lader.kt` (Downloads nach Musik/Mukke).
 - **Oberfläche:** `Ui.kt` (Farben `F`, Bausteine), `MainActivity.kt`, `Seiten.kt`, `Kiste.kt`, `SpielerSeite.kt`, `Listen.kt` (Menüs, Einstellungen, Einrichten), `Widgets.kt`.
 - `Klangbild.kt` + `Welten.kt` (Visualisierung im Spieler: AGSL-Schattierer ab Android 13, sonst `KlangAlt`; liest über `Motor.bildLesen` mit; Fehler im Schattierer zeigt erst der Emulator-Test), `Wiim` in `Dlna.kt` (Anlagen koppeln; ohne Zertifikatsprüfung, darum nur Heimnetz-Adressen und nie Geheimes), `listenOrdnen()` in `Modell.kt` (Playlist-Reihenfolge).
