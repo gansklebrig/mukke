@@ -183,7 +183,15 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Updates:** Mukke holt sie selbst und nimmt sie beim nächsten Start. Neu installieren musst du nicht.
 
-**Noch nicht am PC:** Bandcamp-Streaming, Podcasts, Hörbücher, WiiM und SoundCloud.
+**Groß anzeigen:** Unten links auf Cover oder Titel klicken (oder T). Dort läuft der Songtext mit (Klick auf eine Zeile springt dorthin), daneben stehen „Danach“, „Passt dazu“ und bei Podcasts die Kapitel. „Klangbild“ tauscht das Cover gegen die Visualisierung; ein Klick darauf wechselt die Welt, F11 füllt den Bildschirm. Der Mond ist der Einschlaf-Timer.
+
+**Podcasts und Hörbücher:** wie am Handy. Abos, Gehörtes und die Stelle in einer Folge gleicht Mukke ab. Rechtsklick auf eine Folge: herunterladen oder als gehört markieren.
+
+**Anlage im WLAN:** Unten auf das Lautsprecher-Zeichen (oder A). Fragt die Windows-Firewall beim ersten Mal, „Private Netzwerke“ erlauben, sonst kommt kein Ton an.
+
+**Noch mehr:** M macht aus Mukke ein kleines Fenster, das immer oben bleibt. Ordner und M3U-Listen lassen sich einfach ins Fenster ziehen. „Rückblick“ zeigt, was du wann gehört hast, auch vom Handy.
+
+**Noch nicht am PC:** Bandcamp-Streaming, Heimserver und SoundCloud.
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.

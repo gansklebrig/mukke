@@ -113,5 +113,5 @@ private fun gitHubBlatt(a: MainActivity) { val e = a.e; val b = Blatt(a, "Gerät
 class AbgleichBalken(a: MainActivity) : android.widget.LinearLayout(a) { private val t = a.text("", 13f, F.TEXT); private val b = android.widget.ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(F.GOLD); progressBackgroundTintList = android.content.res.ColorStateList.valueOf(F.LINIE) }
     private val h: (Pair<String, Float>?) -> Unit = { s -> if (s != null) { val p = (s.second * 100).toInt(); t.text = "${s.first} · $p %"; b.setProgress((s.second * 1000).toInt(), true); contentDescription = "Abgleich $p Prozent" } }
     init { orientation = VERTICAL; val r = (12 * resources.displayMetrics.density).toInt(); setPadding(0, r, 0, r); addView(t); addView(b, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
-    fun folgen() { Geraete.standHoerer = h; h(Geraete.stand) }
+    fun folgen() { Geraete.standHoerer = h; h(Geraete.stand ?: Pair("Fragt GitHub", 0f)) }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); if (Geraete.standHoerer === h) Geraete.standHoerer = null } }

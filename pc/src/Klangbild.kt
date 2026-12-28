@@ -1,0 +1,47 @@
+package de.gansklebrig.mukke.pc
+
+import de.gansklebrig.mukke.*
+import java.awt.*
+import java.awt.image.BufferedImage
+import java.awt.image.DataBufferInt
+import java.util.concurrent.Executors
+import javax.swing.JComponent
+import kotlin.math.*
+
+/** Die Welten vom Handy, hier vom Prozessor gerechnet: klein malen, weich vergrößern. Rechnet nur, solange es zu sehen ist. */
+class Klangbild : JComponent() {
+    var welt = Einst.zahl("welt", 0).coerceIn(0, 2); set(v) { field = Math.floorMod(v, 3); Einst.setzen("welt", field) }
+    private val spek = FloatArray(16); private val glatt = FloatArray(16); private var spitze = 0.02f; private var bass = 0f; private var mitte = 0f; private var hoehe = 0f; private var laut = 0f; private var puls = 0f; private var bassMittel = 0f; private var fahrt = 0f; private var drehung = 0f; private var ton = 0f
+    private val ein = FloatArray(2048); private val re = FloatArray(2048); private val im = FloatArray(2048); @Volatile private var bild: BufferedImage? = null; @Volatile private var laeuft = false
+    init { toolTipText = null; addHierarchyListener { if (isShowing) los() } }
+    private fun los() { if (laeuft) return; laeuft = true; Thread({ var alt = System.nanoTime(); while (isShowing) { val j = System.nanoTime(); val dt = ((j - alt) / 1e9f).coerceIn(0.005f, 0.1f); alt = j; try { hoeren(dt); malen() } catch (e: Exception) { e.printStackTrace() }; repaint(); val rest = 33 - (System.nanoTime() - j) / 1_000_000; if (rest > 0) Thread.sleep(rest) }; laeuft = false; if (isShowing) los() }, "mukke-klangbild").apply { isDaemon = true; priority = 3; start() } }
+    override fun paintComponent(g0: Graphics) { val g = g0 as Graphics2D; g.color = C.GRUND; g.fillRect(0, 0, width, height); val b = bild ?: return; g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(b, 0, 0, width, height, null) }
+
+    private fun hoeren(dt: Float) { val da = Spieler.motor.bildLesen(ein); for (i in ein.indices) { re[i] = ein[i] * (0.5f - 0.5f * cos(2 * PI.toFloat() * i / 2047)); im[i] = 0f }; if (da) fft(); var max = 0f; var summe = 0f
+        for (b in 0 until 16) { val von = 40 * 300f.pow(b / 16f); val bis = 40 * 300f.pow((b + 1) / 16f); var s = 0f; var n = 0; var k = (von * 2048 / RATE).toInt().coerceAtLeast(1); do { s += sqrt(re[k] * re[k] + im[k] * im[k]); n++; k++ } while (k < bis * 2048 / RATE); spek[b] = if (da) s / n * (1 + b * 0.28f) else 0f; max = maxOf(max, spek[b]) }
+        spitze = maxOf(max, spitze * (1 - dt * 0.25f), 0.5f); for (b in 0 until 16) { val z = (spek[b] / spitze).pow(0.7f); glatt[b] += (z - glatt[b]) * (1 - exp(-dt * if (z > glatt[b]) 28f else 7f)); summe += glatt[b] }
+        bass = (glatt[0] + glatt[1] + glatt[2]) / 3; mitte = (5..9).map { glatt[it] }.average().toFloat(); hoehe = (11..15).map { glatt[it] }.average().toFloat(); laut = summe / 16; bassMittel += (bass - bassMittel) * dt * 2; puls = if (bass > bassMittel * 1.35f && bass > 0.25f && puls < 0.35f) 1f else puls * exp(-dt * 6)
+        fahrt += dt * (0.25f + laut * 1.9f); drehung += dt * (0.12f + mitte * 1.1f); ton += dt * (0.012f + hoehe * 0.05f) }
+    private fun fft() { val n = 2048; var j = 0; for (i in 1 until n) { var b = n shr 1; while (j and b != 0) { j = j xor b; b = b shr 1 }; j = j or b; if (i < j) { val a = re[i]; re[i] = re[j]; re[j] = a } }
+        var l = 2; while (l <= n) { val w = -2 * PI / l; val cr = cos(w).toFloat(); val ci = sin(w).toFloat(); var i = 0; while (i < n) { var r = 1f; var m = 0f; for (k in 0 until l / 2) { val a = i + k; val b = a + l / 2; val x = re[b] * r - im[b] * m; val y = re[b] * m + im[b] * r; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; val t = r * cr - m * ci; m = r * ci + m * cr; r = t }; i += l }; l = l shl 1 } }
+
+    private fun h(x: Int, y: Int): Float { var n = x * 374761393 + y * 668265263; n = (n xor (n ushr 13)) * 1274126177; return ((n xor (n ushr 16)) and 0xffff) / 65535f }
+    private fun n2(x: Float, y: Float): Float { val xi = floor(x); val yi = floor(y); val a = xi.toInt(); val b = yi.toInt(); var fx = x - xi; var fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); val o = h(a, b); val u = h(a, b + 1); return (o + (h(a + 1, b) - o) * fx).let { it + (u + (h(a + 1, b + 1) - u) * fx - it) * fy } }
+    private fun fbm(x0: Float, y0: Float, n: Int = 3): Float { var a = 0.54f; var s = 0f; var x = x0; var y = y0; for (i in 0 until n) { s += a * n2(x, y); x = x * 2.03f + 17.1f; y = y * 2.03f + 9.3f; a *= 0.5f }; return s }
+    private fun sp(x0: Float): Float { val x = x0.coerceIn(0f, 1f) * 14.999f; val i = x.toInt(); return glatt[i] + (glatt[minOf(15, i + 1)] - glatt[i]) * (x - i) }
+    private val farbR = floatArrayOf(1f, 1f, 1f, 0.85f, 0.36f); private val farbG = floatArrayOf(0.82f, 0.54f, 0.30f, 0.31f, 0.90f); private val farbB = floatArrayOf(0.48f, 0.24f, 0.43f, 0.62f, 0.42f)
+    private class Farbe { var r = 0f; var g = 0f; var b = 0f }
+    private fun Farbe.dazu(t0: Float, w: Float) { val t = (t0 - floor(t0)) * 5; val i = t.toInt().coerceIn(0, 4); val k = (i + 1) % 5; val f = t - i; r += (farbR[i] + (farbR[k] - farbR[i]) * f) * w; g += (farbG[i] + (farbG[k] - farbG[i]) * f) * w; b += (farbB[i] + (farbB[k] - farbB[i]) * f) * w }
+
+    private fun malen() { val seite = (width / height.toFloat().coerceAtLeast(1f)).coerceIn(0.4f, 3f); val hh = 150; val w = (hh * seite).toInt(); val vorn = BufferedImage(w, hh, BufferedImage.TYPE_INT_RGB); val pix = (vorn.raster.dataBuffer as DataBufferInt).data; val f = welt
+        val teile = (0 until hh step 10).map { ab -> FAEDEN.submit { val c = Farbe(); for (y in ab until minOf(hh, ab + 10)) for (x in 0 until w) { c.r = 0f; c.g = 0f; c.b = 0f; val u = (x - w / 2f) / hh; val v = (y - hh / 2f) / hh; when (f) { 0 -> nebel(u, v, c); 1 -> tunnel(u, v, c); else -> mandala(u, v, c) }; val vx = x / w.toFloat() - 0.5f; val vy = y / hh.toFloat() - 0.5f; val d = (1 - (vx * vx + vy * vy) * 0.9f) * 1.7f; pix[y * w + x] = (kurve(c.r * d) shl 16) or (kurve(c.g * d) shl 8) or kurve(c.b * d) } } }; teile.forEach { it.get() }; bild = vorn }
+    private fun kurve(x: Float) = ((1 - exp(-x)) * 255).toInt().coerceIn(0, 255)
+    private fun nebel(u0: Float, v0: Float, o: Farbe) { val z = 1 - bass * 0.12f; val c = cos(drehung * 0.15f) * z; val s = sin(drehung * 0.15f) * z; val u = u0 * c - v0 * s; val v = u0 * s + v0 * c; val q = fbm(u * 1.6f, v * 1.6f + fahrt * 0.22f); val q2 = fbm(u * 1.6f + 5.2f, v * 1.6f - fahrt * 0.18f); val k = 1.4f + bass * 2.2f; val wx = u * 2 + q * k; val wy = v * 2 + q2 * k; val r = fbm(wx + 1.7f + fahrt * 0.09f, wy + 9.2f + fahrt * 0.09f); val r2 = fbm(wx + 8.3f - fahrt * 0.11f, wy + 2.8f - fahrt * 0.11f); val f = fbm(u * 2.2f + r * 2, v * 2.2f + r2 * 2); val l = sqrt(u * u + v * v); val ring = sp(l * 1.3f); val p = 1 + puls * 0.25f
+        o.dazu(ton + f * 0.6f + sqrt(q * q + q2 * q2) * 0.3f, (f * f * 1.7f + 0.04f) * (0.35f + laut * 1.6f) * p); o.dazu(ton + 0.4f + r2 * 0.2f, r * r * r * (0.3f + mitte * 2.2f) * p); o.dazu(ton + 0.2f + l * 0.4f, ring * ring * f * 0.9f * p); val g = n2(u * 38 + r * 5, v * 38 + r2 * 5).pow(14) * hoehe * 9; o.r += g; o.g += g * 0.93f; o.b += g * 0.8f }
+    private fun tunnel(u0: Float, v0: Float, o: Farbe) { val u = u0 + sin(fahrt * 0.13f) * 0.08f; val v = v0 + cos(fahrt * 0.11f) * 0.08f; val a = atan2(v, u); val rad = sqrt(u * u + v * v) * (1 - bass * 0.14f) + 0.0001f; val z = 0.32f / rad + fahrt * 1.3f; val wx = cos(a + drehung * 0.2f) * 1.6f; val wy = sin(a + drehung * 0.2f) * 1.6f; val w = fbm(wx, wy + z * 0.8f); val w2 = fbm(wx * 2 - z * 0.5f, wy * 2 - 3); val spk = sp(abs(a) / PI.toFloat()); val rip = 0.5f + 0.5f * sin(z * 5 + w * 3); var m = (rad / 0.5f).coerceIn(0f, 1f); m = m * m * (3 - 2 * m)
+        o.dazu(ton + z * 0.035f + w * 0.35f, (w * w * 1.3f + 0.05f) * (0.3f + laut * 1.3f) * m); o.dazu(ton + 0.25f + w2 * 0.3f, rip * rip * spk * 1.6f * m); o.dazu(ton + 0.55f, w2 * w2 * w2 * w2 * hoehe * 5 * m); o.dazu(ton + 0.4f, w * w2 * mitte * 0.8f * m); o.dazu(ton + 0.1f, (0.02f + bass * 0.10f + puls * 0.05f) / (rad * rad * 9 + 0.12f)) }
+    private fun glied(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
+    private fun mandala(u: Float, v: Float, o: Farbe) { val rad = sqrt(u * u + v * v) * (1 - bass * 0.1f); val seg = PI.toFloat() / 6; var a = atan2(v, u) + drehung * 0.25f; a = a - floor(a / (2 * seg)) * 2 * seg; a = abs(a - seg); val x = rad * cos(a); val y = rad * sin(a); val vz = fbm(x * 2.2f - fahrt * 0.1f, y * 2.2f); val k = vz * (1 + bass * 2); val f = fbm(x * 3.2f + fahrt * 0.22f + k, y * 3.2f + k); val g = fbm(x * 6 - fahrt * 0.3f + f, y * 6 - drehung * 0.2f + f); val spk = sp(rad * 1.5f); val linie = 1 - glied(0f, 0.07f + spk * 0.1f, abs(f - 0.5f)); val br = rad * 5 - fahrt * 0.15f; val kr = (1 - glied(0f, 0.035f, abs(br - floor(br) - 0.5f) - 0.42f)) * spk
+        o.dazu(ton + rad * 0.55f + f * 0.3f, linie * (0.25f + spk * 1.8f + laut * 0.5f)); o.dazu(ton + 0.3f + g * 0.3f, f * f * (0.25f + mitte * 1.2f)); o.dazu(ton + 0.6f + rad * 0.3f, kr * 1.2f); val h = g.pow(6) * hoehe * 4; o.r += h; o.g += h * 0.93f; o.b += h * 0.8f; o.dazu(ton, (0.01f + puls * 0.05f + bass * 0.04f) / (rad * rad * 14 + 0.1f)) }
+    companion object { private val FAEDEN = Executors.newFixedThreadPool((Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 6)) { r -> Thread(r, "mukke-bildpunkte").apply { isDaemon = true; priority = 3 } } }
+}

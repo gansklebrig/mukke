@@ -1,2 +1,2 @@
-Behoben: Beim Verbinden von Handy und PC konnten beide Apps hängen bleiben. Auch große Sammlungen gleichen jetzt zügig ab.
-Fortschritt: Eine goldene Linie mit Prozent zeigt, was im Hintergrund läuft: Abgleich, Einlesen, Laden und Anhören. Antippen zeigt alles.
+Mukke für Windows kann jetzt viel mehr: Podcasts, Hörbücher, Kapitel, mitlaufende Songtexte, Klangbild auch im Vollbild, WiiM und andere Anlagen, Einschlaf-Timer, „Passt dazu“, Rückblick, kleines Fenster und M3U-Listen.
+Podcast-Abos, Gehörtes und die Stelle in einer Folge sind auf Handy und PC gleich.

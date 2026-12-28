@@ -87,6 +87,10 @@ object Bib : AbBestand {
 
     private fun setzen(l: List<Titel>) { titel = l.associateBy { it.id }; jeAlbum = l.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }; nachSchluessel = l.associate { Pair(it.schluessel, it.id) }
         alben = zusammenlegen(albenAus(l, emptyMap())).sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr }, { it.haupt.name.lowercase() })) }
+    /** Auch Podcast-Folgen und Hörbuch-Kapitel, die zwischen der Musik nie auftauchen. */
+    fun wo(id: String): Titel? = titel[id] ?: Wort.titel(id)
+    fun gehoertSetzen(t: Titel, an: Boolean) { if (an) { folge += t.id; stelle.remove(t.id) } else folge -= t.id; sichern() }
+    fun eigenesSichern() = sichern()
     fun titelVon(p: Platte) = p.alle.flatMap { jeAlbum[it.id] ?: emptyList() }.distinctBy { it.schluessel }
     fun platteVon(t: Titel) = alben.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
 
@@ -133,7 +137,7 @@ object Bib : AbBestand {
     fun loeschePlaylist(nr: Long) { pl.remove(nr); sichern() }
     fun stelleVon(id: String) = stelle[id] ?: 0
     fun setzeStelle(id: String, ms: Long) { if (ms <= 0) { if (stelle.remove(id) == null) return } else { stelle.remove(id); stelle[id] = ms }; sichern() }
-    fun weiterhoeren() = stelle.entries.reversed().mapNotNull { e -> titel[e.key]?.let { Pair(it, e.value) } }
+    fun weiterhoeren() = stelle.entries.reversed().mapNotNull { e -> wo(e.key)?.let { Pair(it, e.value) } }
     fun gehoertDazu(t: Titel, sek: Int) { verlauf = verlauf + Gehoert(System.currentTimeMillis() / 1000, t.id, sek, t.name, t.kuenstler, t.album); val v = verlauf; Ort.im { synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) } }; melden() }
     fun verlaufDazu(l: List<Gehoert>) { verlauf = (verlauf + l).sortedBy { it.zeit }; val v = verlauf; Ort.im { synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) } }; melden() }
     /** Gemerkt, solange sich nichts ändert: Vom Handy kommen Tausende Einträge, die es hier gar nicht gibt. */
@@ -153,7 +157,7 @@ object Bib : AbBestand {
     fun stilMix(name: String): List<Titel> { val s = Stile.von(name) ?: return emptyList(); val m = Stile.ziehen(s, stilTitel(name), { frage(it) }, 60); return if (name == "Sleep") Stile.schlafOrdnen(m) { angaben(it) } else Mischung.flussOrdnen(m, { angaben(it) }) }
 
     // ---- Für den Abgleich ----
-    override fun titel(id: String) = titel[id]; override fun finde(r: LiedRef) = nachSchluessel[r.schluessel]
+    override fun titel(id: String) = wo(id); override fun finde(r: LiedRef) = nachSchluessel[r.schluessel]
     override fun herzen() = herz.toList(); override fun herz(id: String, an: Boolean, zeit: Long) { if (an) herz[id] = zeit else herz.remove(id) }
     override fun alben() = herzAlbum.toList(); override fun album(schluessel: String, an: Boolean) { if (an) herzAlbum[schluessel] = System.currentTimeMillis() else herzAlbum.remove(schluessel) }
     override fun listen() = pl.values.toList(); override fun listeNeu(name: String, titel: List<String>): Long { pl[++plNr] = Playliste(plNr, name, "eigen", titel); return plNr }
@@ -162,7 +166,7 @@ object Bib : AbBestand {
     override fun abos(): Map<String, String> = abo; override fun abo(adresse: String, an: Boolean) { if (an) abo[adresse] = adresse else abo.remove(adresse) }
     override fun gehoert(): Set<String> = folge; override fun gehoert(id: String, an: Boolean) { if (an) folge += id else folge -= id }
     override fun stile(): Map<String, Boolean> = stil; override fun stil(k: String, an: Boolean?) { if (an == null) stil.remove(k) else stil[k] = an }
-    override fun fertig() { sofortSichern(); melden() }
+    override fun fertig() { sofortSichern(); melden(); if (abo.keys != Wort.podcasts.mapTo(HashSet()) { it.adresse }) Wort.auffrischen() }
 }
 
 /** Bilder: Cover aus der Datei oder dem Ordner, verkleinert zwischengespeichert. */
@@ -170,14 +174,18 @@ object Bilder {
     private val da = object : LinkedHashMap<String, java.awt.image.BufferedImage>(64, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, java.awt.image.BufferedImage>?) = size > 260 }
     private val unterwegs = HashSet<String>(); private val ohne = HashSet<String>()
     fun holen(t: Titel?, kante: Int, neu: () -> Unit): java.awt.image.BufferedImage? { if (t == null) return null; val k = "${t.albumId}|$kante"
-        synchronized(da) { da[k]?.let { return it }; if (t.albumId in ohne || !unterwegs.add(k)) return null }
+        if (t.cover.startsWith("http")) return netz(t.cover, kante, neu); synchronized(da) { da[k]?.let { return it }; if (t.albumId in ohne || !unterwegs.add(k)) return null }
         Ort.bilder.execute { val b = try { lesen(t, kante) } catch (_: Exception) { null }; synchronized(da) { unterwegs -= k; if (b != null) da[k] = b else ohne += t.albumId }; if (b != null) Ort.oben(neu) }; return null }
+    /** Bild aus dem Netz (Podcast, Hörbuch, Bandcamp); bleibt auf der Platte. */
+    fun netz(url: String, kante: Int, neu: () -> Unit): java.awt.image.BufferedImage? { if (!url.startsWith("http")) return null; val k = "$url|$kante"; synchronized(da) { da[k]?.let { return it }; if (url in ohne || !unterwegs.add(k)) return null }
+        Ort.bilder.execute { val b = try { val h = File(Ort.cover, "n-" + Rss.kurz(url)); if (!h.isFile) { val n = File(h.path + "." + System.nanoTime()); if (Netz.laden(Adresse(url), n)) n.renameTo(h) }; javax.imageio.ImageIO.read(h)?.let { klein(it, kante) } } catch (_: Exception) { null }; synchronized(da) { unterwegs -= k; if (b != null) da[k] = b else ohne += url }; if (b != null) Ort.oben(neu) }; return null }
     private fun lesen(t: Titel, kante: Int): java.awt.image.BufferedImage? {
         val h = File(Ort.cover, Integer.toHexString(t.albumId.hashCode()) + "-" + t.albumId.length + ".jpg")
         if (!h.isFile) { val o = File(t.ort).parentFile; val f = File(t.ort); val bild = o?.listFiles()?.firstOrNull { Regex("(?i)(cover|folder|front|album(art)?)\\.(jpe?g|png)").matches(it.name) }
             val roh = if (bild != null) bild.path else if (Bib.nurCloud(f)) return null else f.path
             val d = Werkzeug.lauf(Werkzeug.ffmpeg, "-v", "error", "-nostdin", "-i", roh, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(900,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-") ?: return null; if (d.size < 100) return null; val n = File(h.path + "." + Thread.currentThread().id); n.writeBytes(d); Files.move(n.toPath(), h.toPath(), StandardCopyOption.REPLACE_EXISTING) }
-        val q = javax.imageio.ImageIO.read(h) ?: return null; val s = minOf(q.width, q.height); val aus = java.awt.image.BufferedImage(kante, kante, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        return klein(javax.imageio.ImageIO.read(h) ?: return null, kante) }
+    private fun klein(q: java.awt.image.BufferedImage, kante: Int): java.awt.image.BufferedImage { val s = minOf(q.width, q.height); val aus = java.awt.image.BufferedImage(kante, kante, java.awt.image.BufferedImage.TYPE_INT_RGB)
         // in Halbschritten verkleinern, sonst flimmert es
         var z = q.getSubimage((q.width - s) / 2, (q.height - s) / 2, s, s); while (z.width / 2 >= kante) { val k = java.awt.image.BufferedImage(z.width / 2, z.width / 2, java.awt.image.BufferedImage.TYPE_INT_RGB); val g = k.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(z, 0, 0, k.width, k.width, null); g.dispose(); z = k }
         val g = aus.createGraphics(); g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC); g.drawImage(z, 0, 0, kante, kante, null); g.dispose(); return aus }
