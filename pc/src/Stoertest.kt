@@ -39,5 +39,5 @@ object Stoertest { private val aus = File(System.getProperty("mukke.stoer") ?: "
         val r = z.nextInt(6) == 0; val k = if (r) MouseEvent.BUTTON3 else MouseEvent.BUTTON1; val m = if (r) InputEvent.BUTTON3_DOWN_MASK else InputEvent.BUTTON1_DOWN_MASK; val n = if (z.nextInt(5) == 0) 2 else 1
         c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_MOVED, j, 0, p.x, p.y, 0, false)); c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_PRESSED, j, m, p.x, p.y, n, r, k)); if (z.nextInt(6) == 0) { val q = Point(p.x + z.nextInt(200) - 100, p.y + z.nextInt(200) - 100); c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_DRAGGED, j, m, q.x, q.y, 0, false)); c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_RELEASED, j, 0, q.x, q.y, n, false, k)) } else { c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_RELEASED, j, 0, p.x, p.y, n, false, k)); c.dispatchEvent(MouseEvent(c, MouseEvent.MOUSE_CLICKED, j, 0, p.x, p.y, n, false, k)) } }
     /** Was nach draußen führt oder Testdaten wegwirft. */
-    private val VERBOTEN = setOf("Anleitung öffnen", "Im Ordner zeigen", "Fehlerprotokoll kopieren", "Jetzt nachsehen")
+    private val VERBOTEN = setOf("Anleitung öffnen", "Im Ordner zeigen", "Fehlerprotokoll kopieren", "Jetzt nachsehen", "Bei Bandcamp anmelden", "Auf Bandcamp öffnen", "Auf Bandcamp kaufen", "Reinhören", "Link öffnen")
 }

@@ -199,7 +199,14 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Noch mehr:** M macht aus Mukke ein kleines Fenster, das immer oben bleibt. Ordner und M3U-Listen lassen sich einfach ins Fenster ziehen. „Rückblick“ zeigt, was du wann gehört hast, auch vom Handy.
 
-**Noch nicht am PC:** Bandcamp-Streaming, Heimserver und SoundCloud.
+**Bandcamp am PC:** Oben auf „Bandcamp“, dann „Bei Bandcamp anmelden“. Es öffnet sich ein Fenster von Microsoft Edge mit der echten Bandcamp-Seite. Dort meldest du dich an, Mukke sieht dein Passwort nicht. Danach kommen Käufe und Bandcamp-Playlists von allein.
+- **Schickt Bandcamp eine Mail?** Den Link darin kopieren (nicht anklicken) und auf der Anmeldeseite unter „Kam eine Mail von Bandcamp?“ einfügen.
+- **Gekauft:** suchen (auch nach Genre), sortieren, alles mischen. Rechtsklick auf ein Album lädt es herunter, Vorgabe MP3 320 nach `Musik/Mukke`. Qualität und Ordner stehen im Menü mit den drei Punkten.
+- **Für dich** und **Entdecken:** Jedes Regal lässt sich seitlich endlos weiterschieben (Umschalt + Mausrad, ziehen oder Pfeile). Weiter unten kommen immer neue Regale dazu.
+- **Reinhören** öffnet Bandcamps eigenen Player in einem kleinen Fenster, Mukke macht dabei Pause. Gekauft wird auf Bandcamp. Die Merkliste liegt nur auf diesem PC.
+- Womit der Bereich öffnet, steht unter Einstellungen › Bandcamp.
+
+**Noch nicht am PC:** Heimserver und SoundCloud.
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.

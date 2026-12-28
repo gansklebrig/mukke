@@ -43,6 +43,20 @@ class QuellenTest {
         assertEquals("https://p4.bcbits.com/fertig/flac", bc.dateiAdresse(s[0].laden, 11, "flac")); assertEquals("https://p4.bcbits.com/fertig/mp3", bc.dateiAdresse(s[0].laden, 11, "vorbis"))
     }
 
+    private class Fest(val a: (String, String?) -> String?) : BcNetz { override fun text(url: String) = a(url, null); override fun post(url: String, json: String) = a(url, json); override fun datei(url: String, ziel: File, fortschritt: (Float) -> Unit) = BcDatei(false, "", "") }
+    @Test fun bandcampEntdecken() { var frage = ""
+        // neue und alte Schreibweise der Felder, dazu Merch ohne Adresse und eine unbekannte Art
+        val neu = Bandcamp(Fest { u, j -> assertTrue(u.endsWith("/api/discover/1/discover_web")); frage = j!!; """{"results": [{"itemId": 1735317199, "resultType": "a", "title": "FUCHI", "itemUrl": "https://riii.bandcamp.com/album/fuchi?from=discover_page", "primaryImage": {"imageId": 2224596059, "isArt": true}, "albumArtist": null, "bandName": "RIII", "releaseDate": "2026-12-27 00:00:00 UTC"}, {"itemId": 5, "resultType": "a", "title": "Ohne"}, {"itemId": 6, "resultType": "x", "title": "Fremd", "itemUrl": "https://a.bandcamp.com"}, 7], "cursor": "m2"}""" }).entdecken(listOf("Drum & Bass"), "new")
+        assertEquals(1, neu.l.size); assertEquals("m2", neu.weiter); assertEquals(BcNeu("album-1735317199", "FUCHI", "RIII", "https://f4.bcbits.com/img/a2224596059_16.jpg", "https://riii.bandcamp.com/album/fuchi", 1798329600L), neu.l[0]); assertTrue(frage.contains("\"drum-bass\"") && frage.contains("\"cursor\": \"*\"")); Json.lesen(frage)
+        val alt = Bandcamp(Fest { _, _ -> """{"results": [{"id": 9, "result_type": "t", "title": "T", "item_url": "https://x.bandcamp.com/track/t", "primary_image": {"image_id": 3}, "album_artist": "Wer", "band_name": "Label"}], "cursor": "m2"}""" }).entdecken(listOf("dub"), "top", "m2"); assertEquals("track-9", alt.l[0].id); assertEquals("Wer", alt.l[0].kuenstler); assertEquals("dieselbe Marke noch einmal heißt Schluss", null, alt.weiter)
+        for (k in listOf("<html>Fehler</html>", "{}", "{\"error\":true}")) try { Bandcamp(Fest { _, _ -> k }).entdecken(listOf("dub"), "new"); assertTrue(k, false) } catch (e: BcFehler) { assertEquals("Bandcamp antwortet unerwartet", e.message) }
+        val s = Bandcamp(Fest { _, j -> Json.lesen(j!!); """{"auto": {"results": [{"type": "a", "id": 1, "art_id": 2, "name": "Handpan", "band_name": "Ente", "item_url_path": "https://ente.bandcamp.com/album/h"}, {"type": "b", "id": 3, "img_id": 4, "name": "Ente", "item_url_root": "https://ente.bandcamp.com/"}, {"type": "f", "id": 5, "name": "Fan"}]}}""" }).suchen("a\"b"); assertEquals(listOf("album-1", "band-3"), s.map { it.id }); assertEquals("https://ente.bandcamp.com", s[1].seite) }
+    @Test fun bandcampKonto() { assertEquals(null, Bandcamp(Fest { _, _ -> """{"error":true,"error_message":"must be logged in"}""" }).konto()); assertEquals(4242L, Bandcamp(FalschesBandcamp()).konto()!!.fanId)
+        for (k in listOf(null, "<html>", "{\"x\":1}")) try { Bandcamp(Fest { _, _ -> k }).konto(); assertTrue("darf nicht als abgemeldet gelten: $k", false) } catch (_: BcFehler) { } }
+    @Test fun bandcampGeschmack() { assertEquals("drum-bass", bcMarke(" Drum & Bass ")); assertEquals("hip-hop-rap", bcMarke("Hip-Hop/Rap"))
+        val g = bcGeschmack(listOf(Pair(listOf("Electronic", "dub", "München"), 1.0), Pair(listOf("electronic", "Dub", "ambient", "Berlin"), 1.0), Pair(listOf("electronic", "psytrance", "München"), 3.0), Pair(listOf("Folk"), 0.5))); assertEquals(listOf("Psytrance", "Dub", "Ambient", "Folk", "Electronic"), g)
+        assertEquals(mapOf("a" to listOf("Dub", "Ambient"), "b" to listOf("Ambient"), "c" to listOf("Köln")), bcOhneOrte(mapOf("a" to listOf("Dub", "Ambient"), "b" to listOf("Ambient", "Berlin"), "c" to listOf("Köln")))) }
+
     @Test fun subsonic() {
         fun r(s: String) = Antwort(200, """{"subsonic-response": {"status": "ok", $s}}""")
         val w = Attrappe { _, u, _ -> when {
