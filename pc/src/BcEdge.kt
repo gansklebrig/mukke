@@ -57,9 +57,9 @@ class Browser(private val profil: File) {
     val laeuft: Boolean get() = draht != null && ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
 
     /** Startet neu; ein offener wird vorher geschlossen. [fenster] = sichtbar mit dieser Größe, null = ohne Fenster. */
-    @Synchronized fun starten(url: String, fenster: java.awt.Dimension? = null) { schliessen(); val exe = programm ?: throw BcFehler("Dafür braucht Mukke Microsoft Edge oder Google Chrome"); profil.mkdirs(); val merk = File(profil, "DevToolsActivePort"); merk.delete()
+    @Synchronized fun starten(url: String, fenster: java.awt.Dimension? = null, dazu: List<String> = emptyList()) { schliessen(); val exe = programm ?: throw BcFehler("Dafür braucht Mukke Microsoft Edge oder Google Chrome"); profil.mkdirs(); val merk = File(profil, "DevToolsActivePort"); merk.delete()
         val b = arrayListOf(exe.path, "--user-data-dir=${profil.path}", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-background-mode", "--disable-component-update", "--disable-features=msImplicitSignin,Translate")
-        if (fenster == null) { b += "--headless=new"; b += "--mute-audio"; b += "about:blank" } else { b += "--window-size=${fenster.width},${fenster.height}"; b += "--app=$url" }
+        if (fenster == null) { b += "--headless=new"; b += "--mute-audio"; b += "about:blank" } else { b += "--window-size=${fenster.width},${fenster.height}"; b += "--app=$url" }; b += dazu
         if (System.getProperty("user.name") == "root" && !Ort.windows) b += "--no-sandbox"          // nur im Selbsttest unter Linux
         val q = ProcessBuilder(b).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); q.outputStream.close(); p = q; pid = q.pid(); offene += this; bewachen()
         try { val ab = System.nanoTime(); var z: List<String>; while (true) { z = try { merk.readText().split('\n') } catch (_: java.io.IOException) { emptyList() }; if (z.size >= 2) break; if (System.nanoTime() - ab > 25_000_000_000) throw BcFehler("Der Browser für Bandcamp startet nicht"); Thread.sleep(40) }
@@ -79,8 +79,11 @@ class Browser(private val profil: File) {
     /** Wird gerufen, sobald der Nutzer das Fenster schließt. */
     fun wennZu(f: () -> Unit) { val h = ProcessHandle.of(pid).orElse(null); if (h == null) f() else h.onExit().thenRun { f() } }
 
+    /** Ereignisse der Seite, nacheinander auf einem eigenen Faden (dort darf auch [befehl] gerufen werden). */
+    @Volatile var lauscher: ((String, Map<*, *>) -> Unit)? = null; private val ereignisse by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mukke-browser").apply { isDaemon = true } } }
+    fun befehl(was: String, mit: Map<String, Any?> = emptyMap()): Map<*, *> = ruf(was, mit)
     private inner class Ohr : WebSocket.Listener { private val b = StringBuilder()
-        override fun onText(w: WebSocket, d: CharSequence, ende: Boolean): CompletionStage<*>? { b.append(d); if (ende) { val t = b.toString(); b.setLength(0); try { val m = Json.lesen(t) as Map<*, *>; (m["id"] as? Double)?.let { offen.remove(it.toInt())?.complete(m) } } catch (_: Exception) { } }; w.request(1); return null }
+        override fun onText(w: WebSocket, d: CharSequence, ende: Boolean): CompletionStage<*>? { b.append(d); if (ende) { val t = b.toString(); b.setLength(0); try { val m = Json.lesen(t) as Map<*, *>; val n = m["id"] as? Double; if (n != null) offen.remove(n.toInt())?.complete(m) else lauscher?.let { h -> val was = m["method"] as? String; if (was != null) ereignisse.execute { try { h(was, m["params"] as? Map<*, *> ?: emptyMap<String, Any>()) } catch (_: Exception) { } } } } catch (_: Exception) { } }; w.request(1); return null }
         private fun aus() { offen.values.forEach { it.completeExceptionally(BcFehler("Der Browser für Bandcamp ist zu")) } }
         override fun onClose(w: WebSocket, c: Int, g: String): CompletionStage<*>? { aus(); return null }; override fun onError(w: WebSocket, e: Throwable) = aus() }
     private val schreibt = Any()
@@ -140,7 +143,7 @@ object BcKontoNetz : BcNetz {
 object BcHoeren { private val b = Browser(File(Ort.daten, "browser-hoeren")); private val eil = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mukke-hoeren").apply { isDaemon = true } }; @Volatile var offen = false; private set
     fun adresse(n: BcNeu) = "${Bc.BASIS}/EmbeddedPlayer/${n.id.substringBefore('-')}=${n.id.substringAfter('-')}/size=large/bgcol=0b0a08/linkcol=c9a961/tracklist=true/artwork=large/"
     /** Oberflächen-Faden. [sonst] = kein Browser zum Steuern da: dann Bandcamps Seite im üblichen Browser. */
-    fun los(n: BcNeu, sonst: () -> Unit) { Spieler.pause(); offen = true; eil.execute { try { if (b.laeuft) b.gehe(adresse(n)) else { b.starten(adresse(n), java.awt.Dimension(420, 760)); b.wennZu { offen = false } }; Ort.echo("Reinhören ${n.id}") } catch (e: BcFehler) { offen = false; Ort.oben(sonst) } } }
+    fun los(n: BcNeu, sonst: () -> Unit) { Spieler.pause(); ScHoeren.still(); offen = true; eil.execute { try { if (b.laeuft) b.gehe(adresse(n)) else { b.starten(adresse(n), java.awt.Dimension(420, 760)); b.wennZu { offen = false } }; Ort.echo("Reinhören ${n.id}") } catch (e: BcFehler) { offen = false; Ort.oben(sonst) } } }
     fun aus() { if (!offen) return; offen = false; eil.execute { b.schliessen() } }
     val laeuft get() = b.laeuft
 }

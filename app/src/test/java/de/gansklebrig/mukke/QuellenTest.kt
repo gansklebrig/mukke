@@ -111,6 +111,12 @@ class QuellenTest {
         try { s.seite("https://boese.de/x", "z"); assertTrue(false) } catch (e: QuellFehler) { }; assertTrue(w.log.none { it.contains("boese") })
     }
 
+    @Test fun soundcloudRueckleitung() { assertEquals("a b", SoundCloud.codeAus("mukke://soundcloud?code=a%20b&state=st", "st"))
+        for ((u, s) in listOf("mukke://soundcloud?code=a&state=x" to "st", "mukke://soundcloud?state=st" to "st", "mukke://soundcloud?error=access_denied&state=st" to "st", "mukke://soundcloudx?code=a&state=st" to "st", "https://evil.example/?code=a&state=st" to "st", "mukke://soundcloud?code=a&state=" to "")) assertNull(u, SoundCloud.codeAus(u, s))
+        val w = Attrappe { _, _, _ -> Antwort(200, """{"collection": [{"type": "track:repost", "created_at": "2026/10/12 12:03:00 +0000", "origin": {"kind": "track", "urn": "soundcloud:tracks:7", "title": "Neu", "permalink_url": "https://soundcloud.com/reh/neu", "user": {"username": "Reh"}}}, {"type": "x", "origin": null}]}""") }
+        assertEquals(listOf("Neu"), SoundCloud("i", "g", w).seite(SoundCloud.NEUES, "z").eintraege.map { it.name }); assertTrue(SoundCloud.genre("drum & bass", "2026-01-02").endsWith("genres=drum%20%26%20bass&limit=50&linked_partitioning=true&access=playable,preview&created_at%5Bfrom%5D=2026-01-02%2000%3A00%3A00"))
+        for (u in listOf("../me", "soundcloud:users:3")) try { SoundCloud.aehnlich(u); assertTrue(false) } catch (_: QuellFehler) { } }
+
     @Test fun soundcloudSucheUndFolge() {
         val w = Attrappe { m, u, k -> when {
             u.contains("/tracks?q=") -> Antwort(200, """{"collection": [{"kind": "track", "urn": "soundcloud:tracks:7", "title": "Tau", "permalink_url": "https://soundcloud.com/reh/tau", "duration": 1000, "access": "preview", "user": {"username": "Reh", "urn": "soundcloud:users:3", "permalink_url": "https://soundcloud.com/reh"}}, {"kind": "track", "title": "Falsch", "permalink_url": "https://boese.de/x"}], "next_href": null}""")

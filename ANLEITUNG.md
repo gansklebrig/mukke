@@ -206,7 +206,13 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 - **Reinhören** öffnet Bandcamps eigenen Player in einem kleinen Fenster, Mukke macht dabei Pause. Gekauft wird auf Bandcamp. Die Merkliste liegt nur auf diesem PC.
 - Womit der Bereich öffnet, steht unter Einstellungen › Bandcamp.
 
-**Noch nicht am PC:** Heimserver und SoundCloud.
+**SoundCloud am PC:** Oben auf „SoundCloud“, dann Client ID und Client Secret eintragen, dieselben wie am Handy (sie stehen auf https://soundcloud.com/you/apps bei deiner App). An der App musst du nichts umstellen. Es öffnet sich ein Fenster mit der echten SoundCloud-Seite, dort anmelden und zustimmen.
+- **Für dich:** Neues von Leuten, denen du folgst, zuletzt Gehörtes, Ähnliches zu Titeln, die dir gefallen, und Frisches nach Genre. Regale lassen sich seitlich weiterschieben.
+- **Hören:** Ein Klick öffnet den Player von SoundCloud in einem kleinen Fenster. Rechts in Mukke steht, was dort läuft, mit Pause und Weiter. Er spielt nie zugleich mit deiner Musik.
+- **Nacheinander:** „Alle nacheinander“ oder Rechtsklick › „Ab hier nacheinander hören“. Wie am Handy füllt Mukke dafür nur die private Playlist „Mukke Warteschlange“ in deinem Konto.
+- Einen einzelnen SoundCloud-Link kannst du auch ohne Verbindung hören.
+
+**Noch nicht am PC:** Heimserver.
 
 ## Anlage (WiiM)
 Im Spieler auf **Anlage**. Handy und WiiM müssen im selben WLAN sein. Das Handy schickt den fertig gemischten Ton, darum klingen auch Übergänge dort. Mehrere gekoppelte WiiM spielen gemeinsam. Tasten wirken mit etwas Verzögerung.

@@ -135,7 +135,7 @@ object Spieler {
     private fun box() = Anlage.box != null
     private fun fehler(t: Titel, f: String) { hinweis("${t.name}: $f", null); if (++pech < 5 && spielt && schlange.weiter(true)) starten(null, true) else { spielt = false; spur = null; motor.halt(); melden() } }
 
-    private fun takt() { val j = System.currentTimeMillis(); if (spielt) BcHoeren.aus(); schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
+    private fun takt() { val j = System.currentTimeMillis(); if (spielt) { BcHoeren.aus(); ScHoeren.still() }; schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
     private var merkTakt = 0L
     // ---- Einschlafen ----
     var schlafBis = 0L; private set

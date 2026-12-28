@@ -3,3 +3,4 @@ Neu unter Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf 
 Die Titelleiste des Fensters ist jetzt passend eingefärbt.
 Alben am PC: nach Genre filtern, nach Genre suchen, Cover größer oder kleiner stellen, mit A bis Z springen. Die Einstellungen haben Reiter statt einer langen Liste.
 Bandcamp am PC: anmelden, Käufe streamen und herunterladen, dazu Vorschläge passend zu deiner Sammlung, Neues von deinen Künstlern, Entdecken und eine Merkliste.
+SoundCloud am PC: suchen, deine Uploads, Likes, Playlists und Leute, dazu Vorschläge in Regalen. Es spielt der Player von SoundCloud, rechts siehst du, was läuft.
