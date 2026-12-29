@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                 for (k in listOf(wahlKnopf(R.drawable.i_zu, "Fertig") { _, x -> x.auswahlWeg() }, wahlKnopf(R.drawable.i_haken, "Alle") { _, x -> x.alleWaehlen() },
                     wahlKnopf(R.drawable.i_schlange, "Schlange") { t, x -> x.auswahlWeg(); sp.ansEnde(t) }, wahlKnopf(R.drawable.i_plus, "Playlist") { t, x -> x.auswahlWeg(); inListe(this@MainActivity, t) },
                     wahlKnopf(R.drawable.i_herz, "Favorit") { t, x -> x.auswahlWeg(); for (y in t.reversed()) bib.favorit(y, true); sp.hinweis("${t.size} Titel sind jetzt Favoriten") },
-                    wahlKnopf(R.drawable.i_laden, "Offline") { t, x -> x.auswahlWeg(); App.lader.titel(t.filter { !bib.istOffline(it) }); sp.hinweis("Wird geladen") })) addView(k, lp(0, dp(60), 1f)) })
+                    wahlKnopf(R.drawable.i_laden, "Offline") { t, x -> x.auswahlWeg(); App.lader.titel(t.filter { !bib.istOffline(it) }); sp.hinweis("Wird geladen") }, wahlKnopf(R.drawable.i_teilen, "Teilen") { t, x -> x.auswahlWeg(); teilBlatt(this@MainActivity, t) })) addView(k, lp(0, dp(60), 1f)) })
             rahmen.addView(this, FrameLayout.LayoutParams(VOLL, SOVIEL, Gravity.BOTTOM)); wahlFeld = this }
         f.setPadding(raender[0], 0, raender[2], raender[3]); wahlText?.text = if (n == 1) "1 Titel gewählt – tippe weitere an" else "$n Titel gewählt"; f.visibility = View.VISIBLE; f.bringToFront()
     }

@@ -119,3 +119,10 @@ fun tempoWaehlen(mitte: Tempo, rand: List<Tempo>, h: TempoHinweis): Float {
     // „210“ steht dran, gehört wurden 70 oder 105: einfaches Verhältnis, also gilt die Zahl
     if (h.ende > 0 && k.none { abs(it / h.ende - 1) < 0.015f }) for (v in floatArrayOf(2f, 3f, 4f, 0.5f, 1.5f)) if (abs(best * v / h.ende - 1) < 0.012f) return best * v
     return best }
+
+/** Tempo mitklopfen. Ab dem vierten Schlag gibt es einen Wert; er bleibt stehen, bis nach zwei Sekunden Pause neu geklopft wird. */
+class Klopfer { private val z = ArrayDeque<Long>(); var schlaege = 0; private set; var bpm = 0f; private set
+    fun schlag(ms: Long) { if (z.isNotEmpty() && ms - z.last() > 2000) { z.clear(); schlaege = 0; bpm = 0f }; if (z.isNotEmpty() && ms - z.last() < 60) return          // Prellen
+        z.addLast(ms); schlaege++; if (z.size > 24) z.removeFirst(); if (z.size < 4) return
+        // Ausgleichsgerade statt nur erster und letzter Schlag: Ein einzelner wackeliger Schlag fällt kaum ins Gewicht
+        val n = z.size; val mx = (n - 1) / 2.0; val my = z.sumOf { (it - z.first()).toDouble() } / n; var a = 0.0; var b = 0.0; for (i in 0 until n) { a += (i - mx) * ((z[i] - z.first()) - my); b += (i - mx) * (i - mx) }; bpm = (60_000 * b / a).toFloat() } }

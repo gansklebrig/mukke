@@ -24,6 +24,7 @@ fun titelMenue(a: MainActivity, t: Titel, entfernen: (() -> Unit)? = null) {
     b.zeile(R.drawable.i_platte, "Album öffnen") { a.bib.platteVon(t)?.let { a.auf(AlbumSeite(a, it)) } ?: a.sp.hinweis("Zu diesem Titel gibt es kein Album") }.zeile(R.drawable.i_person, "Künstler öffnen") { a.auf(KuenstlerSeite(a, t.kuenstler)) }
     if (t.quelle == Quelle.LOKAL) b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { alsBuch(a, listOf(t), t.album.ifEmpty { t.name }) }
     if (!t.wort) b.zeile(R.drawable.i_blende, "Eine Stunde dazu", "passende Titel aus deiner Sammlung") { stundeBlatt(a, t.name, listOf(t)) }
+    teilZeilen(a, b, t)
     if (entfernen != null) b.zeile(R.drawable.i_eimer, "Hier entfernen") { entfernen() }
     b.zeigen()
 }

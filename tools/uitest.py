@@ -26,7 +26,7 @@ def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
-TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich", "speicher"], "3": ["bedienung", "rueckblick"]}
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich", "teilen", "speicher"], "3": ["bedienung", "rueckblick"]}
 NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
@@ -884,6 +884,10 @@ def speicher():
     if not v: merke("SD-Karte nachgebildet", False, f"{d}"); heil("Umzug insgesamt", n); return
     karte = "/storage/" + v[0]; frisch(); time.sleep(4); n = len(echos()); klick("Musik"); klick("Titel"); time.sleep(1); orte("Musik"); foto("umzug_sd"); klick("SD-Karte › Music › Mukke"); time.sleep(3); klick("Alles umziehen"); w = warte("Umzug: Umgezogen", 60, n); pruefe("Umzug auf die SD-Karte", bool(w) and liste(karte + "/Music/Mukke") == ["./Klickgans/Umzugslied.mp3"] and not liste("/sdcard/Music/Mukke"), f'{w or echos()[n:][-6:]} {liste(karte + "/Music/Mukke")}'); w = warte("Umzug: \\d+ Lieder", 3, n); pruefe("Kennungen ziehen mit", bool(w) and " 0 Lieder" not in w, w); pruefe("Favorit ist nach allen Umzügen noch da", herz()); foto("umzug_favorit"); n = len(echos()); m = teil("Umzugslied"); m and tippe(m); pruefe("Lied spielt von der SD-Karte", bool(warte("Spielt Umzugslied", 10, n)))
     n = len(echos()); orte("Podcasts"); foto("umzug_podcasts"); zurueck(2); adb(f"rm -r {karte}/Music/Mukke"); adb("sm set-virtual-disk false"); heil("Umzug insgesamt", n)
+def teilen():
+    """Ein Lied als Datei über Androids Teilen weitergeben, einzeln und mehrere."""
+    frisch(); klick("Musik"); klick("Titel"); time.sleep(1); n = len(echos()); klick("Morgenrot von Klickgans", lang=True); time.sleep(1); (finde("Datei teilen") or adb("input swipe 540 1900 540 1000 250")); time.sleep(1); foto("teilen_menue"); x = baum(); pruefe("Ohne Bandcamp-Seite kein Link im Angebot", bool(finde("Datei teilen", x)) and not finde("Bandcamp-Link teilen", x))
+    klick("Datei teilen"); w = warte("Teilt 1 Datei content://media/", 5, n); time.sleep(3); foto("teilen_datei"); v = adb("'dumpsys activity activities | grep -m3 -i resumed'"); pruefe("Androids Teilen geht auf", bool(w) and "hooser" in v, f"{w} {v[:200]}"); zurueck(); heil("Teilen insgesamt", n)
 def zufall():
     """Wild herumtippen, auch mit zwei Fingern und Drehen. Allein aufgerufen (Fehlersuche) mit mehr Folgen."""
     adb("logcat -G 16M")          # sonst ist das Protokoll schneller voll, als man es lesen kann

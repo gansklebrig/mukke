@@ -29,4 +29,9 @@ class GenresTest {
         fun s(id: String, name: String, ms: Long) = Titel(id, Quelle.BANDCAMP, name, "K", "A", "A", 1, ms)
         val t = listOf(s("1", "Lied 6", 200_000), s("2", "Lied 7", 200_700), s("3", "Lied 8", 260_000), s("4", "Fremd", 200_000)); val d = AbAnalyse.dazu(l, t) { null }; assertEquals(listOf("1", "2"), d.keys.map { it.id }); assertEquals(100f, d[t[0]]!!.bpmVorn, 0f); assertEquals("Länge weicht ab: nicht auf dem Schlag mischen", 0f, d[t[1]]!!.bpmVorn, 0f)
         assertTrue(AbAnalyse.dazu(l, t) { l[k("Lied 6")] }.isEmpty()); assertTrue(AbAnalyse.lesen("kaputt").isEmpty()); assertTrue(AbAnalyse.eigene(t, l) { l[k("Lied 6")] }.keys.all { "fremd" in it }) }
+    @Test fun teilenLinks() { val u = "https://band.bandcamp.com/album/platte"; fun t(q: Quelle, ort: String) = Titel("1", q, "Lied", "Band", "Platte", "A", 1, 1000, ort = ort)
+        fun p(q: Quelle, seite: String) = Platte(Album("A", q, "Platte", "Band", seite = seite), listOf(Album("A", q, "Platte", "Band", seite = seite)))
+        assertEquals(u, bandcampLink(t(Quelle.BANDCAMP, u), null)); assertEquals("Datei mit Kauf: Seite vom Album", u, bandcampLink(t(Quelle.LOKAL, "content://media/1"), p(Quelle.BANDCAMP, u))); assertEquals(null, bandcampLink(t(Quelle.LOKAL, "content://media/1"), p(Quelle.LOKAL, "")))
+        assertEquals("nie Ton-Adressen oder Zugänge", null, bandcampLink(t(Quelle.BANDCAMP, "https://t4.bcbits.com/stream/abc?token=1"), null)); assertEquals(null, bandcampLink(t(Quelle.SERVER, "https://ich:geheim@heim.de/album/x"), p(Quelle.SERVER, "https://heim.de/album/x")))
+        assertEquals("Band – Lied\n$u", linkText(listOf(Pair(t(Quelle.BANDCAMP, u), u)))) }
 }

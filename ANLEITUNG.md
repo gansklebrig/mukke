@@ -193,6 +193,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
 
+**Lieder teilen:** Am Handy ein Lied gedrückt halten (oder ⋮ im Spieler): „Bandcamp-Link teilen“ schickt die Bandcamp-Seite, „Datei teilen“ das Lied selbst. Angezeigt wird nur, was es zu dem Lied gibt. Mehrere Lieder: auswählen, dann „Teilen“. Am PC Rechtsklick › „Teilen“: Link oder Datei kopieren und im Messenger mit Strg + V einfügen.
+
 **Speicherort wählen und umziehen:** Am PC Einstellungen › „Speicherorte“: Klick auf den Ort neben Bandcamp-Musik, Hörbüchern oder Podcasts, dann „Anderer Ordner …“. Am Handy Einstellungen › „Offline und Daten“ › „Ordner für …“. Liegt schon etwas da, fragt Mukke, ob nur Neues dorthin soll oder alles umzieht. Beim Umzug kannst du weiter Musik hören; Favoriten, Playlists und Stellen bleiben. Schließt du Mukke, geht es beim nächsten Start weiter. Ganze Musikordner ziehen am PC über das Kisten-Zeichen neben dem Ordner um. Am Handy erlaubt Android nur Ordner innerhalb von „Music“ und „Audiobooks“; hat eine andere App die Dateien abgelegt, fragt Android einmal, ob Mukke sie löschen darf.
 
 **Ganze Sammlung analysieren:** Auf „Start“ unter den Genres oder in Einstellungen › Hören. Mukke bestimmt für jeden Song Tempo, Tonart, Klangfarbe und Genre und nutzt dafür fast den ganzen Prozessor; oben siehst du die Restzeit. Du kannst dabei Musik hören und Mukke jederzeit schließen, es geht beim nächsten Start weiter. Sind Handy und PC verbunden, bekommt das Handy die Ergebnisse von selbst.

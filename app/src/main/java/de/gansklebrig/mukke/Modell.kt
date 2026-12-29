@@ -260,3 +260,8 @@ object Ausgaenge {
 }
 /** Reihen in der gewünschten Folge; was in [folge] nicht vorkommt, bleibt hinter seinem bisherigen Vorgänger. */
 fun reihenOrdnen(da: List<String>, folge: List<String>): List<String> { val o = folge.filter { it in da }.distinct().toMutableList(); for ((i, n) in da.withIndex()) if (n !in o) { val v = da.take(i).lastOrNull { it in o }; o.add(if (v == null) 0 else o.indexOf(v) + 1, n) }; return o }
+
+/** Die öffentliche Bandcamp-Seite zu einem Lied, sonst null. Liegt es als Datei da und ist zugleich ein Kauf, kommt sie vom Album. Nie Ton-Adressen, eigene Server oder Zugangsdaten. */
+fun bandcampLink(t: Titel, p: Platte?): String? { val gut = Regex("https://[^/?#@]+/(album|track)/[^?#]+"); return (listOf(if (t.quelle == Quelle.BANDCAMP) t.ort else "") + (p?.alle ?: emptyList()).filter { it.quelle == Quelle.BANDCAMP }.map { it.seite }).firstOrNull { gut.matches(it) } }
+/** Text zum Verschicken: was es ist, darunter je Album ein Link. */
+fun linkText(l: List<Pair<Titel, String>>): String = l.groupBy { it.second }.entries.joinToString("\n\n") { (u, x) -> (if (x.size <= 5) x.joinToString("\n") { "${it.first.kuenstler} – ${it.first.name}" } else "${x[0].first.kuenstler} – ${x[0].first.album}") + "\n" + u }
