@@ -114,6 +114,8 @@ object Anlage {
         val h = l.firstOrNull { it.ort == box?.ort } ?: l[0]; var fehlt = if (l.size < g.teile.size) "Nicht alle Anlagen der Gruppe antworten" else null
         fun rest(o: List<Pair<Box, Boolean>>) { val (x, an) = o.firstOrNull() ?: run { dann(fehlt); return }; koppeln(x, an) { f -> if (f != null) fehlt = f; rest(o.drop(1)) } }
         val weiter = { rest(mit.filter { m -> l.none { it.ort == m.ort } }.map { it to false } + l.filter { x -> x.ort != h.ort && mit.none { it.ort == x.ort } }.map { it to true }) }; if (box?.ort == h.ort) weiter() else starten(h) { f -> if (f != null) dann(f) else weiter() } } } }
+    /** Nach einer Pause ein anderes Lied: frischer Strom, damit die Anlage nicht erst ihren Rest vom alten spielt. */
+    fun neuAnsetzen() { val b = box ?: return; val s = Sender(); Spieler.motor.ausgabe(s, true); eil.execute { try { Dlna.starten(b, s.adresse(eigeneIp(b))) } catch (e: Exception) { Ort.echo("Neu ansetzen: $e"); try { Dlna.weiter(b) } catch (_: Exception) { } } } }
     fun halt(an: Boolean) { val b = box ?: return; eil.execute { try { if (an) Dlna.pause(b) else Dlna.weiter(b) } catch (_: Exception) { } } }
     fun laut(b: Box, dann: (Int) -> Unit) = eil.execute { try { val v = if (dabei(b)) gruppe.lesen(box!!, mit)[b.ort] ?: Dlna.lautstaerke(b) else Dlna.lautstaerke(b); stand[b.ort] = v; Ort.oben { dann(v) } } catch (_: Exception) { } }
     private val gruppe = LautGruppe()

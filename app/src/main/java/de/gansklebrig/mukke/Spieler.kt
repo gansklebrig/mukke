@@ -77,10 +77,12 @@ class Spieler(private val ctx: Context) {
         if (laedt) { startSpielen = true; spielt = true; Dienst.sicherstellen(ctx); melden(); boxWeiter(); return }          // wird gerade geöffnet: es spielt, sobald es da ist
         spielt = true; motor.spielen(); Dienst.sicherstellen(ctx); melden(); boxWeiter()
     }
-    private fun boxWeiter() {
+    private fun boxWeiter(neu: Boolean = false) {
         boxDa = android.os.SystemClock.elapsedRealtime(); if (boxVerloren) { boxVerloren = false; box?.let { ausgeben(it); return } }
         // nach kurzer Pause macht die Anlage einfach weiter; nach langer hat sie die Verbindung meist abgebaut, dann neu starten
-        box?.let { b -> if (motor.netzStill) { motor.netzStill = false; if (android.os.SystemClock.elapsedRealtime() - boxPause > 25_000) ausgeben(b) else App.im { try { Dlna.weiter(b); zweitBox?.let { Dlna.weiter(it) } } catch (_: Exception) { App.haupt.post { if (box == b) ausgeben(b) } } } } }
+        box?.let { b -> if (motor.netzStill) { motor.netzStill = false; val aus = android.os.SystemClock.elapsedRealtime() - boxPause
+            // ein anderes Lied nach einer Pause: In der Anlage liegen noch Sekunden vom alten, die will niemand mehr hören
+            if (neu && aus > 1000) { motor.ausgabe(Sender()); ausgeben(b) } else if (aus > 25_000) ausgeben(b) else App.im { try { Dlna.weiter(b); zweitBox?.let { Dlna.weiter(it) } } catch (_: Exception) { App.haupt.post { if (box == b) ausgeben(b) } } } } }
     }
     fun pause(vonHand: Boolean = true) { if (vonHand) fokusWieder = false; if (!spielt) return; spielt = false; if (laedt) startSpielen = false; motor.pause(); merken(); melden()
         // die Anlage selbst anhalten: sonst spielt sie erst ihren Vorrat von einigen Sekunden zu Ende
@@ -205,7 +207,7 @@ class Spieler(private val ctx: Context) {
         if (pos == null && merkt(t)) App.bib.stelle(t.id).let { if (it > merkenVon(t)) { pos = it - 3000; hinweis("Weiter bei ${zeitText(it)}") } }
         nachtPruefen(); kapitelHolen(t); titel = t; laedt = true; startSpielen = spielen; spielt = spielen; wartetPos = pos ?: 0
         naechste = null; naechsteId = ""; uebergang = ""; vorladenId = ""; motor.vormerken(null, null)
-        if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter() }
+        if (spielen) { if (!fokus()) { spielt = false; startSpielen = false }; Dienst.sicherstellen(ctx); if (spielt) boxWeiter(true) }
         melden()
         App.eilig.execute {
             try {

@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 
 /**
  * Wie ein Stück klingt, in 16 Zahlen: Verteilung von tief bis hell, Fläche oder Schläge, Druck im Bass, wie bewegt, Dur oder Moll.
- * Gemessen an den 90 Sekunden um die Mitte. Reine Rechnung ohne Android. Die Bedeutung der Stellen nie ändern, nur bei neuer Fassung neu messen.
+ * Gemessen an Proben aus dem ganzen Stück ([Analyse]), bei kurzen an der Mitte. Reine Rechnung ohne Android. Die Bedeutung der Stellen nie ändern, nur bei neuer Fassung neu messen.
  */
 object Klangfarbe {
     const val N = 16

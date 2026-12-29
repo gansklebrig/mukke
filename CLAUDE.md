@@ -32,7 +32,9 @@ Kotlin ohne Fremd-Bibliotheken, Oberfläche im Code. Quellen: `app/src/main/java
 - **Nextory:** hat keine offene Schnittstelle und keinen Web-Player. PC: `HandyApp.kt` zeigt die echte App über scrcpy (feste Fassung + Prüfsumme). Handy: öffnen, Steuerung nur über `MediaBrowserService`. Nie Benachrichtigungs-Zugriff oder Bedienungshilfe verlangen: Play Protect blockiert sonst seitlich installierte Apps.
 - **Rückblick** (`Rueckblick.kt` rein, `RueckblickSzenen.kt` Bilder, `RueckblickSeite.kt` Activity): Geldbeträge immer als Schätzung kennzeichnen.
 - **Würfel** (`Wuerfel.kt`, `Klangfarbe.kt`, rein, Tests in `WuerfelTest.kt`): Mixe nie zufällig ziehen, sondern über `Bibliothek.wuerfeln` / `Vorschlaege.wuerfeln`: Mittelpunkt, Ähnliches sammeln, Versuche bewerten, Bogen ordnen. `Angaben.klang` = 16 Zahlen (leer = noch nicht gemessen, 1 Byte = nicht messbar); Bedeutung der Stellen nie ändern. PC: eigene Datei `klang.txt`.
-- **Passende Titel** (`Aehnlich.kt`, rein): nur aus der eigenen Sammlung.
+- **Passende Titel** (`Aehnlich.kt`, rein): nur aus der eigenen Sammlung. Doppeltes Tempo zählt nur, wenn auch gleich viele Schläge zu hören sind (`tempoNaehe(Angaben, Angaben)`); ohne Schlagworte nie allein wegen Tempo und Tonart; hart gegen weich über `Stile.lager`. Echter Fall als Test: `rnbBekommtKeinDarkpsy`.
+- **Klangfarbe** kommt aus sechs Proben über das ganze Stück (`Analyse.typisch`). Ob ein Titel neu dran ist, sagt nur `veraltet()`, nie ein Vergleich mit `ANALYSE_STAND`.
+- **Anderes Lied nach einer Pause:** ohne Blende; spielt eine Anlage, bekommt sie einen frischen `Sender`, sonst käme erst ihr Vorrat vom alten.
 - **Schnellblättern:** eigener Griff statt Androids `isFastScrollEnabled` – der lag über den Mehr-Tasten.
 - **Widgets:** Fläche und Rahmen sind eigene Bilder (`w_flaeche`, `w_rand`), Deckkraft über `setImageAlpha`; nur Aufrufe nutzen, die RemoteViews ab Android 10 kann.
 - **Arbeitszweige:** `[nur: a, b]` in der Commit-Nachricht ruft im Emulator nur diese Funktionen aus `uitest.py` auf; Bericht in `testbericht-<zweig>`. Auf `main` läuft immer alles.

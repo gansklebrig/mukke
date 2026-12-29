@@ -1,3 +1,3 @@
-Genres genauer: „DnB“ und „Drum & Bass“ sind dasselbe, „Melodic Techno“ zählt auch zu Techno. Nennt ein Album viele Stile, bekommt jedes Lied nur die, die zu seinem Tempo passen.
-Steht am Album nur „Electronic“ oder eine Stadt, ordnet Mukke es jetzt nach Album, Künstler, Bandcamp-Label und Klang ein.
-PC: Deine Bandcamp-Käufe haben jetzt auch eine Genre-Leiste. Ein Klick neben ein offenes Fenster schließt es.
+Ähnliche Lieder passen jetzt wirklich: 90 und 180 BPM gelten nicht mehr als gleich, wenn es ganz anders klingt, und Hartes landet nicht mehr bei Ruhigem.
+Der Klang wird aus dem ganzen Stück bestimmt statt nur aus der Mitte. Songs, bei denen dort ein ruhiger Teil lag, analysiert Mukke von allein neu; alles andere bleibt.
+Nach einer Pause beginnt ein anderes Lied sofort, ohne Rest vom alten und ohne Überblendung – auch auf WLAN-Anlagen.

@@ -71,7 +71,7 @@ object Genres {
     private fun leute(t: Titel): Set<String> { val o = LinkedHashSet<String>(); o += normName(t.kuenstler); for (x in t.kuenstler.split(UND)) o += normName(x); val i = t.name.indexOf(" - "); if (i > 1) { val v = t.name.substring(0, i); o += normName(v); for (x in v.split(UND)) o += normName(x) }; return o.filterTo(LinkedHashSet()) { it.length > 2 && it !in VIELE } }
     /** Auf Bandcamp: wessen Seite es ist (Künstler oder Label). */
     private fun haus(t: Titel): String? = if (t.quelle != Quelle.BANDCAMP || !t.ort.startsWith("http")) null else t.ort.substringAfter("://").substringBefore('/').lowercase().takeIf { it.isNotEmpty() && it != "bandcamp.com" }
-    private fun naehe(a: P, b: P): Float { val k = Klangfarbe.naehe(a.ort, b.ort); val x = a.a.bpm; val y = b.a.bpm; val t = if (x > 0 && y > 0) Aehnlich.tempoNaehe(x, y) else if (x <= 0 && y <= 0) 0.9f else 0.05f; return k * 0.6f + t * 0.4f * minOf(1f, k * 2.5f) }
+    private fun naehe(a: P, b: P): Float { val k = Klangfarbe.naehe(a.ort, b.ort); val x = a.a.bpm; val y = b.a.bpm; val t = if (x > 0 && y > 0) Aehnlich.tempoNaehe(a.a, b.a) else if (x <= 0 && y <= 0) 0.9f else 0.05f; return k * 0.6f + t * 0.4f * minOf(1f, k * 2.5f) }
     /** Auch wer so klingt wie seine Nachbarn, muss die Klangregel des Stils bestehen (Tempo). */
     private fun passtTempo(stil: String, a: Angaben): Boolean { if (Stile.tempoPasst(stil, a.bpm) == false) return false; val s = Stile.von(stil) ?: return true; return s.klang(StilFrage(emptyList(), "", a)) }
 }

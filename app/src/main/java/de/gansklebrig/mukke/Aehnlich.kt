@@ -20,15 +20,17 @@ class Vorschlag(val t: Titel, val wert: Float, val grund: String)
 class Aehnlich(
     titel: List<Titel>, private val marken: (Titel) -> List<String>, private val angaben: (String) -> Angaben?,
     private val haus: (Titel) -> String = { "" }, verlauf: List<Gehoert> = emptyList(),
+    /** Genres aus [Genres]: auch die nach Künstler, Label und Klang erkannten. */ private val genres: (String) -> Set<String> = { emptySet() },
 ) {
     // ---- Schlagworte: seltene sagen mehr als häufige ----
     private class Marken(val worte: Map<String, String>, val anteil: Map<String, Float>, val roh: List<String>) { var ids = IntArray(0); var gew = FloatArray(0); var laenge = 0f; var nr = 0; var alben = 0 }
-    private class Punkt(val t: Titel, val m: Marken, val stile: Int, val bpm: Float, val ohneBeat: Boolean, val ton: String, val lufs: Float, val wer: String, val haus: String, val ort: FloatArray?)
+    private class Punkt(val t: Titel, val m: Marken, val stile: Int, val bpm: Float, val ohneBeat: Boolean, val ton: String, val lufs: Float, val wer: String, val haus: String, val ort: FloatArray?, val a: Angaben?, val lager: Int)
     private val mass = Klangfarbe.Mass(titel.mapNotNull { angaben(it.id)?.klang })
 
     private val markenVon = HashMap<String, Marken>(); private val alleMarken = ArrayList<Marken>()
     private val markenJe = HashMap<String, Marken>()
     private val stileVon = HashMap<String, Int>(); private val stilNr = Stile.ALLE.withIndex().associate { (i, s) -> s.name to i }
+    private val lagerVon = HashMap<Int, Int>()
     private val nummern = HashMap<String, Int>(); private val idf = ArrayList<Float>()
     private val namen = HashMap<String, String>()
     private val punkte: List<Punkt>
@@ -72,7 +74,8 @@ class Aehnlich(
     private fun punkt(t: Titel, m: Marken): Punkt { val a = angaben(t.id)
         val instr = t.name.contains("instrumental", true)
         val s = if (m.roh.isEmpty() && !instr) 0 else stileVon.getOrPut("${m.nr}|${a?.let { "${(it.bpm / 4).toInt()}/${it.lufs.toInt()}" }}|$instr") { Stile.zuordnen(StilFrage(m.roh, if (instr) t.name else "", a)).fold(0) { x, n -> x or (1 shl (stilNr[n] ?: 0)) } }
-        return Punkt(t, m, s, a?.bpm ?: 0f, a != null && a.bpm <= 0f, a?.tonart ?: "", a?.lufs ?: 0f, normName(t.kuenstler), haus(t), mass.ort(a?.klang)) }
+        val g = genres(t.id); val s2 = if (s != 0) s else g.fold(0) { x, n -> stilNr[n]?.let { x or (1 shl it) } ?: x }; val lager = if (g.isEmpty() && a == null) lagerVon.getOrPut(m.nr) { Stile.lager(m.roh) } else Stile.lager(Stile.passende(m.roh, a) + g)
+        return Punkt(t, m, s2, a?.bpm ?: 0f, a != null && a.bpm <= 0f, a?.tonart ?: "", a?.lufs ?: 0f, normName(t.kuenstler), haus(t), mass.ort(a?.klang), a, lager) }
 
     /** Titel, die nicht in der Sammlung standen, als sie eingelesen wurde, bekommen nachträglich ihre Gewichte. */
     private fun punktSpaeter(t: Titel): Punkt { val n = alleMarken.size; val m = markeZu(t); if (alleMarken.size > n) gewichten(m); return punkt(t, m) }
@@ -89,15 +92,21 @@ class Aehnlich(
         if (beideMarken) { val sicher = min(1f, sqrt(v.m.laenge * c.m.laenge) / 2.5f); s += 3f * sicher * markenNah; g += 3f * sicher; if (markenNah >= 0.15f) sinn = true }
         if (v.stile != 0 && c.stile != 0) { val x = Integer.bitCount(v.stile and c.stile) / Integer.bitCount(v.stile or c.stile).toFloat(); s += 1.5f * x; g += 1.5f; if (x > 0f) sinn = true }
         var ton = 0f; var tempo = 0f
-        if (v.bpm > 0 && c.bpm > 0) { tempo = tempoNaehe(v.bpm, c.bpm); s += 1.6f * tempo; g += 1.6f }
+        if (v.bpm > 0 && c.bpm > 0) { tempo = tempoNaehe(v.a!!, c.a!!); s += 1.6f * tempo; g += 1.6f }
         else if (v.ohneBeat && c.ohneBeat) { tempo = 0.7f; s += 1.2f * tempo; g += 1.2f }
         else if (v.ohneBeat && c.bpm > 0 || c.ohneBeat && v.bpm > 0) { s += 0.2f * 1.2f; g += 1.2f }
         if (v.ton.isNotEmpty() && c.ton.isNotEmpty()) { ton = when (tonAbstand(v.ton, c.ton)) { 0 -> 1f; 1 -> 0.8f; else -> 0.25f }; s += 0.8f * ton; g += 0.8f }
         if (v.lufs < 0 && c.lufs < 0) { s += 0.6f * maxOf(0f, 1 - abs(v.lufs - c.lufs) / 12); g += 0.6f }
         var klang = 0f; if (v.ort != null && c.ort != null) { klang = Klangfarbe.naehe(v.ort, c.ort); s += 2f * klang; g += 2f }
         // allein nach Gehör nur, wenn eine Seite gar keine Schlagworte hat: gleiches Tempo macht aus Rock keinen Techno
-        if (!beideMarken && tempo >= 0.7f && ton >= 0.8f) sinn = true
+        // und nur, wenn es auch ähnlich klingt: dieselbe Tonart im doppelten Tempo macht aus Darkpsy keinen RnB
+        val gehoert = v.ort != null && c.ort != null
+        if (!beideMarken && tempo >= 0.7f && ton >= 0.8f && (if (gehoert) klang >= 0.3f else tempoGleich(v.bpm, c.bpm))) sinn = true
+        if (!beideMarken && gehoert && klang >= 0.6f && tempo >= 0.6f) sinn = true
         var w = s / g
+        // Was ganz anders klingt, retten auch passende Zahlen nicht
+        if (gehoert && klang < 0.25f) w *= min(1f, 0.55f + 1.8f * klang + (if (markenNah >= 0.4f) 0.2f else 0f))
+        if (v.lager * c.lager < 0) w *= 0.45f
         if (v.wer.isNotEmpty() && v.wer == c.wer) { w += 0.12f; if (!beideMarken || markenNah > 0) sinn = true }
         if (v.haus.isNotEmpty() && v.haus == c.haus) w += 0.05f
         return if (sinn) w else -w
@@ -175,7 +184,7 @@ class Aehnlich(
         val wort = gleich?.let { c.m.worte[it] } ?: Stile.ALLE.indices.firstOrNull { v.stile and c.stile and (1 shl it) != 0 && Stile.ALLE[it].name != "Flow" }?.let { Stile.ALLE[it].name }
             ?: c.m.anteil.keys.filter { it in v.m.anteil }.maxByOrNull { w -> nummern[w]?.let { idf[it] } ?: 0f }?.let { namen[it] ?: it }
         if (wort != null) o += wort.replaceFirstChar { it.uppercase() }
-        if (v.bpm > 0 && c.bpm > 0 && tempoNaehe(v.bpm, c.bpm) >= 0.45f) o += "${Math.round(c.bpm)} BPM"
+        if (v.bpm > 0 && c.bpm > 0 && tempoNaehe(v.a!!, c.a!!) >= 0.45f) o += "${Math.round(c.bpm)} BPM"
         if (v.ton.isNotEmpty() && c.ton.isNotEmpty()) when (tonAbstand(v.ton, c.ton)) { 0 -> o += "gleiche Tonart"; 1 -> o += "passende Tonart" }
         if (o.size < 3 && gehoert >= 0.35f) o += "oft zusammen gehört"
         if (o.size < 3 && liste >= 0.3f) o += "zusammen in Playlists"
@@ -225,6 +234,13 @@ class Aehnlich(
         private val ORTE = setOf("germany", "deutschland", "berlin", "munich", "münchen", "hamburg", "leipzig", "köln", "cologne", "dresden", "frankfurt", "stuttgart", "vienna", "wien", "austria", "österreich", "switzerland", "schweiz", "zürich", "zurich", "france", "paris", "lyon", "italy", "rome", "milan", "spain", "barcelona", "madrid", "portugal", "lisbon", "lisboa", "netherlands", "amsterdam", "rotterdam", "belgium", "brussels", "uk", "united kingdom", "england", "scotland", "london", "bristol", "manchester", "ireland", "dublin", "denmark", "copenhagen", "sweden", "stockholm", "norway", "oslo", "finland", "helsinki", "poland", "warsaw", "czech republic", "prague", "hungary", "budapest", "greece", "athens", "israel", "tel aviv", "russia", "moscow", "ukraine", "kyiv", "usa", "united states", "new york", "brooklyn", "los angeles", "san francisco", "california", "portland", "seattle", "chicago", "canada", "montreal", "toronto", "vancouver", "australia", "melbourne", "sydney", "new zealand", "japan", "tokyo", "india", "goa india", "brazil", "são paulo", "sao paulo", "mexico", "mexico city", "south africa", "cape town", "worldwide", "europe")
 
         fun istOrt(wort: String) = wort in ORTE
+        private fun tempoGleich(a: Float, b: Float) = a <= 0 || b <= 0 || maxOf(a, b) / minOf(a, b) < 1.15f
+        /**
+         * Wie [tempoNaehe], hört aber nach, ob „doppelt so schnell“ stimmt. 87 und 174 können derselbe Beat sein, einmal halb gezählt: Dann hört man auch
+         * gleich viele Schläge. Ein ruhiges Stück mit 90 und ein treibendes mit 180 sind dagegen weit auseinander.
+         */
+        fun tempoNaehe(a: Angaben, b: Angaben): Float { val n = tempoNaehe(a.bpm, b.bpm); if (maxOf(a.bpm, b.bpm) / minOf(a.bpm, b.bpm) <= 1.42f) return n; val x = a.klang; val y = b.klang; if (x.size != Klangfarbe.N || y.size != Klangfarbe.N) return n * 0.5f
+            val d = (abs(x[Klangfarbe.ANSCHLAG] - y[Klangfarbe.ANSCHLAG]) + 0.5f * abs(x[Klangfarbe.SCHLAG] - y[Klangfarbe.SCHLAG])) / 30f; return n * exp(-d * d) }
         /** 1 = gleiches Tempo, 0 = weit weg. Doppelt oder halb so schnell zählt fast wie gleich. */
         fun tempoNaehe(a: Float, b: Float): Float { var v = b / a; var f = 1f; while (v > 1.42f) { v /= 2; f *= 0.9f }; while (v < 0.71f) { v *= 2; f *= 0.9f }; val d = abs(v - 1) * 100 / 7f; return f * exp(-d * d) }
     }

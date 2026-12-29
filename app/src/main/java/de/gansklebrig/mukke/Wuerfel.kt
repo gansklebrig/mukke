@@ -30,7 +30,7 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
         if (x.ort != null && y.ort != null) { s += 3f * Klangfarbe.naehe(x.ort, y.ort); g += 3f } else { s += 0.5f; g += 1f }
         val a = x.a; val b = y.a
         if (a != null && b != null) {
-            if (a.bpm > 0 && b.bpm > 0) { s += 1.8f * Aehnlich.tempoNaehe(a.bpm, b.bpm); g += 1.8f } else if (a.bpm <= 0 && b.bpm <= 0) { s += 1.4f; g += 1.8f } else { s += 0.1f; g += 1.8f }
+            if (a.bpm > 0 && b.bpm > 0) { s += 1.8f * Aehnlich.tempoNaehe(a, b); g += 1.8f } else if (a.bpm <= 0 && b.bpm <= 0) { s += 1.4f; g += 1.8f } else { s += 0.1f; g += 1.8f }
             if (a.lufs < 0 && b.lufs < 0) { val d = abs(a.lufs - b.lufs) / 6f; s += 0.7f * exp(-d * d); g += 0.7f }
             val d = tonAbstand(a.tonart, b.tonart); if (a.tonart.isNotEmpty() && b.tonart.isNotEmpty()) { s += 0.6f * (if (d == 0) 1f else if (d == 1) 0.85f else 0.3f); g += 0.6f }
         } else { s += 0.8f; g += 2f }

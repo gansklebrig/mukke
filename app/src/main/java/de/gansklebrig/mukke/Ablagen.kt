@@ -39,5 +39,5 @@ object AbAnalyse {
     /** [hier] = Stand der eigenen Kenntnis. Gibt zurück, was von anderen dazukommt. */
     fun dazu(fremd: Map<String, Angaben>, titel: List<Titel>, hier: (String) -> Angaben?): Map<Titel, Angaben> { val o = LinkedHashMap<Titel, Angaben>(); for (t in titel) { val a = fremd[t.schluessel] ?: continue; if ((hier(t.id)?.stand ?: 0) >= a.stand) continue; passend(a, t)?.let { o[t] = it } }; return o }
     /** Was dieses Gerät selbst beizutragen hat. */
-    fun eigene(titel: List<Titel>, fremd: Map<String, Angaben>, hier: (String) -> Angaben?): Map<String, Angaben> { val o = HashMap<String, Angaben>(); for (t in titel) { val a = hier(t.id) ?: continue; if (a.stand >= ANALYSE_STAND && a.dauer > 0 && (fremd[t.schluessel]?.stand ?: 0) < a.stand) o[t.schluessel] = a }; return o }
+    fun eigene(titel: List<Titel>, fremd: Map<String, Angaben>, hier: (String) -> Angaben?): Map<String, Angaben> { val o = HashMap<String, Angaben>(); for (t in titel) { val a = hier(t.id) ?: continue; if (!veraltet(a) && a.dauer > 0 && (fremd[t.schluessel]?.stand ?: 0) < a.stand) o[t.schluessel] = a }; return o }
 }

@@ -32,6 +32,19 @@ class WuerfelTest {
         println("  Abstand gleiche Art ${gleich / gz}, fremde ${fremd / fz}"); assertTrue(gleich / gz * 2 < fremd / fz)
         assertEquals(1, hoeren(FloatArray(RATE * 2)).klang.size.coerceAtMost(1)) }
 
+    /** Echter Fall: Zu einem ruhigen RnB-Titel (90) kam ein Darkpsy-Track (180) mit gleicher Tonart, weil „doppelt so schnell“ als gleich galt. */
+    @Test fun rnbBekommtKeinDarkpsy() { val ruhig = (0..5).map { hoeren(stueck("hiphop", it)).copy(bpm = 88f + it, tonart = "Am") }; val hart = (0..5).map { hoeren(stueck("psy", it)).copy(bpm = 176f + 2 * it, tonart = "Am") }
+        fun t(id: String, g: String) = Titel(id, Quelle.LOKAL, "Lied $id", "K$id", "A$id", "A$id", 1, 240_000, g)
+        val an = HashMap<String, Angaben>(); ruhig.forEachIndexed { i, a -> an["r$i"] = a }; hart.forEachIndexed { i, a -> an["p$i"] = a }
+        for ((gr, gp) in listOf("R&B" to "Darkpsy", "R&B" to "", "" to "Darkpsy", "" to "")) { val l = (0..5).map { t("r$it", gr) } + (0..5).map { t("p$it", gp) }; val o = Aehnlich(l, { emptyList() }, { an[it] }).passend(listOf(l[0]), 10); println("  „$gr“/„$gp“: ${o.joinToString { "${it.t.id} ${"%.2f".format(it.wert)}" }}"); assertTrue("„$gr“/„$gp“: ${o.map { it.t.id }}", o.none { it.t.id[0] == 'p' } && o.size >= 3)
+            val u = Aehnlich(l, { emptyList() }, { an[it] }).passend(listOf(l[6]), 10); assertTrue("umgekehrt", u.none { it.t.id[0] == 'r' } && u.size >= 3) }
+        assertTrue("ohne Klang zählt doppelt nur halb", Aehnlich.tempoNaehe(Angaben(bpm = 90f), Angaben(bpm = 180f)) < 0.5f); val dnb = hart[0]; assertTrue("halb gezählt bleibt gleich", Aehnlich.tempoNaehe(dnb.copy(bpm = 87f), dnb.copy(bpm = 174f)) > 0.85f) }
+    /** Ein treibendes Stück mit ruhigem Anfang, langem Break genau in der Mitte und ruhigem Schluss klingt in den Angaben trotzdem treibend. */
+    @Test fun breakInDerMitteTaeuschtNicht() { val psy = stueck("psy", 1); val ruhe = stueck("flaeche", 1).also { for (i in it.indices) it[i] *= 0.4f }; val teile = listOf(ruhe, ruhe, psy, psy, psy, ruhe, ruhe, ruhe, psy, psy, psy, psy, ruhe); val a = hoeren(FloatArray(teile.sumOf { it.size }).also { o -> var i = 0; for (x in teile) { x.copyInto(o, i); i += x.size } })
+        val m = Klangfarbe.Mass(emptyList()); fun weit(b: Angaben) = Klangfarbe.abstand(m.ort(a.klang)!!, m.ort(b.klang)!!)
+        val zuPsy = weit(hoeren(psy)); val zuRuhe = weit(hoeren(ruhe)); println("  Break: ${a.bpm} BPM, zu Psy $zuPsy, zu Fläche $zuRuhe"); assertTrue("$zuPsy $zuRuhe", zuPsy * 2.5f < zuRuhe); assertTrue("${a.bpm}", a.bpm > 100)
+        assertTrue("alte Messung wird erneuert", veraltet(a.copy(stand = 2))); assertTrue(!veraltet(a)); val glatt = Angaben(bpm = 145f, dauer = 300_000, welle = ByteArray(160) { 100 }, klang = hoeren(psy).klang, stand = 2); assertTrue("Gutes bleibt gültig", !veraltet(glatt)); assertTrue(veraltet(glatt.copy(stand = 1))); assertTrue(veraltet(null)) }
+
     // ---- Eine Sammlung, in der jedes Genre mehrere Stimmungen hat; die Alben tragen nur das Genre als Schlagwort ----
     private val zu = java.util.Random(7); private val TOENE = arrayOf("Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m", "Fm", "Cm", "Gm", "Dm")
     private class Welt(val titel: List<Titel>, val an: Map<String, Angaben>, val lage: Map<String, Int>)

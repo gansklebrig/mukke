@@ -19,7 +19,7 @@ object Passend {
         // dieselbe Platte aus mehreren Quellen teilt sich ihre Schlagworte
         val je = HashMap<String, List<String>>(); for (p in b.platten) { val w = p.alle.flatMap { m[it.id] ?: emptyList() } + p.alle.map { it.genre }.filter { it.isNotEmpty() }; if (w.isNotEmpty()) for (x in p.alle) je[x.id] = w }
         fun haus(t: Titel) = alben[t.albumId]?.seite?.takeIf { it.startsWith("https://") }?.substring(8)?.substringBefore('/')?.takeIf { it.endsWith(".bandcamp.com") } ?: ""
-        val l = b.sichtbar(emptySet()); val w = Aehnlich(l, { je[it.albumId] ?: m[it.albumId] ?: emptyList() }, { b.angaben(it) }, ::haus, App.db.verlauf())
+        val l = b.sichtbar(emptySet()); val w = Aehnlich(l, { je[it.albumId] ?: m[it.albumId] ?: emptyList() }, { b.angaben(it) }, ::haus, App.db.verlauf(), b.stile().let { b.genres?.je }.let { g -> { id: String -> g?.get(id) ?: emptySet() } })
         App.echo("Passend ${l.size} Titel eingelesen in ${android.os.SystemClock.elapsedRealtime() - j} ms"); da = w; return w }
     fun zu(vorlage: List<Titel>, n: Int, ohne: Set<String>, liste: Long?) = werk().passend(vorlage, n, ohne, listen(liste), App.bib.favoriten.toHashSet())
     /** Spontane Liste rund um ein Lied: es selbst vorn, dahinter bis zu [n] ähnliche in guter Reihenfolge. Läuft gerade ein Schlaf-Mix, kommt nur Ruhiges. */

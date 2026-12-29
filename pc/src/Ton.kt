@@ -35,8 +35,9 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
     /** Die letzten Spitzenwerte für die Anzeige. */
     @Volatile var pegel = 0f; private set
     // ---- Anlage im WLAN ----
-    @Volatile private var netz: Sender? = null; private var frisch = NetzUhr(); @Volatile private var verzugMs = 4500
-    fun ausgabe(s: Sender?) = auftrag { netz?.takeIf { it !== s }?.schliessen(); netz = s; frisch = NetzUhr(); linie?.flush() }
+    private var hoertBis = 0L; @Volatile private var netz: Sender? = null; private var frisch = NetzUhr(); @Volatile private var verzugMs = 4500
+    /** [warten] = erst losspielen, wenn die Anlage zuhört; sonst fehlt der Anfang des Lieds. */
+    fun ausgabe(s: Sender?, warten: Boolean = false) = auftrag { hoertBis = if (warten) System.nanoTime() + 9_000_000_000L else 0L; netz?.takeIf { it !== s }?.schliessen(); netz = s; frisch = NetzUhr(); linie?.flush() }
     /** [sek] = so weit ist die Anlage; der Rest liegt noch in ihrem Vorrat. */
     fun messen(sek: Int) { val s = netz ?: return; val v = s.gesendet * 1000 / RATE - sek * 1000L - 500; if (sek > 0 && v in 0..20_000) verzugMs = ((verzugMs * 3L + v) / 4).toInt() }
     /** Kleiner als 1 beim Einschlafen. */
@@ -57,7 +58,7 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
         for (i in 0..2) offen[i]?.let { if (it !== a && it !== b && it !== c) it.schliessen() }; offen[0] = a; offen[1] = b; offen[2] = c }
     private fun auftrag(f: () -> Unit) { auftraege += f; synchronized(riegel) { riegel.notifyAll() } }
     fun starten(s: PcSpur, an: Boolean) = auftrag { jetzt(s, an) }
-    private fun jetzt(s: PcSpur, an: Boolean) { val war = listOf(m.laufend, m.naechste, m.rest); m.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? PcSpur)?.takeIf { x -> x !== s }?.schliessen() }; linie?.flush(); positionMs = (s.stimme.pos * s.tempo * 1000 / RATE).toLong(); spielt = an; inBlende = false }
+    private fun jetzt(s: PcSpur, an: Boolean) { val war = listOf(m.laufend, m.naechste, m.rest); m.starten(s.stimme, if (s.stimme.pos > 0) 1500 else 240); war.forEach { (it?.kennung as? PcSpur)?.takeIf { x -> x !== s }?.schliessen() }; still(); faden = 0f; positionMs = (s.stimme.pos * s.tempo * 1000 / RATE).toLong(); spielt = an; inBlende = false }
     fun wechseln(s: PcSpur, planen: (PcSpur, Long) -> Plan) = auftrag { val h = m.laufend?.kennung as? PcSpur
         if (!spielt || h == null || h.titel.id == s.titel.id) { jetzt(s, true); return@auftrag }; val altRest = m.rest?.kennung as? PcSpur; val offen = if (m.wartet) m.naechste?.kennung as? PcSpur else null
         val a = m.platzMachen()!!; if (altRest !== m.rest?.kennung) altRest?.schliessen(); offen?.schliessen(); m.wechseln(s.stimme, planen(a.kennung as PcSpur, (a.pos * 1000 / RATE).toLong())); inBlende = true; positionMs = (s.stimme.pos * 1000 / RATE).toLong() }
@@ -66,6 +67,8 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
     fun pause() = auftrag { spielt = false; m.abkuerzen() }; fun weiter() = auftrag { spielt = true }
     fun halt() = auftrag { spielt = false; listOf(m.laufend, m.naechste, m.rest).forEach { (it?.kennung as? PcSpur)?.schliessen() }; m.starten(null); linie?.flush() }
 
+    /** Wirft weg, was Windows noch nicht gespielt hat: Nach einer Pause darf nie ein Rest vom alten Lied kommen. */
+    private fun still() { linie?.let { it.stop(); it.flush(); it.start() } }
     private val format = AudioFormat(RATE.toFloat(), 16, 2, true, false)
     private fun oeffnen(): SourceDataLine? { val info = DataLine.Info(SourceDataLine::class.java, format)
         for (mi in AudioSystem.getMixerInfo().filter { it.name == geraet } + listOf(null)) try { val l = (if (mi == null) AudioSystem.getLine(info) else AudioSystem.getMixer(mi).getLine(info)) as SourceDataLine; l.open(format, RATE / 5 * 4); l.start(); return l } catch (_: Exception) { }
@@ -79,6 +82,7 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
         if (neuesGeraet) { neuesGeraet = false; linie?.close(); linie = null; versucht = 0 }
         if (!spielt && faden <= 0f) { if (netz != null) frisch.anhalten(System.nanoTime()); synchronized(riegel) { if (auftraege.isEmpty()) riegel.wait(200) }; uhr = 0; pegel = 0f; return }
         if (linie == null && System.currentTimeMillis() - versucht > 3000) { versucht = System.currentTimeMillis(); linie = oeffnen() }
+        if (hoertBis > 0) { val z = netz; if (z == null || z.anzahl > 0 || System.nanoTime() > hoertBis) hoertBis = 0L else { Thread.sleep(10); return } }
         melde.clear(); val wer = { m.gilt?.kennung as? PcSpur }; val n = m.rendern(puf, 960) { e -> if (e == Ereignis.UEBERGANG_BEGINNT) inBlende = true; if (e == Ereignis.UEBERGANG_FERTIG) inBlende = false; if (e != Ereignis.PUFFERT) { val w = wer(); ereignis(e, w) } }; nachsehen()
         if (n == 0) { if (m.laufend == null) { spielt = false; faden = 0f } else Thread.sleep(5); return }
         // Pause und Weiter ohne Knacken: kurz aus- und einblenden
@@ -91,7 +95,7 @@ class PcMotor(private val ereignis: (Ereignis, PcSpur?) -> Unit) {
         else { val j = System.nanoTime(); if (uhr == 0L || j - uhr > 500_000_000L) uhr = j; uhr += n * 1_000_000_000L / RATE; val v = (uhr - System.nanoTime()) / 1_000_000; if (v > 0) Thread.sleep(v) }
         val nach = if (nz != null) verzugMs * RATE / 1000 else l?.let { x -> (x.bufferSize - x.available()) / 4 } ?: 0; bildNach = nach.toLong(); bildZeit = System.nanoTime()
         m.gilt?.let { positionMs = ((it.pos - nach).coerceAtLeast(0.0) * ((it.kennung as? PcSpur)?.tempo ?: 1f) * 1000 / RATE).toLong() }
-        if (!spielt && faden <= 0f) l?.drain()
+        if (!spielt && faden <= 0f && l != null) { val bis = System.nanoTime() + 1_000_000_000L; while (l.available() < l.bufferSize && System.nanoTime() < bis && auftraege.isEmpty()) Thread.sleep(8); if (auftraege.isEmpty()) still() }
     }
 }
 
@@ -119,7 +123,8 @@ object Spieler {
     /** Was noch kommt, durch [l] ersetzen; das Laufende läuft weiter. */
     fun danach(l: List<Titel>) { val j = schlange.jetzt ?: return; if (Bc.aufloesen(l) { danach(it) }) return; val w = schlange.wiederholung; schlange.setzen(listOf(j) + l.filter { it.id != j.id }, 0, false); schlange.wiederholung = w; neuPlanen(); melden() }
     fun umschalten() { if (spielt) pause() else weiter() }
-    fun pause() { spielt = false; motor.pause(); Anlage.halt(true); sichern(); melden() }
+    private var pauseSeit = 0L
+    fun pause() { if (spielt) pauseSeit = System.nanoTime(); spielt = false; motor.pause(); Anlage.halt(true); sichern(); melden() }
     fun weiter() { if (titel == null) return; if (spur == null) starten(wartetPos.takeIf { it > 0 }, true) else { spielt = true; motor.weiter(); Anlage.halt(false); melden() } }
     fun naechster() { if (schlange.weiter(true)) starten(null, true) }
     fun zurueck() { if (positionMs > 4000) springe(0) else if (schlange.zurueck()) starten(null, true) else springe(0) }
@@ -141,14 +146,15 @@ object Spieler {
     fun tempoNeu() { val t = titel ?: return; if (t.wort && spur != null) springe(positionMs) }
     private fun abschliessen() { val t = titel ?: return; val s = (gehoertMs / 1000).toInt(); if (s >= 30 || t.dauerMs in 1..60_000 && s * 2000 > t.dauerMs) Bib.gehoertDazu(t, s); gehoertMs = 0 }
     private fun gain(t: Titel): Float { if (t.wort) return 1f; if (nacht) return Nacht.gain(Bib.angaben(t.id)); if (!Einst.an("gleichLaut", true)) return 1f; val l = Bib.angaben(t.id)?.lufs ?: return 1f; return if (l >= 0f) 1f else dbZuFaktor((Einst.zahl("zielLaut", -14) - l).coerceIn(-14f, 9f)) }
-    private fun starten(ab: Long?, an: Boolean, sprung: Boolean = false) { val t = schlange.jetzt ?: return; nachtPruefen(); val n = ++marke
+    private fun starten(ab: Long?, an: Boolean, sprung: Boolean = false) { val t = schlange.jetzt ?: return; nachtPruefen(); val n = ++marke; val stand = !spielt && System.nanoTime() - pauseSeit > 1_000_000_000L
         if (!sprung) { titel?.let { if (spur != null) merke(it) }; abschliessen() }; var pos = ab
         if (pos == null) Bib.stelleVon(t.id).let { if (it > 0 && (t.wort || t.dauerMs >= Einst.zahl("merkenAbMin", 15) * 60_000L)) { pos = maxOf(0, it - 3000); hinweis("Weiter bei ${zeit(it)}", null) } }
         titel = t; spielt = an; naechste = null; naechsteId = ""; motor.vormerken(null, null)
         val anfang = if (pos == null && Einst.blende.art != BlendArt.AUS) (Bib.angaben(t.id)?.anfang ?: 0).let { if (it > 800) it - 100L else 0L } else 0L
         Wort.lief(t); val s = PcSpur(t, (maxOf(pos ?: 0, anfang) * RATE / 1000 / tempo(t)).toLong(), gain(t), tempo(t)) { x, f -> Ort.oben { if (x === spur) fehler(t, f) else if (x === naechste) neuPlanen() } }; spur = s; wartetPos = pos ?: 0
-        if (an && !sprung && n > 1 && !t.wort && Einst.an("weichWechseln", true)) motor.wechseln(s) { alt, ms -> planenUmschalten(Einst.blende, Bib.angaben(alt.titel.id), Bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) } else motor.starten(s, an)
-        Ort.echo("Spielt ${t.name} ab ${pos ?: 0}"); Ansehen.vorziehen(t); if (box() && an) Anlage.halt(false); melden() }
+        if (an && stand && box()) Anlage.neuAnsetzen()          // in der Anlage liegen noch Sekunden vom alten Lied
+        if (an && !stand && !sprung && n > 1 && !t.wort && Einst.an("weichWechseln", true)) motor.wechseln(s) { alt, ms -> planenUmschalten(Einst.blende, Bib.angaben(alt.titel.id), Bib.angaben(t.id), ms, s.stimme.pos.toLong(), pos == null) } else motor.starten(s, an)
+        Ort.echo("Spielt ${t.name} ab ${pos ?: 0}"); Ansehen.vorziehen(t); if (box() && an && !stand) Anlage.halt(false); melden() }
     private fun box() = Anlage.box != null
     private fun fehler(t: Titel, f: String) { hinweis("${t.name}: $f", null); if (++pech < 5 && spielt && schlange.weiter(true)) starten(null, true) else { spielt = false; spur = null; motor.halt(); melden() } }
 
@@ -192,7 +198,7 @@ object Ansehen {
     private fun restZeit(rest: Int): String { val n = erledigt.get() - scanWar; if (!scan || n < 12 || scanAb == 0L) return ""; val min = (System.currentTimeMillis() - scanAb) * rest / n / 60_000; return if (min < 2) ", gleich fertig" else if (min < 90) ", noch etwa $min Min" else ", noch etwa ${(min + 30) / 60} Std" }
     private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
     /** Mit der jetzigen Fassung angehört? Was eine ältere wusste, gilt weiter, bis der Titel wieder dran war. */
-    private fun kennt(t: Titel) = (Bib.angaben(t.id)?.stand ?: 0) >= ANALYSE_STAND
+    private fun kennt(t: Titel) = !veraltet(Bib.angaben(t.id))
     private fun fehlt(t: Titel) = t.quelle == Quelle.LOKAL && t.id !in pech && !kennt(t)
     private fun offen(): Int = Bib.titel.values.count { fehlt(it) }
     /** Diese Titel nebenbei vor allen anderen: aus ihnen wurde eben gewürfelt. */

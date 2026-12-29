@@ -32,12 +32,19 @@ data class Angaben(
     override fun hashCode() = System.identityHashCode(this)
 }
 
-/** 2 = Tempo von 38 bis 325 BPM und Klangfarbe. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
-const val ANALYSE_STAND = 2
+/** 2 = Tempo von 38 bis 325 BPM und Klangfarbe, 3 = Klangfarbe aus dem ganzen Stück statt nur aus der Mitte. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
+const val ANALYSE_STAND = 3
+/** Muss das Stück (noch einmal) analysiert werden? Fassung 2 bleibt gültig, außer sie hat gerade eine ruhige Stelle erwischt. */
+fun veraltet(a: Angaben?): Boolean = a == null || a.stand < 2 || a.stand == 2 && mitteTaeuscht(a)
+/** Fassung 2 maß den Klang an den 90 Sekunden um die Mitte. Lag dort ein Break oder ein ruhiger Teil, klingt das Stück in den Angaben anders als in Wirklichkeit. */
+fun mitteTaeuscht(a: Angaben): Boolean { if (a.klang.size != Klangfarbe.N || a.dauer < 110_000 || a.welle.size < 40) return false; if (a.bpm >= 125f && a.klang[Klangfarbe.ANSCHLAG] < -8) return true          // schnell, und doch kaum Schläge gehört
+    val n = a.welle.size; val halb = (45_000L * n / a.dauer).toInt().coerceIn(1, n / 2); val p = a.welle.sorted()[n * 7 / 10]; val m = a.welle.copyOfRange(maxOf(0, n / 2 - halb), minOf(n, n / 2 + halb)); return m.count { it < p * 0.62f } * 5 >= m.size * 2 }
 private const val HUELLE_HZ = 1000
 private const val SCHRITT = RATE / HUELLE_HZ
 private const val KANTE_S = 45
 private const val MITTE_S = 90
+private const val PROBEN = 6
+private const val PROBE = 15 * RATE
 
 /** Nimmt das ganze Stück häppchenweise (48 kHz Stereo) entgegen und wertet es am Schluss aus. */
 class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis()) {
@@ -46,9 +53,11 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
     private val mitteAb = max(0L, dauerMs * RATE / 1000 / 2 - MITTE_S * RATE / 2)
     private val mitte = ShortArray(MITTE_S * RATE); private var mitteN = 0
     private var frames = 0L
+    /** Proben für die Klangfarbe: sechs mal 15 Sekunden, über das Stück verteilt, ohne Anfang und Schluss. */
+    private val proben = if (dauerMs >= 110_000) ShortArray(PROBEN * PROBE) else ShortArray(0); private val probeN = IntArray(PROBEN); private val probeAb = LongArray(PROBEN) { (dauerMs * RATE / 1000 * (0.17 + 0.132 * it)).toLong() - PROBE / 2 }
     private val laut = Lautheit()
     private var pegel = FloatArray(6000); private var pegelN = 0       // RMS je 50 ms
-    private var sum = 0.0; private var sumN = 0
+    private var sum = 0.0; private var sumN = 0; private var probe = 0
 
     fun dazu(b: FloatArray, n: Int) {
         laut.dazu(b, n)
@@ -58,6 +67,7 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
             if (vornN < vorn.size) vorn[vornN++] = s
             hinten[(hintenN++ % hinten.size).toInt()] = s
             if (frames >= mitteAb && mitteN < mitte.size) mitte[mitteN++] = s
+            if (proben.isNotEmpty()) { val j = probe; if (j < PROBEN && frames >= probeAb[j]) { proben[j * PROBE + probeN[j]++] = s; if (probeN[j] == PROBE) probe++ } }
             sum += (l * l + r * r) * 0.5
             if (++sumN == RATE / 20) {
                 if (pegelN == pegel.size) pegel = pegel.copyOf(pegel.size * 2)
@@ -87,7 +97,7 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
         val cm = chroma(mitte, mitteN)
         return Angaben(
             bpm = ganz.bpm,
-            klang = Klangfarbe.messen(mitte, mitteN, cm),
+            klang = typisch().let { (m, k) -> if (k >= RATE * 30) Klangfarbe.messen(m, k, cm) else Klangfarbe.messen(mitte, mitteN, cm) },
             tonart = tonart(cm).ifEmpty { tonart(vorn, vornN) },
             lufs = laut.lufs(), anfang = anfang * 50, ende = min(dauer, (ende + 1) * 50),
             einklang = (ein - anfang) * 50, ausklang = (ende - aus) * 50,
@@ -95,6 +105,11 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
             dauer = dauer, welle = welle(p),
         )
     }
+
+    /** Die Proben, in denen das Stück so ist wie meistens: Breaks und Flächen zwischendurch bleiben weg, solange mindestens die Hälfte übrig ist. */
+    private fun typisch(): Pair<ShortArray, Int> { val da = (0 until PROBEN).filter { probeN[it] == PROBE }; if (da.size < 3) return Pair(proben, 0)
+        val kraft = da.associateWith { j -> var s = 0.0; for (i in j * PROBE until (j + 1) * PROBE) { val x = proben[i] / 32768.0; s += x * x }; sqrt(s / PROBE) }; val oben = kraft.values.sortedDescending()[da.size / 3]; val gut = da.filter { kraft[it]!! >= oben * 0.6 }.let { g -> if (g.size >= 3) g else da.sortedByDescending { kraft[it]!! }.take(3).sorted() }
+        for ((n, j) in gut.withIndex()) if (n != j) System.arraycopy(proben, j * PROBE, proben, n * PROBE, PROBE); return Pair(proben, gut.size * PROBE) }
 
     private fun hoerbar(p: FloatArray): Pair<Int, Int> {
         val still = max(0.0012f, (p.maxOrNull() ?: 0f) * 0.004f)
