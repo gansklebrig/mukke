@@ -14,7 +14,7 @@ for i in range(8): lied(f"Band {i}/Platte {i}", f"Stück {i}.mp3", f"Stück {i}"
 open(os.path.join(musik, "Flächenreh/Nebelplatte/01 Abendnebel.lrc"), "w", encoding="utf-8").write("[00:00.50]Erste Zeile aus dem Test\n[00:04.00]Zweite Zeile, sie läuft mit\n[00:09.00]Dritte Zeile mit Ä und ß\n")
 folge = os.path.join(ORT, "folge.mp3"); subprocess.run([FF, "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=90", "-b:a", "64k", folge], check=True); folge = open(folge, "rb").read()
 class Box:
-    log = []; daten = 0; laut = 30; laeuft = False; zuletzt = 0
+    log = []; daten = 0; laut = 30; laeuft = False; taub = False; zuletzt = 0
     @staticmethod
     def holen(url):
         import urllib.request
@@ -38,10 +38,11 @@ class Hub(http.server.BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(b)
     def box(self):
         import html, re
+        if "/taub/" in self.path: Box.taub = self.path.endswith("1"); return self.raus(b"ok")
         if self.path.endswith("d.xml"): return self.raus(f"""<root><device><friendlyName>Testbox</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/box/av</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/box/rc</controlURL></service></serviceList></device></root>""".encode())
         k = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0)).decode(); was = self.headers.get("SOAPACTION", "").strip('"').split("#")[-1]; Box.log.append(was); innen = ""
         if was == "SetAVTransportURI": Box.url = html.unescape(re.search(r"<CurrentURI>(.*?)</CurrentURI>", k, re.S).group(1))
-        if was == "Play" and not Box.laeuft: Box.laeuft = True; threading.Thread(target=Box.holen, args=(Box.url,), daemon=True).start()
+        if was == "Play" and not Box.laeuft and not Box.taub: Box.laeuft = True; threading.Thread(target=Box.holen, args=(Box.url,), daemon=True).start()
         if was == "Stop": Box.laeuft = False
         if was == "GetVolume": innen = f"<CurrentVolume>{Box.laut}</CurrentVolume>"
         if was == "SetVolume": Box.laut = int(re.search(r"<DesiredVolume>(\d+)", k).group(1))

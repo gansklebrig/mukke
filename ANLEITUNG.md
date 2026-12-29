@@ -219,7 +219,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Podcasts und Hörbücher:** wie am Handy. Abos, Gehörtes und die Stelle in einer Folge gleicht Mukke ab. Rechtsklick auf eine Folge: herunterladen oder als gehört markieren.
 
-**Anlage im WLAN:** Im Spieler auf das Lautsprecher-Zeichen (oder A). Fragt die Windows-Firewall beim ersten Mal, „Private Netzwerke“ erlauben, sonst kommt kein Ton an.
+**Anlage im WLAN:** Auf „Spielt auf diesem PC“ klicken (oder A) und die Anlage wählen; mit „Dazu“ kommen weitere WiiM-Anlagen mit. „Als Gruppe merken“ legt sie zusammen auf einen Knopf (am Handy genauso, Gruppe gedrückt halten zum Vergessen). Kommt die Anlage nicht an Mukke heran, bietet Mukke „In der Firewall freigeben“ an; Windows fragt dann einmal nach.
 
 **Noch mehr:** M macht aus Mukke ein kleines Fenster, das immer oben bleibt. Ordner und M3U-Listen lassen sich einfach ins Fenster ziehen. „Rückblick“ zeigt, was du wann gehört hast, auch vom Handy.
 

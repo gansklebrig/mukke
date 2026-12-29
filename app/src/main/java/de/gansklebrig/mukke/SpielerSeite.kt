@@ -209,6 +209,10 @@ fun lautRegler(a: MainActivity, name: String, bis: Int, wert: Int, wer: String =
 fun boxBlatt(a: MainActivity) {
     val b = Blatt(a, "Wo soll es spielen?", "WiiM und andere Lautsprecher im selben WLAN. Überblenden und gleiche Lautstärke klingen dort genauso. Die Anlage hat einige Sekunden Vorrat, darum wirken Tasten dort verzögert; Pause greift sofort. Läuft eine Anlage, kannst du weitere und auch Bluetooth dazunehmen.")
     b.zeile(R.drawable.i_handy, "Dieses Handy", "Lautsprecher, Kopfhörer oder Bluetooth", a.sp.box == null) { if (a.sp.box != null) a.sp.ausgeben(null) }
+    val zusammen = listOfNotNull(a.sp.box) + a.sp.mitspieler
+    for (g in a.sp.gruppen()) { val an = g.laeuft(zusammen); val z = a.menueZeile(R.drawable.i_box, g.name, if (an) "Gruppe spielt · tippen schaltet ab" else "Gruppe · tippen: alle zusammen · halten: vergessen", an) { b.zu(); if (an) a.sp.ausgeben(null) else a.sp.gruppeAn(g) }
+        z.setOnLongClickListener { b.zu(); a.frage("Gruppe vergessen?", "„${g.name}“ verschwindet aus der Liste. Die Anlagen selbst bleiben.", "Vergessen") { App.einst.boxGruppen = BoxGruppe.schreiben(a.sp.gruppen().filter { it != g }) }; true }; b.inhalt.addView(z) }
+    if (zusammen.size > 1 && a.sp.gruppen().none { it.laeuft(zusammen) }) b.zeile(R.drawable.i_plus, "Als Gruppe merken", zusammen.joinToString(" + ") { it.name } + ", dann mit einem Tipp") { val g = BoxGruppe.von(zusammen); a.eingabeFeld("Name der Gruppe", g.name, "Wohnung") { n -> App.einst.boxGruppen = BoxGruppe.schreiben(a.sp.gruppen() + g.copy(name = n.trim().ifEmpty { g.name })); a.sp.hinweis("Gruppe gemerkt. Sie steht jetzt oben bei den Anlagen") } }
     val feld = a.senkrecht(); val sucht = a.text("Sucht im WLAN …", 14f, F.MATT).apply { setPadding(a.dp(20), a.dp(14), a.dp(20), a.dp(14)) }; b.inhalt.addView(feld)
     // feste Höhe, und alles Nachgeladene kommt ganz unten dazu: Sonst rutschen die Zeilen unter dem Finger weg
     b.inhalt.minimumHeight = a.resources.displayMetrics.heightPixels; val fund = a.senkrecht()

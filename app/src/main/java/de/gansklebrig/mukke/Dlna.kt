@@ -18,23 +18,30 @@ data class Box(val name: String, val abspielen: String, val lautstaerke: String,
 
 object Dlna {
     /** Sucht im Netz (einige Sekunden, Hintergrund-Faden). [fund] kommt sofort bei jedem Gerät. */
-    fun suchen(sekunden: Int = 4, web: Web = Netz, fund: (Box) -> Unit) {
-        val orte = HashSet<String>()
-        DatagramSocket().use { s ->
-            s.soTimeout = 400; s.broadcast = true
-            for (st in listOf("urn:schemas-upnp-org:device:MediaRenderer:1", "urn:schemas-upnp-org:service:AVTransport:1")) {
-                val d = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $st\r\n\r\n".toByteArray()
-                repeat(2) { s.send(DatagramPacket(d, d.size, InetAddress.getByName("239.255.255.250"), 1900)) }
-            }
+    /** Eigene Adressen im Heimnetz, eine je Netzwerkkarte. */
+    fun eigene(): List<java.net.Inet4Address> = try { java.net.NetworkInterface.getNetworkInterfaces().toList().filter { try { it.isUp && !it.isLoopback && !it.isPointToPoint } catch (_: Exception) { false } }.flatMap { it.inetAddresses.toList() }.filterIsInstance<java.net.Inet4Address>().filter { it.isSiteLocalAddress } } catch (_: Exception) { emptyList() }
+    /** [ueberall]: fragt über jede Netzwerkkarte, nicht nur über die, die das System für die erste hält (VPN und virtuelle Netze drängeln sich gern vor). */
+    fun suchen(sekunden: Int = 4, web: Web = Netz, ueberall: Boolean = false, fund: (Box) -> Unit) {
+        val orte = HashSet<String>(); val dosen = ArrayList<DatagramSocket>()
+        try {
+            dosen += DatagramSocket(); if (ueberall) for (x in eigene()) try { dosen += DatagramSocket(0, x) } catch (_: IOException) { }
+            for (s in dosen) { s.soTimeout = if (dosen.size == 1) 400 else 60; s.broadcast = true
+                for (st in listOf("urn:schemas-upnp-org:device:MediaRenderer:1", "urn:schemas-upnp-org:service:AVTransport:1")) {
+                    val d = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $st\r\n\r\n".toByteArray()
+                    try { repeat(2) { s.send(DatagramPacket(d, d.size, InetAddress.getByName("239.255.255.250"), 1900)) } } catch (e: IOException) { if (dosen.size == 1) throw e } } }
             val bis = System.currentTimeMillis() + sekunden * 1000; val b = ByteArray(4096)
-            while (System.currentTimeMillis() < bis) {
+            while (System.currentTimeMillis() < bis) for (s in dosen) {
                 val p = DatagramPacket(b, b.size)
-                try { s.receive(p) } catch (_: SocketTimeoutException) { continue }
+                try { s.receive(p) } catch (_: IOException) { continue }
                 val ort = Regex("(?im)^LOCATION:\\s*(\\S+)").find(String(b, 0, p.length))?.groupValues?.get(1) ?: continue
                 if (orte.add(ort)) box(ort, web)?.let(fund)
             }
-        }
+        } finally { for (s in dosen) s.close() }
     }
+    /** Kommt auf die Rundfrage nichts zurück (manche Router schlucken sie), klopft Mukke im eigenen Netz an, wo WiiM-Anlagen antworten. */
+    fun anklopfen(netze: List<java.net.Inet4Address> = eigene(), port: Int = 49152, fund: (Box) -> Unit) { val werk = java.util.concurrent.Executors.newFixedThreadPool(48) { r -> Thread(r, "mukke-klopfen").apply { isDaemon = true } }
+        for (n in netze.map { it.hostAddress.substringBeforeLast('.') }.distinct().take(4)) for (i in 1..254) werk.execute { try { Socket().use { it.connect(java.net.InetSocketAddress("$n.$i", port), 350) }; box("http://$n.$i:$port/description.xml")?.let(fund) } catch (_: Exception) { } }
+        werk.shutdown(); werk.awaitTermination(15, TimeUnit.SECONDS); werk.shutdownNow() }
 
     fun box(ort: String, web: Web = Netz): Box? = try { beschreibung(ort, web.ruf(ort, wartenMs = 3000).text) } catch (_: Exception) { null }
 
@@ -91,6 +98,8 @@ class Sender {
     val port: Int get() = server.localPort
     fun adresse(ip: String, weg: Int = 0) = "http://$ip:$port/$wort/${if (weg == 0) "" else "$weg/"}mukke.wav"
     val anzahl: Int get() = hoerer.size
+    /** Hat die Anlage den Ton je abgeholt? Sonst sperrt etwas dazwischen, meist die Firewall. */
+    @Volatile var geholt = false; private set
     /** Frames, die an die Anlage gingen (seit sie zuhört). */
     @Volatile var gesendet = 0L; private set
 
@@ -106,7 +115,7 @@ class Sender {
             if (!erste.contains("/$wort/")) { aus.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); aus.flush(); return@use }
             aus.write(("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: 4294967294\r\nAccept-Ranges: none\r\nConnection: close\r\nCache-Control: no-cache\r\n" +
                 "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n\r\n").toByteArray())
-            if (erste.startsWith("HEAD")) { aus.flush(); return@use }
+            geholt = true; if (erste.startsWith("HEAD")) { aus.flush(); return@use }
             aus.write(wavKopf()); aus.flush()
             val h = Hoerer(if (erste.contains("/$wort/1/")) 1 else 0)
             // wer dazukommt (oder nach dem Anklopfen neu verbindet), bekommt denselben Vorrat wie alle – sonst hinge er anders
@@ -218,4 +227,16 @@ class LautGruppe(private val lies: (Box) -> Int = { Dlna.lautstaerke(it) }, priv
         try { for (runde in 1..3) { val ist = jetzt(h, m); val falsch = ist.filter { (o, v) -> ziel[o] != null && ziel[o] != v }; if (falsch.isEmpty() || falsch == vorher) break          // nimmt sie den Wert nicht an, nicht ewig streiten
             vorher = falsch; for (b in listOf(h) + m) if (b.ort in falsch) try { einer(h, b, ziel[b.ort]!!) } catch (_: Exception) { }; Thread.sleep(ruhe); if (n != nr.get()) return } } finally { if (n == nr.get()) offen = false } }
     private companion object { val uhr: java.util.concurrent.ScheduledExecutorService = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mukke-laut").apply { isDaemon = true } } }
+}
+
+/** Anlagen, die gern zusammen spielen, unter einem Namen. Gemerkt werden Ort und Name: Gibt der Router einer Anlage eine neue Adresse, findet sie sich über den Namen wieder. */
+data class BoxGruppe(val name: String, val teile: List<Pair<String, String>>) {
+    fun finden(bekannt: List<Box>): List<Box> = teile.mapNotNull { (o, n) -> bekannt.firstOrNull { it.ort == o } ?: bekannt.firstOrNull { it.name == n } }
+    /** Spielt genau diese Gruppe? */
+    fun laeuft(jetzt: List<Box>) = jetzt.size == teile.size && teile.all { (o, n) -> jetzt.any { it.ort == o || it.name == n } }
+    companion object {
+        fun von(l: List<Box>) = BoxGruppe(l.joinToString(" + ") { it.name }, l.map { it.ort to it.name })
+        fun lesen(s: String) = s.split('\n').mapNotNull { z -> val t = z.split('\t'); if (t.size < 5 || t.size % 2 == 0) null else BoxGruppe(t[0], (1 until t.size step 2).map { t[it] to t[it + 1] }) }
+        fun schreiben(l: List<BoxGruppe>) = l.joinToString("\n") { g -> (listOf(g.name) + g.teile.flatMap { listOf(it.first, it.second) }).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') } }
+    }
 }

@@ -444,7 +444,12 @@ class Spieler(private val ctx: Context) {
             val s = Dlna.stelle(b); val g = motor.sender?.gesendet ?: return@lang; if (s > 3) { val v = g * 1000 / RATE - s * 1000L - 500; if (v in 300..12000) motor.netzVerzugMs = ((motor.netzVerzugMs * 3 + v) / 4).toInt() } } catch (_: Exception) { } finally { boxFragt.set(false) } }
     }
 
-    fun ausgeben(b: Box?, still: Boolean = false) {
+    fun gruppen() = BoxGruppe.lesen(e.boxGruppen)
+    /** Schaltet eine gemerkte Gruppe ein: Eine spielt vor, die anderen kommen dazu, Fremde gehen weg. */
+    fun gruppeAn(g: BoxGruppe) { val l = g.finden(bekannteBoxen()); if (l.isEmpty()) { hinweis("Diese Anlagen kennt Mukke gerade nicht"); return }; val h = l.firstOrNull { it.ort == box?.ort } ?: l[0]
+        fun rest(o: List<Pair<Box, Boolean>>) { val (x, an) = o.firstOrNull() ?: run { hinweis("${g.name} spielt"); return }; if (box?.ort == h.ort) koppeln(x, an) { rest(o.drop(1)) } }
+        val dann = { rest(mitspieler.filter { m -> l.none { it.ort == m.ort } }.map { it to false } + l.filter { x -> x.ort != h.ort && mitspieler.none { it.ort == x.ort } }.map { it to true }) }; if (box?.ort == h.ort) dann() else ausgeben(h, dann = dann) }
+    fun ausgeben(b: Box?, still: Boolean = false, dann: () -> Unit = {}) {
         val nr = ++wahlNr; boxDa = android.os.SystemClock.elapsedRealtime(); boxVerloren = false
         val alt = box; val mit = mitspieler; val gleich = alt != null && alt.ort == b?.ort; box = b; motor.netzStill = false
         val zweit = zweitBox; val lokalWar = gleich && motor.lokalAn; val lokalMs = motor.lokalVerzugMs
@@ -462,7 +467,7 @@ class Spieler(private val ctx: Context) {
                 if (soll > 0) try { war = Dlna.lautstaerke(b); if (war == soll) war = -1 else Dlna.lautstaerkeSetzen(b, soll) } catch (_: Exception) { war = -1 }
                 if (nr != wahlNr) return@lang                                  // inzwischen etwas anderes gewählt
                 val s = Sender(); motor.ausgabe(s); Dlna.starten(b, s.adresse(ip)); if (gleich) App.haupt.post { if (zweit != null) zweitDazu(zweit); if (lokalWar) { motor.lokal(true); motor.lokalVerzug(lokalMs) } }
-                App.haupt.post { if (war >= 0) hinweis("Spielt auf ${b.name} · Lautstärke $soll wie beim letzten Mal") { App.im { try { boxLaut(b, war) } catch (_: Exception) { } } } else hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx) }
+                App.haupt.post { if (war >= 0) hinweis("Spielt auf ${b.name} · Lautstärke $soll wie beim letzten Mal") { App.im { try { boxLaut(b, war) } catch (_: Exception) { } } } else hinweis("Spielt auf ${b.name}"); Dienst.sicherstellen(ctx); if (nr == wahlNr) dann() }
             } catch (x: Exception) { App.haupt.post { if (nr != wahlNr) return@post; box = null; zweitBox = null; motor.ausgabe(null); hinweis("${b.name} antwortet nicht: ${x.message}"); melden() } }
         }
         melden()

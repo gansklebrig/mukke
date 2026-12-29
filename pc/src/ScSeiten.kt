@@ -32,7 +32,7 @@ internal fun Fenster.scFolge(l: List<ScEintrag>) { val t = l.filter { !it.liste 
 /** Was SoundClouds Player gerade spielt, mit Pause und Weiter; sonst unsichtbar. Fragt nur, solange es zu sehen ist, und hinterlässt nichts beim Farbwechsel. */
 class ScKarte(private val f: Fenster, private val gross: Boolean = false) : JPanel(BorderLayout(6, 4)) { private var s = ScHoeren.Stand(); private var seit = 0L
     private val play = Taste("i_play", "Weiter hören (Leertaste)", 18, 38) { ScHoeren.umschalten(); neu() }.apply { gefuellt = true }; private val vor = Taste("i_weiter", "Nächster auf SoundCloud", 16, 30) { ScHoeren.weiter() }; private val rueck = Taste("i_zurueck", "Voriger auf SoundCloud", 16, 30) { ScHoeren.zurueck() }
-    private val laut = Schieber(0, 100, Einst.zahl("laut", 100), 100) { f.lautSetzen(it) }.apply { toolTipText = "Lautstärke, gilt auch für Mukke" }
+    private val laut = Schieber(0, 100, Einst.zahl("laut", 100), 100) { f.lautHier(it) }.apply { toolTipText = "Lautstärke an diesem PC, gilt auch für Mukke" }
     private val mehr = Taste("i_mehr", "SoundCloud: Fenster, Seite, WLAN-Anlage", 16, 28) { mehrMenue() }
     private val was = object : JComponent() { private var zieht = -1f; private fun anteil(e: MouseEvent) = (e.x / maxOf(1f, width.toFloat())).coerceIn(0f, 1f)
         init { cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR); toolTipText = "Unten auf die Linie klicken oder ziehen: spulen"; val m = object : MouseAdapter() { override fun mousePressed(e: MouseEvent) { if (e.y > height - 14 && s.dauer > 0) { zieht = anteil(e); repaint() } }; override fun mouseDragged(e: MouseEvent) { if (zieht >= 0) { zieht = anteil(e); repaint() } }
