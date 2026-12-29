@@ -34,7 +34,7 @@
 
 ### Nach Genre mischen
 
-Jeder Wurf nimmt sich eine Stimmung vor: Mukke sucht sich einen Titel als Mittelpunkt und sammelt, was dazu klingt (Klangfarbe, Tempo, Tonart, Lautheit). Der Mix beginnt sanft, wird stärker und klingt ruhiger aus. Unten steht kurz, was gekommen ist, etwa „dunkel und ruhig, 70–76 BPM“. Ist ein Wurf nicht deins, würfel nochmal: Der nächste nimmt andere Titel. Je mehr Lieder angehört sind, desto treffender wird es.
+Jeder Wurf nimmt sich eine Stimmung vor: Mukke sucht sich einen Titel als Mittelpunkt und sammelt, was dazu klingt (Klangfarbe, Tempo, Tonart, Lautheit). Der Mix beginnt sanft, wird stärker und klingt ruhiger aus. Unten steht kurz, was gekommen ist, etwa „dunkel und ruhig, 70–76 BPM“. Ist ein Wurf nicht deins, würfel nochmal: Der nächste nimmt andere Titel. Je mehr Lieder analysiert sind, desto treffender wird es.
 
 Ein Tipp startet einen frischen Mix aus deiner Sammlung: Flow, Sleep, Darkpsy, Tekk, Psycore, Hi-Tech, Trance, Hip-Hop, Lo-Fi, Bands, Instrumentals und Balcony Vibes, danach deine übrigen Genres.
 
@@ -52,7 +52,7 @@ Eine Überschrift auf „Start“ gedrückt halten (oder Einstellungen › Bedie
 - **Eine Stunde dazu:** im Menü eines Titels oder Albums. Länge wählen, dann gleich spielen oder als Playlist sichern.
 - **Playlist erweitern:** im Menü der Playlist.
 
-Je mehr Titel Mukke schon angehört hat, desto besser passt es.
+Je mehr Titel Mukke schon analysiert hat, desto besser passt es.
 
 ## Rückblick
 
@@ -89,13 +89,15 @@ Im Spieler oben rechts das runde Wellen-Zeichen: Die Musik wird live gezeichnet.
 
 Startest du ein anderes Lied, Album oder eine Playlist, während schon Musik läuft, blendet Mukke weich hinüber. Passt das Tempo, treffen sich beide auf dem Schlag; vor ruhigen Anfängen bleibt das alte Lied etwas länger stehen; beißen sich die Tempi, geht es kurz. Das gilt auch für Vor und Zurück. Ausschalten: Einstellungen › Übergänge und Ton › Überblenden › „Auch beim Umschalten überblenden“.
 
-## Anhören lassen (Tempo, Tonart, Übergänge)
+## Songs analysieren (Tempo, Tonart, Übergänge)
 
-Musik auf dem Handy hört Mukke nebenbei von allein an. Gezielt geht es so: Album oder Playlist gedrückt halten › „Anhören lassen“. Oder Einstellungen › Übergänge und Ton › „Jetzt anhören lassen …“ für alles auf dem Handy oder für Favoriten und Playlists. Was nicht auf dem Handy liegt, wird dafür im WLAN geholt. Soll das auch unterwegs gehen, schalte an derselben Stelle „Auch über mobile Daten anhören“ ein. Das kostet Datenvolumen, weil jeder Titel einmal ganz geladen wird.
+Musik auf dem Handy analysiert Mukke nebenbei von allein. Gezielt geht es so: Album oder Playlist gedrückt halten › „Analysieren“. Oder Einstellungen › Übergänge und Ton › „Jetzt analysieren …“ für alles auf dem Handy oder für Favoriten und Playlists. Was nicht auf dem Handy liegt, wird dafür im WLAN geholt. Soll das auch unterwegs gehen, schalte an derselben Stelle „Auch über mobile Daten analysieren“ ein. Das kostet Datenvolumen, weil jeder Titel einmal ganz geladen wird.
+
+Mukke erkennt Tempi von etwa 40 bis 325 BPM. Steht das Tempo im Titel („Xmas Invader 210“) oder sagt das Genre etwas dazu, hilft das mit. Stimmt es doch einmal nicht: am Handy ⋮ › „Tempo stimmt nicht“, am PC Rechtsklick auf das Lied.
 
 ## Übergänge
 Im Spieler auf **Übergang**: „Klug“, „Feste Zeit“ oder „Lückenlos“, dazu die Länge (2 bis 12 Sekunden, doppelt tippen = Grundwert).
-„Klug“ braucht einmal einen Blick auf beide Titel. Titel auf dem Handy hört Mukke nach und nach im Hintergrund an, gestreamte, sobald sie geladen sind. Vorher wird mit fester Zeit geblendet.
+„Klug“ braucht einmal einen Blick auf beide Titel. Titel auf dem Handy analysiert Mukke nach und nach im Hintergrund, gestreamte, sobald sie geladen sind. Vorher wird mit fester Zeit geblendet.
 
 ## Bandcamp
 **Start › Bandcamp › anmelden.** Die Anmeldung läuft auf der echten Bandcamp-Seite. Danach kommen Käufe und Playlists. Die einzelnen Titel aller Alben holt Mukke im WLAN nach und nach, ein geöffnetes Album sofort.
@@ -175,7 +177,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 <a name="windows"></a>
 ## Einschlafen und ähnliche Lieder
-**Sleep** (Start › Nach Genre mischen) spielt nur, was Mukke vorher angehört hat und was keinen Beat, keine laute Stelle und kein plötzliches Anschwellen hat. Beim Abspielen hebt Mukke nichts an und begrenzt jede Stelle; die Grenze sinkt über eine Stunde weiter. Das bleibt so, bis du etwas anderes startest. Findet Mukke zu wenig, hört es im Hintergrund weitere ruhige Lieder an (am Handy im WLAN).
+**Sleep** (Start › Nach Genre mischen) spielt nur, was Mukke vorher analysiert hat und was keinen Beat, keine laute Stelle und kein plötzliches Anschwellen hat. Beim Abspielen hebt Mukke nichts an und begrenzt jede Stelle; die Grenze sinkt über eine Stunde weiter. Das bleibt so, bis du etwas anderes startest. Findet Mukke zu wenig, hört es im Hintergrund weitere ruhige Lieder an (am Handy im WLAN).
 
 **30 ähnliche Lieder:** Lied gedrückt halten (am PC Rechtsklick) › „30 ähnliche Lieder spielen“. Gefällt dir die Liste, sicherst du sie über die Warteschlange als Playlist.
 
@@ -222,7 +224,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 - **Reinhören** öffnet Bandcamps eigenen Player in einem kleinen Fenster, Mukke macht dabei Pause. Gekauft wird auf Bandcamp. Die Merkliste liegt nur auf diesem PC.
 - Womit der Bereich öffnet, steht unter Einstellungen › Bandcamp.
 
-**SoundCloud am PC:** Oben auf „SoundCloud“, dann Client ID und Client Secret eintragen, dieselben wie am Handy (sie stehen auf https://soundcloud.com/you/apps bei deiner App). An der App musst du nichts umstellen. Es öffnet sich ein Fenster mit der echten SoundCloud-Seite, dort anmelden und zustimmen.
+**SoundCloud am PC:** Oben auf „SoundCloud“, dann Client ID und Client Secret eintragen, dieselben wie am Handy (sie stehen auf https://soundcloud.com/you/apps bei deiner App). An der App musst du nichts umstellen. SoundCloud öffnet sich in deinem gewohnten Browser: anmelden (auch mit Google), zustimmen und die Frage, ob er Mukke öffnen darf, mit „Öffnen“ beantworten.
 - **Für dich:** Neues von Leuten, denen du folgst, zuletzt Gehörtes, Ähnliches zu Titeln, die dir gefallen, und Frisches nach Genre. Regale lassen sich seitlich weiterschieben.
 - **Hören:** Ein Klick öffnet den Player von SoundCloud in einem kleinen Fenster. Rechts in Mukke steht, was dort läuft, mit Pause und Weiter. Er spielt nie zugleich mit deiner Musik.
 - **Nacheinander:** „Alle nacheinander“ oder Rechtsklick › „Ab hier nacheinander hören“. Wie am Handy füllt Mukke dafür nur die private Playlist „Mukke Warteschlange“ in deinem Konto.

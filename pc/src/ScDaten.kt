@@ -36,28 +36,26 @@ object Sc {
     /** Läuft [f] einmal mit gültigem Schlüssel; gilt er doch nicht mehr, wird er genau einmal erneuert. */
     private fun <T> mit(f: (SoundCloud, String) -> T): T = try { f(sc(), schluessel()) } catch (_: ScAbgemeldet) { synchronized(this) { zugang = null }; f(sc(), schluessel()) }
 
-    // ---- Anmelden: echte Seite im eigenen Browser-Fenster, mit PKCE ----
+    // ---- Anmelden: im gewohnten Browser, mit PKCE ----
     @Volatile private var stand = ""; @Volatile private var pruef = ""; @Volatile private var abbruch = false; @Volatile private var hier: ((String) -> Unit)? = null
     fun abbrechen() { abbruch = true }
     /** Eine von Hand eingefügte Rückleitung („mukke://soundcloud?…“). false = gehört nicht zu dieser Anmeldung. */
-    fun einfuegen(u: String): Boolean { if (SoundCloud.codeAus(u.trim(), stand) == null) return false; hier?.invoke(u.trim()); return true }
+    fun einfuegen(u: String): Boolean { val nein = stand.isNotEmpty() && SoundCloud.istRueck(u.trim()) && "error=" in u && "state=" + kodiert(stand) in u; if (!nein && SoundCloud.codeAus(u.trim(), stand) == null) return false; hier?.invoke(u.trim()); return true }
     /** Dieselbe Anmeldung im gewöhnlichen Browser. */
     fun adresse() = if (stand.isEmpty()) "" else sc().anmeldeAdresse(stand, pruef)
     /**
-     * Die SoundCloud-App des Nutzers kennt nur die Rückleitung der Handy-App („mukke://soundcloud“). Damit er nichts umstellen muss, fängt Mukke genau diese
-     * Adresse im eigenen Fenster ab: aus der Meldung „Seite will dorthin wechseln“ und aus der Weiterleitung der Zustimmungsseite. Mehr wird nicht mitgelesen,
-     * insbesondere nichts, was der Nutzer eintippt.
+     * Angemeldet wird im gewohnten Browser: Dort ist der Nutzer oft schon drin, und SoundCloud wie Google lehnen Fenster ab, die ein Programm steuert.
+     * Danach öffnet der Browser „mukke://soundcloud?…“; Windows gibt das an Mukke ([Start.adressenAnnehmen]), es kommt über [einfuegen] hier an.
      */
     fun verbinden(kennung: String, geheim: String, fertig: (String?) -> Unit) { abbruch = false; Thread({ val f = try { ScHoeren.zu(); val alt = lesen(); sichern(Schluessel(kennung.ifEmpty { alt.kennung }, geheim.ifEmpty { alt.geheim }, alt.erneuern)); stand = SoundCloud.zufall(); pruef = SoundCloud.zufall(); val u = zustimmen(); val code = SoundCloud.codeAus(u ?: "", stand)
             if (u == null) "Nicht verbunden" else if (code == null) "SoundCloud hat die Verbindung nicht erlaubt" else { val z = sc().tauschen(code, pruef); synchronized(this) { merken(z) }; Einst.setzen("scName", sc().name(z.zugang)); Einst.setzen("scAn", true); verbunden = true; listen.clear(); Ort.echo("SoundCloud verbunden"); null } } catch (e: Exception) { if (e is QuellFehler || e is ScAbgemeldet || e is BcFehler) e.message else "Ging nicht" } finally { stand = ""; pruef = ""; hier = null }
         Bib.melden(); Ort.oben { fertig(f) } }, "mukke-soundcloud").apply { isDaemon = true; start() } }
-    private fun zustimmen(): String? { val da = java.util.concurrent.LinkedBlockingQueue<String>(); hier = { da.offer(it) }; val b = ScHoeren.browser
-        try { b.starten("data:text/html,<title>SoundCloud</title>", java.awt.Dimension(560, 800)); b.lauscher = { was, p -> when (was) {
-                "Page.frameRequestedNavigation", "Page.frameStartedNavigating" -> (p["url"] as? String)?.takeIf { SoundCloud.istRueck(it) }?.let { da.offer(it) }
-                "Fetch.requestPaused" -> { val z = (p["responseHeaders"] as? List<*>)?.firstNotNullOfOrNull { h -> (h as? Map<*, *>)?.takeIf { (it["name"] as? String).equals("location", true) }?.get("value") as? String }; val id = mapOf("requestId" to p["requestId"])
-                    if (z != null && SoundCloud.istRueck(z)) { da.offer(z); b.befehl("Fetch.fulfillRequest", id + mapOf("responseCode" to 200.0, "body" to java.util.Base64.getEncoder().encodeToString("Verbunden".toByteArray()))) } else b.befehl("Fetch.continueRequest", id) } } }
-            b.befehl("Page.enable"); b.befehl("Fetch.enable", mapOf("patterns" to listOf(mapOf("urlPattern" to "${SoundCloud.AMT}/authorize*", "resourceType" to "Document", "requestStage" to "Response")))); b.gehe(adresse()); Ort.echo("SoundCloud: Anmeldeseite offen")
-            while (!abbruch) { da.poll(400, java.util.concurrent.TimeUnit.MILLISECONDS)?.let { return it }; if (!b.laeuft) return da.poll() }; return null } finally { b.lauscher = null; b.schliessen() } }
+    /** Nur im Selbsttest ersetzt: ein nachgebauter Browser. */
+    var browserAuf: (String) -> Unit = { java.awt.Desktop.getDesktop().browse(java.net.URI(it)) }
+    /** Nimmt Windows die Rückleitung an? Sonst bittet der Dialog darum, sie einzufügen. */
+    @Volatile var kommtVonAllein = true; private set
+    private fun zustimmen(): String? { val da = java.util.concurrent.LinkedBlockingQueue<String>(); hier = { da.offer(it) }; kommtVonAllein = Start.adressenAnnehmen() || PROBE != null; browserAuf(adresse()); Ort.echo("SoundCloud: Anmeldung im Browser offen")
+        val bis = System.currentTimeMillis() + 20 * 60_000; while (!abbruch && System.currentTimeMillis() < bis) da.poll(400, java.util.concurrent.TimeUnit.MILLISECONDS)?.let { return it }; return null }
     fun trennen() { Ort.im { try { sc().trennen(schluessel()) } catch (_: Exception) { }; vergessen(); ScHoeren.vergessen() }; verbunden = false; Einst.setzen("scAn", false); Einst.setzen("scName", ""); listen.clear(); Bib.melden() }
 
     // ---- Lesen (Hintergrund) ----

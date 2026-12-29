@@ -1,4 +1,5 @@
-Der Genre-Würfel stellt jetzt Mixe zusammen, die in sich stimmen: Jeder Wurf hat eine eigene Stimmung und sammelt, was dazu klingt. Verglichen werden Klangfarbe, Tempo, Tonart, Lautheit und Schlagworte.
-Der Mix beginnt sanft, wird stärker und klingt ruhiger aus. Beim Start steht kurz da, was gekommen ist, zum Beispiel „dunkel und ruhig, 70–76 BPM“.
-Dafür hört Mukke deine Lieder noch einmal kurz an, je Lied nur 90 Sekunden aus der Mitte. Das läuft nebenbei; bis dahin wird mit dem gewürfelt, was schon bekannt ist.
-Auch „30 ähnliche Lieder“ und „Passt dazu“ achten jetzt auf die Klangfarbe.
+SoundCloud am PC: Die Anmeldung läuft jetzt in deinem normalen Browser, auch mit Google. Danach fragt er, ob er Mukke öffnen darf, und du bist verbunden.
+Das Tempo wird ganz neu erkannt, von etwa 40 bis 325 BPM: Doom und Dub genauso wie Psycore und Speedcore. Bisher war bei 180 Schluss, darum stand oft nur ein Drittel oder die Hälfte da.
+Steht das Tempo im Titel oder passt es zum Genre, hilft das bei der Entscheidung. Und stimmt es doch einmal nicht, berichtigst du es selbst: am Handy ⋮ › „Tempo stimmt nicht“, am PC per Rechtsklick.
+Mukke analysiert dafür deine Songs nach und nach neu. Bis dahin gilt, was schon bekannt war.
+In den Einstellungen heißt es jetzt „Songs nebenbei analysieren“ und „Analysegeschwindigkeit“.

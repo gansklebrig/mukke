@@ -97,7 +97,7 @@ class Analysierer {
             }
             val t = n.t
             if (kennt(t)) continue
-            jetzt = t.name; if (!n.eilt) { val rest = gewuenscht + (if (App.einst.allesAnalysieren) offen() else 1).coerceAtLeast(1); Taetigkeit.setze("analyse", "Hört Lieder an: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()) }
+            jetzt = t.name; if (!n.eilt) { val rest = gewuenscht + (if (App.einst.allesAnalysieren) offen() else 1).coerceAtLeast(1); Taetigkeit.setze("analyse", "Analysiert Songs: ${erledigt + 1} von ${erledigt + rest}", erledigt / (erledigt + rest).toFloat()) }
             val q = try { quelle(t) ?: (if (n.wunsch) holen(t) else null) } catch (e: Throwable) { synchronized(riegel) { pech += t.id }; android.util.Log.w("Mukke", "Analyse holen ${t.name}", e); null }
             if (q == null) continue                             // Netz-Titel kommt wieder, sobald er vollständig da ist
             try {

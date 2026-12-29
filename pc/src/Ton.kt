@@ -197,7 +197,7 @@ object Ansehen {
     @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (!kennt(t) && dran.add(t.id)) return Pair(t, true) }
         if (!Einst.an("analyse", true) || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
     private fun lauf() { while (true) { val (t, eilt) = nimm() ?: break
-        val rest = offen().coerceAtLeast(1); val f = erledigt.get(); Taetigkeit.setze("analyse", "Hört Lieder an: ${f + 1} von ${f + rest}", f / (f + rest).toFloat())
+        val rest = offen().coerceAtLeast(1); val f = erledigt.get(); Taetigkeit.setze("analyse", "Analysiert Songs: ${f + 1} von ${f + rest}", f / (f + rest).toFloat())
         try { val a = Analyse(t.dauerMs, TempoHinweis.aus(t.name, Bib.marken(t))); var n = 0L; var ab = System.nanoTime(); var seit = 0L
             dekodieren(if (t.quelle == Quelle.BANDCAMP) BcPuffer.holen(t) else Strom.adresse(t), 0, { true }) { b, k -> a.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; if (!schnell) Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; true }
             if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); erledigt.incrementAndGet(); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } finally { dran -= t.id } }

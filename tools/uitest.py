@@ -808,10 +808,10 @@ def main():
         klick(f, 0.6); adb(f"input text {t}"); time.sleep(0.5); adb("input keyevent 111"); time.sleep(0.6)
     foto("server"); klick("Verbinden"); w = warte("Bestand SERVER", 25); pruefe("Heimserver abgeglichen", "2 Titel, 1 Alben, 1 Listen" in w, w); zurueck(); start(); pruefe("Heimserver steht jetzt auf Start", bool(finde("Heimserver")))
     # Anhören über mobile Daten: ohne Schalter wartet der Titel, mit Schalter wird er geholt
-    adb("svc data enable"); adb("svc wifi disable"); time.sleep(12); klick("Listen"); klick("Serverliste", lang=True); n = len(echos()); klick("Anhören lassen"); w = warte("sobald WLAN da ist", 5, n); time.sleep(8)
+    adb("svc data enable"); adb("svc wifi disable"); time.sleep(12); klick("Listen"); klick("Serverliste", lang=True); n = len(echos()); klick("Analysieren"); w = warte("sobald WLAN da ist", 5, n); time.sleep(8)
     pruefe("Ohne Schalter wird mobil nichts geholt", bool(w) and not any("Analyse Zweitlied" in e for e in echos()[n:]), " | ".join(echos()[n:][-3:])); start(); klick("Einstellungen"); klick("Übergänge und Ton"); m = None
     for _ in range(4):
-        m = teil("Auch über mobile Daten anhören")
+        m = teil("Auch über mobile Daten analysieren")
         if m: break
         adb("input swipe 540 1500 540 1000 400"); time.sleep(1)
     if pruefe("Schalter für mobile Daten da", bool(m)): tippe(m); time.sleep(1); foto("mobil_schalter"); ok = bool(warte("Analyse Zweitlied", 60, n)); netz = adb("dumpsys connectivity | grep -m1 'Active default'").strip(); (merke if not ok and "none" in netz else pruefe)("Mit Schalter wird auch mobil angehört", ok, " | ".join(echos()[n:][-3:]) + " " + netz)      # ohne jedes Mobilnetz im Emulator nicht prüfbar

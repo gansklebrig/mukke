@@ -32,7 +32,7 @@ object Passend {
 /** „30 ähnliche Lieder“: sucht und spielt sofort. Läuft das Lied schon, geht es ohne Unterbrechung weiter. */
 fun aehnlicheSpielen(a: MainActivity, t: Titel) { a.sp.hinweis("Sucht Ähnliches zu „${t.name}“ …"); App.im { val l = try { Passend.rundUm(t) } catch (e: Exception) { android.util.Log.w("Mukke", "Passend", e); listOf(t) }; App.oben {
     App.echo("Ähnlich zu ${t.name}: ${l.size - 1} Titel: ${l.drop(1).joinToString(" | ") { it.name }}")
-    if (l.size < 2) a.sp.hinweis("Dazu findet Mukke noch nichts Passendes. Je mehr Titel angehört sind, desto besser klappt es") else if (a.sp.titel?.id == t.id) a.sp.danach(l.drop(1)) else { a.sp.spiele(l); a.sp.hinweis("${l.size - 1} ähnliche Lieder zu „${t.name}“") } } } }
+    if (l.size < 2) a.sp.hinweis("Dazu findet Mukke noch nichts Passendes. Je mehr Titel analysiert sind, desto besser klappt es") else if (a.sp.titel?.id == t.id) a.sp.danach(l.drop(1)) else { a.sp.spiele(l); a.sp.hinweis("${l.size - 1} ähnliche Lieder zu „${t.name}“") } } } }
 
 private const val RUND = "Rund um "
 private val LAENGEN = listOf(30 to "30 Min", 60 to "1 Std", 120 to "2 Std")
@@ -45,7 +45,7 @@ fun stundeBlatt(a: MainActivity, name: String, vorlage: List<Titel>) {
     var minuten = 60; var fertig: List<Titel>? = null; var dann: ((List<Titel>) -> Unit)? = null; val info = a.text("Sucht …", 14f, F.MATT).apply { minLines = 2; setLineSpacing(0f, 1.2f) }
     fun rechnen() { fertig = null; val m = minuten; App.im { val (l, ms) = try { Passend.strecke(vorlage, start, m) } catch (e: Exception) { android.util.Log.w("Mukke", "Passend", e); Pair(start, 0L) }; App.oben { if (m != minuten || !b.d.isShowing) return@oben; fertig = l
         App.echo("Rund um $name $m min: ${l.size} Titel, ${ms / 1000} s: ${l.joinToString(" | ") { it.name }}")
-        info.text = if (l.size <= start.size) "Dazu findet Mukke noch nichts Passendes. Je mehr Titel angehört sind, desto besser klappt es." else titelText(l.size, ms) + (if (ms < m * 50_000L) ". Mehr Passendes gibt deine Sammlung noch nicht her." else "")
+        info.text = if (l.size <= start.size) "Dazu findet Mukke noch nichts Passendes. Je mehr Titel analysiert sind, desto besser klappt es." else titelText(l.size, ms) + (if (ms < m * 50_000L) ". Mehr Passendes gibt deine Sammlung noch nicht her." else "")
         dann?.let { f -> dann = null; f(l) } } } }
     val chips = ArrayList<TextView>()
     b.dazu(a.waagrecht().apply { for ((m, s) in LAENGEN) addView(a.chip(s, m == minuten) { if (m != minuten) { minuten = m; chips.forEachIndexed { i, c -> c.chipAn(LAENGEN[i].first == m) }; dann = null; rechnen() } }.also { chips += it }, lp(0, SOVIEL, 1f, r = a.dp(8))) }).dazu(info)
