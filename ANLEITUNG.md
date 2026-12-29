@@ -193,6 +193,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
 
+**Ganze Sammlung analysieren:** Auf „Start“ unter den Genres oder in Einstellungen › Hören. Mukke bestimmt für jeden Song Tempo, Tonart, Klangfarbe und Genre und nutzt dafür fast den ganzen Prozessor; oben siehst du die Restzeit. Du kannst dabei Musik hören und Mukke jederzeit schließen, es geht beim nächsten Start weiter. Sind Handy und PC verbunden, bekommt das Handy die Ergebnisse von selbst.
+
 **Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen die Genres, die du am meisten hörst; alle anderen findest du unter „Weitere“, dort auch mit Suche. Mit Strg wählst du mehrere. „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
 
 **Bandcamp und deine Dateien:** Stammt eine Datei aus einem Bandcamp-Kauf, zeigt Mukke das Album nur einmal und spielt die Datei. Erkannt wird das an Album, Künstler und Liedern; nach dem ersten Anmelden dauert es, bis alle Titel bekannt sind. „Alle herunterladen“ (Bandcamp › Gekauft oder Einstellungen) lädt nur, was noch fehlt, und zeigt vorher Anzahl, Größe und Qualität. Bei einer Bandcamp-Playlist geht es per Rechtsklick.

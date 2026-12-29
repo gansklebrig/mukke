@@ -181,7 +181,13 @@ fun zeit(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%
 object Ansehen {
     private val vorn = java.util.concurrent.LinkedBlockingDeque<Titel>(); private val pech = ConcurrentHashMap.newKeySet<String>(); private val dran = ConcurrentHashMap.newKeySet<String>(); private val arbeiter = java.util.concurrent.atomic.AtomicInteger(); private val erledigt = java.util.concurrent.atomic.AtomicInteger()
     /** „Schnell“ nimmt fast alle Kerne, „Schonend“ einen halben. Läuft Musik, bleibt auch bei „Schnell“ die Hälfte frei. */
-    val schnell get() = Einst.text("analyseArt", "schonend") == "schnell"
+    val schnell get() = scan || Einst.text("analyseArt", "schonend") == "schnell"
+    /** Die ganze Sammlung in einem Rutsch, mit fast allen Kernen. Geht nach einem Neustart weiter, bis alles fertig ist. */
+    val scan get() = Einst.an("scan", false); private var scanAb = 0L; private var scanWar = 0
+    fun alles(mit: List<Titel> = emptyList()) { Einst.setzen("scan", true); scanAb = System.currentTimeMillis(); scanWar = erledigt.get(); wuenschen(mit); anstossen() }
+    fun scanAus() { Einst.setzen("scan", false); vorn.clear() }
+    fun fertigeZahl() = erledigt.get(); fun offeneZahl() = offen() + vorn.size
+    private fun restZeit(rest: Int): String { val n = erledigt.get() - scanWar; if (!scan || n < 12 || scanAb == 0L) return ""; val min = (System.currentTimeMillis() - scanAb) * rest / n / 60_000; return if (min < 2) ", gleich fertig" else if (min < 90) ", noch etwa $min Min" else ", noch etwa ${(min + 30) / 60} Std" }
     private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
     /** Mit der jetzigen Fassung angehört? Was eine ältere wusste, gilt weiter, bis der Titel wieder dran war. */
     private fun kennt(t: Titel) = (Bib.angaben(t.id)?.stand ?: 0) >= ANALYSE_STAND
@@ -195,11 +201,11 @@ object Ansehen {
     @Synchronized fun anstossen() { while (arbeiter.get() < soll()) { arbeiter.incrementAndGet(); Thread({ try { lauf() } finally { arbeiter.decrementAndGet() } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } } }
     /** Nächster Titel; jeder nur einmal, auch wenn mehrere zugleich fragen. */
     @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (!kennt(t) && dran.add(t.id)) return Pair(t, true) }
-        if (!Einst.an("analyse", true) || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
+        if (!Einst.an("analyse", true) && !scan || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
     private fun lauf() { while (true) { val (t, eilt) = nimm() ?: break
-        val rest = offen().coerceAtLeast(1); val f = erledigt.get(); Taetigkeit.setze("analyse", "Analysiert Songs: ${f + 1} von ${f + rest}", f / (f + rest).toFloat())
+        val rest = (offen() + vorn.size).coerceAtLeast(1); if (scan && scanAb == 0L) { scanAb = System.currentTimeMillis(); scanWar = erledigt.get() }; val f = erledigt.get(); Taetigkeit.setze("analyse", "Analysiert Songs: ${f + 1} von ${f + rest}${restZeit(rest)}", f / (f + rest).toFloat())
         try { val a = Analyse(t.dauerMs, TempoHinweis.aus(t.name, Bib.marken(t))); var n = 0L; var ab = System.nanoTime(); var seit = 0L
             dekodieren(if (t.quelle == Quelle.BANDCAMP) BcPuffer.holen(t) else Strom.adresse(t), 0, { true }) { b, k -> a.dazu(b, k); n += k; seit += k; if (seit > RATE * 2) { seit = 0; if (!schnell) Ort.rast(ab, if (eilt) 0.5 else if (Spieler.spielt) 5.0 else 3.0); ab = System.nanoTime() }; true }
             if (n < RATE * 3) throw IllegalStateException(); Bib.angabenSetzen(t, a.fertig()); erledigt.incrementAndGet(); Ort.oben { Spieler.angabenDa(t) } } catch (_: Exception) { pech += t.id } finally { dran -= t.id } }
-        if (arbeiter.get() <= 1) { erledigt.set(0); Taetigkeit.weg("analyse") } }
+        if (arbeiter.get() <= 1) { if (scan && offen() == 0 && vorn.isEmpty()) { Einst.setzen("scan", false); val g = Bib.genresRechnen(); Abgleichen.analysenFertig(); Ort.oben { Spieler.hinweis("Alles analysiert: ${g.je.size - g.offen} von ${g.je.size} Songs haben ein Genre", null); Bib.melden() } }; erledigt.set(0); scanAb = 0; scanWar = 0; Taetigkeit.weg("analyse") } }
 }

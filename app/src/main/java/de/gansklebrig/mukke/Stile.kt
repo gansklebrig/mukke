@@ -66,6 +66,8 @@ object Stile {
     private val nach = ALLE.associateBy { it.name }
     fun von(name: String) = nach[name]
 
+    /** Steht dieses Schlagwort für den Stil? */
+    fun gehoert(wort: String, s: Stil) = hat(listOf(marke(wort)), s.worte)
     private fun passtZu(s: Stil, m: List<String>, f: StilFrage) = hat(m, s.worte) && !hat(m, s.nicht) && s.klang(f)
     /**
      * Zu welchen Knöpfen gehört ein Titel? [vonHand]: Stil → true (gehört dazu) oder false (gehört nicht dazu); das gilt immer zuerst.

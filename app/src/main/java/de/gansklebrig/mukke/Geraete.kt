@@ -75,7 +75,7 @@ object Geraete {
     /** Ein Durchgang (Hintergrund); null = gut. */
     fun lauf(): String? { try { bib.laden(); if (!bereit()) return null; val k = kern!!; val o = ort!!
             if (!App.quellen.netzDa()) { if (k.erfassen(Geordnet(ueber!!).stand())) sichern(k.merken()); return "Kein Internet" }
-            val anders = k.abgleichen(o) { sichern(it) }; zeigeStand("Hörzeit", 0.93f); verlauf(o); fehler = ""; zuletzt = System.currentTimeMillis(); if (anders) { App.echo("Abgleich übernommen"); bib.melden() } else App.echo("Abgleich fertig"); return null
+            val anders = k.abgleichen(o) { sichern(it) }; zeigeStand("Hörzeit", 0.93f); verlauf(o); analysen(o); fehler = ""; zuletzt = System.currentTimeMillis(); if (anders) { App.echo("Abgleich übernommen"); bib.melden() } else App.echo("Abgleich fertig"); return null
         } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; App.echo("Abgleich Fehler $fehler"); return fehler } }
 
     private val fassungen = HashMap<String, String>()
@@ -86,6 +86,13 @@ object Geraete {
         val neu = Sicherungsregeln.verlauf(fremd.filter { it.zeit > ab && AbVerlauf.schluessel(it) !in da }, { bib.titel[it]?.name }, { g -> nach.getOrPut(g.kuenstler + "|" + g.name) { Bestand1.finde(LiedRef("", g.kuenstler, g.name, 0)) } }, j / 1000)
         if (neu.isNotEmpty()) App.db.verlaufDazu(neu)
         val t = AbVerlauf.schreiben(alt.filter { AbVerlauf.schluessel(it) !in s }); val h = File(kiste, meine); if (!h.isFile || h.readText() != t) { o.schreiben(meine, t); h.writeText(t) } }
+
+    private var analyseZeit = 0L; private var analyseZahl = -1; private var analyseGab = 0L
+    /** Analysen der anderen Geräte übernehmen, eigene abgeben (selten: höchstens alle halbe Stunde nachsehen, alle sechs Stunden schreiben). */
+    private fun analysen(o: Ablage) { val j = System.currentTimeMillis(); if (j - analyseZeit < 30 * 60_000) return; analyseZeit = j; val meine = AbAnalyse.datei(e.abGeraet); val fremd = HashMap<String, Angaben>()
+        for ((d, f) in o.liste()) { if (!d.startsWith("analyse-") || d == meine || !Regex("[\\w.-]+").matches(d)) continue; val hier = File(kiste, d); if (fassungen[d] != f || !hier.isFile) { hier.writeText(o.lesen(d)); fassungen[d] = f }; for ((k, a) in AbAnalyse.lesen(hier.readText())) if ((fremd[k]?.stand ?: 0) < a.stand) fremd[k] = a }
+        val l = bib.sichtbar(emptySet()); val neu = AbAnalyse.dazu(fremd, l) { bib.angaben(it) }; if (neu.isNotEmpty()) { bib.angabenFern(neu); App.echo("Analysen von anderen Geräten: ${neu.size}") }
+        val eigen = AbAnalyse.eigene(l, fremd) { bib.angaben(it) }; val h = File(kiste, meine); if (eigen.isNotEmpty() && eigen.size != analyseZahl && (j - analyseGab > 6 * 3600_000 || !h.isFile)) { val t = AbAnalyse.schreiben(eigen); if (!h.isFile || h.readText() != t) { o.schreiben(meine, t); h.writeText(t) }; analyseZahl = eigen.size; analyseGab = j } }
 
     /** Der Verlauf wurde hier gelöscht: Von den anderen soll das Alte nicht wiederkommen. */
     fun verlaufGeloescht() { e.abVerlaufAb = "${System.currentTimeMillis() / 1000}" }

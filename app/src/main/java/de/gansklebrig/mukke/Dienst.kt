@@ -230,7 +230,7 @@ class Dienst : MediaBrowserService() {
             w == "handpan" -> { val t = App.einst.handpan; b.sichtbar(emptySet()).filter { x -> tonAbstand(t, b.angaben(x.id)?.tonart ?: "") <= 1 }.shuffled().take(80) }
             w.startsWith("mix:") -> { val s = Mischung.STIMMUNGEN.first { it.name == w.substring(4) }; b.wuerfeln(s.name, b.sichtbar(emptySet()).filter { s.passt(it, b.angaben(it.id)) }) }
             w.startsWith("stil:") -> b.stilMix(w.substring(5))
-            w.startsWith("genre:") -> b.wuerfeln(w.substring(6), b.sichtbar(emptySet()).filter { it.genre.equals(w.substring(6), true) })
+            w.startsWith("genre:") -> b.wuerfeln(w.substring(6), b.stile()[w.substring(6)] ?: b.sichtbar(emptySet()).filter { it.genre.equals(w.substring(6), true) })
             w.startsWith("liste:") -> b.listen.firstOrNull { it.id == w.substring(6).toLongOrNull() }?.let { b.finden(it.titel) } ?: emptyList()
             w.startsWith("album:") -> b.platten.firstOrNull { p -> p.alle.any { it.id == w.substring(6) } }?.let { titelHolen(it) } ?: emptyList()
             else -> emptyList()

@@ -73,6 +73,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun herzPlatten(): List<Platte> { val n = platten.associateBy { it.haupt.schluessel }; return herzAlben.mapNotNull { n[it] } }
     /** Lange Sets, die mittendrin verlassen wurden – das Neueste zuerst. */
     fun offeneStellen(): List<Pair<Titel, Long>> = stellen.entries.map { Pair(it.key, it.value) }.sortedByDescending { stellenFolge[it.first] ?: 0 }.mapNotNull { (i, ms) -> titel[i]?.let { Pair(it, ms) } }
+    /** Viele auf einmal, von einem anderen Gerät (Hintergrund). */
+    fun angabenFern(m: Map<Titel, Angaben>) { db.gemeinsam { for ((t, a) in m) { angabenMap[t.id] = a; db.angabenSetzen(t.id, a) } }; stileFrisch(); melden() }
     fun angabenSetzen(id: String, a: Angaben) { angabenMap[id] = a; db.angabenSetzen(id, a); melden() }
 
     /** Dieselbe Aufnahme als Datei auf dem Handy? */
@@ -96,10 +98,12 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         // dieselbe Platte aus mehreren Quellen teilt sich die Schlagworte: So weiß auch die Datei auf dem Handy, was Bandcamp weiß
         val m = HashMap<String, List<String>>(); val hand = Stile.vonHand(App.einst.stilVonHand); val handJe = HashMap<String, Map<String, Boolean>>()
         for (p in platten) { val w = p.alle.flatMap { (marken[it.id] ?: emptyList()) + it.genre }.filter { it.isNotEmpty() }.distinct(); val h = hand[p.haupt.schluessel]; for (a in p.alle) { m[a.id] = w; if (h != null) handJe[a.id] = h } }
-        stilMarken = m; val o = HashMap<String, ArrayList<Titel>>()
-        for (t in sichtbar(emptySet())) for (s in Stile.zuordnen(stilFrage(t), handJe[t.albumId] ?: emptyMap())) o.getOrPut(s) { ArrayList() } += t
-        stilMap = o; stilVon = von; stilZeit = j; return o
+        stilMarken = m; val b = Genres.rechnen(sichtbar(emptySet()), { (m[it.albumId] ?: emptyList()) + it.genre }, { angaben(it) }, { handJe[it.albumId] ?: emptyMap() })
+        App.echo("Genres: ${b.je.size - b.offen} von ${b.je.size} zugeordnet, ${b.geahnt.size} nach Klang oder Künstler, ${android.os.SystemClock.elapsedRealtime() - j} ms")
+        genres = b; stilMap = b.titel; stilVon = von; stilZeit = j; return stilMap
     }
+    /** Das letzte Ergebnis von [stile]: auch häufige Schlagworte als Genre, und was nach Klang zugeordnet ist. */
+    @Volatile var genres: GenreBild? = null; private set
     private fun stilFrage(t: Titel) = StilFrage((stilMarken[t.albumId] ?: emptyList()) + t.genre, t.name, angaben(t.id))
     /** Alles, was über die Musikrichtung eines Titels bekannt ist (Hintergrund). */
     fun schlagworte(t: Titel): List<String> { stile(); return ((stilMarken[t.albumId] ?: emptyList()) + t.genre).filter { it.isNotEmpty() } }

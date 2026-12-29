@@ -1,3 +1,6 @@
+Ganze Sammlung analysieren (PC, auf „Start“ oder in den Einstellungen): Tempo, Tonart, Klangfarbe und Genre für alle Songs in einem Rutsch, mit Restzeit. Auf Wunsch auch für Käufe, die nur bei Bandcamp liegen.
+Viel mehr Songs haben ein Genre: Fehlen Schlagworte, ordnet Mukke nach Künstler und Klang zu. Häufige Genres deiner Sammlung bekommen eigene Würfel-Knöpfe.
+Was der PC herausfindet, weiß über den Abgleich auch das Handy, ohne etwas zu laden.
 SoundCloud am PC: Die Anmeldung läuft jetzt in deinem normalen Browser, auch mit Google. Danach fragt er, ob er Mukke öffnen darf, und du bist verbunden.
 Das Tempo wird ganz neu erkannt, von etwa 40 bis 325 BPM: Doom und Dub genauso wie Psycore und Speedcore. Bisher war bei 180 Schluss, darum stand oft nur ein Drittel oder die Hälfte da.
 Steht das Tempo im Titel oder passt es zum Genre, hilft das bei der Entscheidung. Und stimmt es doch einmal nicht, berichtigst du es selbst: am Handy ⋮ › „Tempo stimmt nicht“, am PC per Rechtsklick.
