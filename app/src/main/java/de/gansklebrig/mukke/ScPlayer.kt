@@ -31,7 +31,7 @@ import android.widget.FrameLayout
 class ScPlayer(private val a: MainActivity) {
     private val feld = FrameLayout(a)
     private val wo = a.text("SoundCloud", 11f, F.GOLD, zeilen = 1); private val info = a.text("", 15f, F.HELL, zeilen = 1); private val von = a.text("", 12.5f, F.MATT, zeilen = 2)
-    private var web: WebView? = null; private var hoch = 166; private var auf = false; private var vonHand = false
+    private var web: WebView? = null; private var hoch = 166; private var auf = false; private var vonHand = false; private var kaputt = false
     private var seite = ""; private var name = ""; private var lauf = 0; private var ms = 0L; private var dauer = 0L
     var spielt = false; private set
     private var folge = false; private var dienst = false
@@ -65,17 +65,17 @@ class ScPlayer(private val a: MainActivity) {
     private fun ereignis(was: String) {
         when (was) {
             // auf Handys fragt SoundCloud erst, ob es in der App oder hier spielen soll
-            "bereit" -> { App.echo("SoundCloud bereit"); if (!spielt) { js("weiter()"); App.haupt.postDelayed(klemmt, 3000) } }
-            "spielt" -> if (!spielt) { spielt = true; von.text = ""; aktiv = this; App.haupt.removeCallbacks(klemmt); if (auf && !vonHand) klappen(false); zeigen(); a.sp.pause(); App.haupt.removeCallbacks(dienstAus); if (!dienst) { dienst = true; ScDienst.an(a, name) }; App.echo("SoundCloud spielt") }
+            "bereit" -> { App.echo("SoundCloud bereit"); if (!spielt && !kaputt) { js("weiter()"); App.haupt.postDelayed(klemmt, 3000) } }
+            "spielt" -> if (!spielt) { spielt = true; kaputt = false; von.text = ""; aktiv = this; App.haupt.removeCallbacks(klemmt); if (auf && !vonHand) klappen(false); zeigen(); a.sp.pause(); App.haupt.removeCallbacks(dienstAus); if (!dienst) { dienst = true; ScDienst.an(a, name) }; App.echo("SoundCloud spielt") }
             "pause", "ende" -> if (spielt) { still(!folge); App.echo("SoundCloud $was") }
             "laeuft" -> App.echo("SoundCloud läuft")
-            "fehler" -> { still(!folge); App.haupt.removeCallbacks(klemmt); von.text = "SoundCloud gibt das hier nicht frei. Über die drei Punkte öffnet es sich in der SoundCloud-App."; App.echo("SoundCloud Fehler") }
+            "fehler" -> { kaputt = true; still(!folge); App.haupt.removeCallbacks(klemmt); von.text = "SoundCloud gibt das hier nicht frei. Über die drei Punkte öffnet es sich in der SoundCloud-App."; App.echo("SoundCloud Fehler") }
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     fun spiele(adresse: String, titel: String, liste: Boolean) {
-        ende(); seite = adresse; name = titel; folge = liste; val nr = lauf; info.text = titel; von.text = "Lädt …"; ms = 0; dauer = 0; hoch = if (liste) 340 else 166; vonHand = false; auf = false; a.sp.pause(); if (App.pruefstand) App.echo("SoundCloud-Adresse $adresse")
+        ende(); seite = adresse; name = titel; folge = liste; val nr = lauf; info.text = titel; von.text = "Lädt …"; ms = 0; dauer = 0; hoch = if (liste) 340 else 166; vonHand = false; auf = false; kaputt = false; a.sp.pause(); if (App.pruefstand) App.echo("SoundCloud-Adresse $adresse")
         val w = WebView(a); web = w
         w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
         w.settings.mediaPlaybackRequiresUserGesture = false                 // der Tipp auf den Titel in Mukke war die Geste
