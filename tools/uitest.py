@@ -883,7 +883,7 @@ def speicher():
     adb("sm set-virtual-disk true"); time.sleep(6); d = adb("sm list-disks").strip().splitlines(); (d and adb(f"sm partition {d[-1].strip()} public")); time.sleep(12); v = [z.split()[-1] for z in adb("sm list-volumes public").splitlines() if "mounted" in z]
     if not v: merke("SD-Karte nachgebildet", False, f"{d}"); heil("Umzug insgesamt", n); return
     karte = "/storage/" + v[0]; frisch(); time.sleep(4); n = len(echos()); klick("Musik"); klick("Titel"); time.sleep(1); orte("Musik"); foto("umzug_sd"); klick("SD-Karte › Music › Mukke"); time.sleep(3); klick("Alles umziehen"); w = warte("Umzug: Umgezogen", 60, n); pruefe("Umzug auf die SD-Karte", bool(w) and liste(karte + "/Music/Mukke") == ["./Klickgans/Umzugslied.mp3"] and not liste("/sdcard/Music/Mukke"), f'{w or echos()[n:][-6:]} {liste(karte + "/Music/Mukke")}'); w = warte("Umzug: \\d+ Lieder", 3, n); pruefe("Kennungen ziehen mit", bool(w) and " 0 Lieder" not in w, w); pruefe("Favorit ist nach allen Umzügen noch da", herz()); foto("umzug_favorit"); n = len(echos()); m = teil("Umzugslied"); m and tippe(m); pruefe("Lied spielt von der SD-Karte", bool(warte("Spielt Umzugslied", 10, n)))
-    n = len(echos()); orte("Podcasts"); foto("umzug_podcasts"); zurueck(2); heil("Umzug insgesamt", n)
+    n = len(echos()); orte("Podcasts"); foto("umzug_podcasts"); zurueck(2); adb(f"rm -r {karte}/Music/Mukke"); adb("sm set-virtual-disk false"); heil("Umzug insgesamt", n)
 def zufall():
     """Wild herumtippen, auch mit zwei Fingern und Drehen. Allein aufgerufen (Fehlersuche) mit mehr Folgen."""
     adb("logcat -G 16M")          # sonst ist das Protokoll schneller voll, als man es lesen kann

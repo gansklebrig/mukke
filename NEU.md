@@ -1,3 +1,6 @@
+Lässt Windows Mukke in einem Ordner nicht schreiben, sagt Mukke das vorher und erklärt, wie du ihn freigibst.
+Am PC neben dem Herz: drei Punkte für das laufende Lied, mit „Album öffnen“ und „Zu Playlist hinzufügen“. Ein Klick auf den Titel führt auch zum Album, einer auf den Namen zum Künstler.
+Analysen sind besser geschützt: tägliche Kopie, und auch eine ältere Fassung wirft sie nicht mehr weg.
 Speicherorte: Du bestimmst selbst, wohin Musik, Hörbücher und Podcasts geladen werden. Am PC in den Einstellungen unter „Speicherorte“, am Handy unter „Offline und Daten“, auch auf die SD-Karte.
 Umziehen: Was schon da ist, zieht auf Wunsch gleich mit um, auch auf eine andere Festplatte. Mukke prüft jede Kopie, bevor das Original verschwindet; Favoriten, Playlists, Stellen und Analysen bleiben erhalten. Am PC geht das auch mit jedem Musikordner.
 Der Ordnerwähler am PC geht schneller auf und zeigt alle Laufwerke als Knöpfe.

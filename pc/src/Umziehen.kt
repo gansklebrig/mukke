@@ -13,6 +13,9 @@ object Umziehen {
     @Volatile private var halt = false; @Volatile private var von = ""; @Volatile private var nach = ""
     private val gross get() = !Ort.windows
     fun anhalten() { halt = true }
+    /** Darf Mukke hier schreiben? null = ja, sonst was zu tun ist. */
+    fun gesperrt(o: File): String? { val p = File(o, "mukke-probe-${System.nanoTime()}.tmp"); return try { java.nio.file.Files.createDirectories(o.toPath()); java.nio.file.Files.write(p.toPath(), ByteArray(8)); java.nio.file.Files.delete(p.toPath()); null } catch (e: Exception) { Ort.echo("Kein Schreiben in ${o.path}: $e")
+        if (Ort.windows) "Windows lässt Mukke in „${o.path}“ nicht schreiben. Meist ist das der Ransomware-Schutz:\n\n1. Windows-Sicherheit öffnen, „Viren- & Bedrohungsschutz“\n2. Ganz unten „Ransomware-Schutz verwalten“\n3. „App durch überwachten Ordnerzugriff zulassen“, dann „Zugelassene App hinzufügen“\n4. „Kürzlich blockierte Apps“ und dort Mukke.exe wählen\n\nDanach Mukke neu starten. Steht der Schutz auf „Aus“, fehlt deinem Konto das Recht: Rechtsklick auf den Ordner, Eigenschaften, Sicherheit." else "In „${o.path}“ lässt sich nichts ablegen" } }
     /** Wo die Datei gerade liegt: Mitten im Umzug ist sie vielleicht schon drüben. */
     fun hier(p: String): String = if (!laeuft || File(p).exists()) p else Umzug.neuerOrt(p, von, nach, gross)?.takeIf { File(it).isFile } ?: p
     /** Eine ganze Platte wird nie vollgestreut: Dort bekommt es einen eigenen Ordner. */
@@ -56,7 +59,8 @@ object Umziehen {
 internal fun Fenster.lagerWaehlen(a: Lager, von: File = a.ort()) { if (Umziehen.laeuft) { hinweis("Es zieht gerade schon etwas um"); return }
     val c = waehler(); c.currentDirectory = von.takeIf { it.isDirectory } ?: von.parentFile; c.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; c.dialogTitle = "Neuer Ort für ${a.titel}"; if (c.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) lagerSetzen(a, von, Umziehen.ziel(c.selectedFile, a)) }
 internal fun Fenster.lagerSetzen(a: Lager, von: File, nach: File) { Ort.im { val l = if (von.isDirectory) Umzug.dateien(von) else emptyList(); val gr = l.sumOf { it.length() }; val wolke = l.count { Bib.nurCloud(it) }; val h = if (l.isEmpty()) (if (nach.isDirectory || nach.mkdirs()) null else "In „${nach.path}“ lässt sich nichts ablegen") else Umzug.hindernis(von, nach, gr, !Ort.windows)
-    Ort.oben { if (h != null) { hinweis(h); return@oben }
+    val zu = if (h != null) null else Umziehen.gesperrt(nach) ?: if (l.isNotEmpty() && !Umzug.gleichePlatte(von, nach) || a == Lager.ORDNER) Umziehen.gesperrt(von) else null
+    Ort.oben { if (h != null) { hinweis(h); return@oben }; if (zu != null) { dialog(this, "Der Ordner ist gesperrt", spalte(*zu.split("\n\n").flatMap { it.split("\n") }.map { absatz(it, C.TEXT, 460) }.toTypedArray(), luecke = 8), "Verstanden" to { true }); return@oben }
         val nurNeues = { if (a == Lager.BUECHER && l.isNotEmpty()) EigeneBuecher.orte = (EigeneBuecher.orte + von.path).distinct(); if (a.feld.isNotEmpty()) Einst.setzen(a.feld, nach.path); if (a == Lager.BUECHER) EigeneBuecher.lesen(); hinweis("${a.titel}: Neues landet jetzt in „${nach.name.ifEmpty { nach.path }}“"); Bib.melden(); true }
         if (l.isEmpty()) { if (a == Lager.ORDNER) hinweis("In diesem Ordner liegt nichts") else nurNeues(); return@oben }
         val info = "${if (l.size == 1) "1 Datei" else "%,d Dateien".format(java.util.Locale.GERMANY, l.size)}, ${Umzug.groesse(gr)}"

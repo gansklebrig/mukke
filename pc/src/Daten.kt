@@ -91,6 +91,8 @@ object Bib : AbBestand {
     private fun sicherungen() = File(Ort.daten, "sicherung").listFiles()?.filter { it.name.startsWith("meins-") }?.sortedByDescending { it.name } ?: emptyList()
     /** Je Tag eine Kopie von Herzen, Playlists und Stellen, die letzten 14. */
     private fun taeglichSichern() { if (!meins.isFile || meins.length() < 50) return; val o = File(Ort.daten, "sicherung").apply { mkdirs() }; val z = File(o, "meins-${java.time.LocalDate.now()}.json"); if (!z.isFile) meins.copyTo(z); sicherungen().drop(14).forEach { it.delete() }
+        // Analysen kosten Stunden: einmal am Tag eine Kopie, erst daneben, dann getauscht
+        for (f in listOf(analyse, klang)) { val k = File(o, f.name); if (f.length() > 0 && f.length() >= k.length() / 2 && System.currentTimeMillis() - k.lastModified() > 20 * 3600_000L) try { val t = File(o, f.name + ".neu"); f.copyTo(t, true); Files.move(t.toPath(), k.toPath(), StandardCopyOption.REPLACE_EXISTING); k.setLastModified(System.currentTimeMillis()) } catch (_: Exception) { } }
         val e = File(Ort.daten, "einstellungen.json"); val ez = File(o, "einstellungen-${java.time.LocalDate.now()}.json"); if (e.isFile && !ez.isFile) try { Json.lesen(e.readText()); e.copyTo(ez); o.listFiles()?.filter { it.name.startsWith("einstellungen-") }?.sortedByDescending { it.name }?.drop(5)?.forEach { it.delete() } } catch (_: Exception) { } }
     private fun meinsLesen(q: File) { val m = Json.lesen(q.readText()) as Map<*, *>
         for ((k, v) in m["herz"] as Map<*, *>) herz[s(k)] = z(v); for ((k, v) in m["album"] as Map<*, *>) herzAlbum[s(k)] = z(v); for ((k, v) in m["stelle"] as Map<*, *>) stelle[s(k)] = z(v); for ((k, v) in m["abo"] as Map<*, *>) abo[s(k)] = s(v)
@@ -208,9 +210,12 @@ object Bib : AbBestand {
     private fun klangLaden(): Map<String, ByteArray> { val o = HashMap<String, ByteArray>(); var n = 0; if (klang.isFile) klang.forEachLine { l -> n++; try { o[l.substringBefore('\t')] = java.util.Base64.getDecoder().decode(l.substringAfter('\t')) } catch (_: Exception) { } }
         if (n > o.size * 2 + 500) Ort.schreiben(klang, o.entries.joinToString("") { klangZeile(it.key, it.value) }); return o }
     private fun klangZeile(m: String, k: ByteArray) = m + "\t" + java.util.Base64.getEncoder().encodeToString(k) + "\n"
-    private fun angabenLaden() { val farbe = klangLaden(); var n = 0; if (analyse.isFile) analyse.forEachLine { l -> n++; try { ausZeile(l.substringAfter('\t').split('\t'))?.let { nachMarke[l.substringBefore('\t')] = it } } catch (_: Exception) { } }
+    /** Zeilen einer neueren Fassung: Läuft einmal eine ältere (frisch installiert), bleiben sie stehen, statt verloren zu gehen. */
+    private val neuere = LinkedHashMap<String, String>()
+    private fun angabenLaden() { for (f in listOf(analyse, klang)) { val s = File(File(Ort.daten, "sicherung"), f.name); try { if (s.isFile && f.length() < s.length() / 2) { s.copyTo(f, true); Ort.echo("${f.name} aus der Sicherung geholt") } } catch (_: Exception) { } }
+        val farbe = klangLaden(); var n = 0; if (analyse.isFile) analyse.forEachLine { l -> n++; try { val m = l.substringBefore('\t'); val a = ausZeile(l.substringAfter('\t').split('\t')); if (a != null) nachMarke[m] = a else if ((l.split('\t').getOrNull(1)?.toIntOrNull() ?: 0) > ANALYSE_STAND) neuere[m] = l } catch (_: Exception) { } }
         val alt = File(Ort.daten, "analyse"); if (alt.isDirectory) { alt.listFiles()?.forEach { f -> try { ausZeile(f.readText().split('\t'))?.let { nachMarke[f.name.removeSuffix(".txt")] = it } } catch (_: Exception) { } }; n = Int.MAX_VALUE }
-        if (n > nachMarke.size * 2 + 500) { Ort.schreiben(analyse, nachMarke.entries.joinToString("") { it.key + "\t" + zeile(it.value) + "\n" }); alt.deleteRecursively() }
+        if (n > (nachMarke.size + neuere.size) * 2 + 500) { Ort.schreiben(analyse, nachMarke.entries.joinToString("") { it.key + "\t" + zeile(it.value) + "\n" } + neuere.values.joinToString("") { it + "\n" }); alt.deleteRecursively() }
         for ((m, k) in farbe) nachMarke[m]?.let { nachMarke[m] = it.copy(klang = k) } }
     private val ohneAngaben = ConcurrentHashMap.newKeySet<String>()          // schon nachgesehen: steht nichts auf der Platte
     fun angaben(id: String): Angaben? = angaben[id] ?: if (id in ohneAngaben) null else angabenLesen(id).also { if (it == null) ohneAngaben += id }
