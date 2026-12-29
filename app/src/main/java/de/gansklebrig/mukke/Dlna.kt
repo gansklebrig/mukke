@@ -196,3 +196,26 @@ object Wiim {
     fun mitspieler(haupt: Box): List<String> = mitspielerOderNull(haupt) ?: emptyList()
     fun mitspielerOderNull(haupt: Box): List<String>? = try { ((Json.lesen(befehl(ip(haupt), "multiroom:getSlaveList")) as? Map<*, *>)?.get("slave_list") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("ip") as? String } } catch (_: Exception) { null }
 }
+
+/**
+ * Lautstärke in einer Gruppe gekoppelter Anlagen: Jede behält ihren eigenen Wert. Eine gekoppelte Anlage direkt zu fragen ist unzuverlässig,
+ * sie kann den Wert der Hauptanlage nennen, und stellt man die Hauptanlage, können die anderen mitspringen. Darum läuft alles über die Hauptanlage,
+ * und kurz danach wird nachgesehen, ob wirklich jede dort steht, wo sie soll.
+ */
+class LautGruppe(private val lies: (Box) -> Int = { Dlna.lautstaerke(it) }, private val setze: (Box, Int) -> Unit = { b, v -> Dlna.lautstaerkeSetzen(b, v) }, private val befehl: (String, String) -> String = { ip, was -> Wiim.befehl(ip, was) }, private val ruhe: Long = 400) {
+    private val nr = java.util.concurrent.atomic.AtomicInteger(); private var offen = false; private var fuer = ""; private val ziel = LinkedHashMap<String, Int>()
+    private fun name(h: Box, m: List<Box>) = (listOf(h) + m).joinToString(" ") { it.ort }
+    /** Adresse → Lautstärke der Mitspieler, wie die Hauptanlage sie führt. */
+    private fun liste(h: Box): Map<String, Int> = try { ((Json.lesen(befehl(Wiim.ip(h), "multiroom:getSlaveList")) as? Map<*, *>)?.get("slave_list") as? List<*>).orEmpty().mapNotNull { x -> val z = x as? Map<*, *>; val ip = z?.get("ip") as? String; val v = z?.get("volume")?.toString()?.toDoubleOrNull()?.toInt(); if (ip == null || v == null) null else ip to v }.toMap() } catch (_: Exception) { emptyMap() }
+    private fun jetzt(h: Box, m: List<Box>): LinkedHashMap<String, Int> { val o = LinkedHashMap<String, Int>(); try { o[h.ort] = lies(h) } catch (_: Exception) { }; if (m.isNotEmpty()) { val l = liste(h); for (x in m) (l[Wiim.ip(x)] ?: try { lies(x) } catch (_: Exception) { null })?.let { o[x.ort] = it } }; return o }
+    /** Lautstärke je Anlage (Ort → 0…100). Wird gerade gestellt, zählt, was gemeint ist. */
+    @Synchronized fun lesen(h: Box, m: List<Box>): Map<String, Int> = if (offen && fuer == name(h, m)) LinkedHashMap(ziel) else jetzt(h, m)
+    private fun einer(h: Box, b: Box, v: Int) { if (b.ort != h.ort) try { val a = befehl(Wiim.ip(h), "multiroom:SlaveVolume:${Wiim.ip(b)}:$v"); if (!a.contains("unknown", true) && !a.contains("fail", true)) return } catch (_: Exception) { }; setze(b, v) }
+    /** Stellt nur [b]; alle anderen bleiben, wo sie sind. */
+    fun stellen(h: Box, m: List<Box>, b: Box, v: Int) { val n = nr.incrementAndGet(); synchronized(this) { val f = name(h, m); if (!offen || fuer != f) { ziel.clear(); ziel.putAll(jetzt(h, m)); fuer = f; offen = true }; ziel[b.ort] = v.coerceIn(0, 100); try { einer(h, b, v.coerceIn(0, 100)) } finally { uhr.schedule({ nachsehen(n, h, m) }, ruhe, java.util.concurrent.TimeUnit.MILLISECONDS) } } }
+    @Synchronized private fun nachsehen(n: Int, h: Box, m: List<Box>) { if (n != nr.get()) return
+        var vorher: Map<String, Int> = emptyMap()
+        try { for (runde in 1..3) { val ist = jetzt(h, m); val falsch = ist.filter { (o, v) -> ziel[o] != null && ziel[o] != v }; if (falsch.isEmpty() || falsch == vorher) break          // nimmt sie den Wert nicht an, nicht ewig streiten
+            vorher = falsch; for (b in listOf(h) + m) if (b.ort in falsch) try { einer(h, b, ziel[b.ort]!!) } catch (_: Exception) { }; Thread.sleep(ruhe); if (n != nr.get()) return } } finally { if (n == nr.get()) offen = false } }
+    private companion object { val uhr: java.util.concurrent.ScheduledExecutorService = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mukke-laut").apply { isDaemon = true } } }
+}

@@ -65,8 +65,8 @@ class LautGriff(private val a: Activity, private val bild: LautBild? = null, pri
         offen = true; fuer = w; um = 0; wartet = 0; teile = emptyList(); handy = -1; soll.set(NICHTS); val n = ++nr; val b = sp.box
         if (b == null) { handy = sp.handyLaut(); return }; if (standVon != b.ort) stand = -1
         val alle = (listOfNotNull(b, sp.zweitBox) + sp.mitspieler).filter { it.lautstaerke.isNotEmpty() }.distinctBy { it.ort }; val lokal = sp.motor.lokalAn; val lokalName = sp.lokalName()
-        App.im { val l = ArrayList<Teil>()
-            for (x in alle) try { l += Teil(x.ort, x.name, gewollt(x.ort, Dlna.lautstaerke(x))) { v -> sp.boxLaut(x, v); App.echo("Lautstärke ${x.name} $v"); v } } catch (_: Exception) { }
+        App.im { val l = ArrayList<Teil>(); val ist = sp.boxenLaut(alle); App.echo("Gelesen " + alle.joinToString { "${it.name} ${ist[it.ort]}" })
+            for (x in alle) try { l += Teil(x.ort, x.name, gewollt(x.ort, ist[x.ort] ?: continue)) { v -> sp.boxLaut(x, v); App.echo("Lautstärke ${x.name} $v"); v } } catch (_: Exception) { }
             if (lokal && l.isNotEmpty()) l += Teil("handy", lokalName, gewollt("handy", handyProzent())) { v -> am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * stufen() / 100f), 0); handyProzent() }
             App.haupt.post { if (n != nr) return@post; if (l.isEmpty()) { sp.hinweis("${b.name} antwortet nicht"); zu.run(); return@post }
                 teile = l; spanne = lautSpanne(l.map { it.wert }); val s = wartet; wartet = 0; if (s != 0) stellen(s) else malen() } } }

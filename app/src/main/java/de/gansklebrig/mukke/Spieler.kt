@@ -117,7 +117,11 @@ class Spieler(private val ctx: Context) {
     fun klangSetzen(bass: Int, mitte: Int, hoehen: Int, merken: Boolean = true) { motor.klang(bass, mitte, hoehen); if (merken) { ausgangSichern(klangWer()) { it.copy(bass = bass, mitte = mitte, hoehen = hoehen) }; App.echo("Klang ${klangWer()} $bass $mitte $hoehen"); melden() } }
     fun klangLaden() { klang.let { motor.klang(it.bass, it.mitte, it.hoehen) } }
     /** Lautstärke einer Anlage stellen und merken (Hintergrund). */
-    fun boxLaut(b: Box, v: Int) { Dlna.lautstaerkeSetzen(b, v); boxLautMerken(b, v) }
+    private val gruppe = LautGruppe()
+    /** Stellt eine Anlage. Gehört sie zur gekoppelten Gruppe, bleiben die anderen auf ihrem eigenen Wert. */
+    fun boxLaut(b: Box, v: Int) { val h = box; val m = mitspieler; if (h != null && m.isNotEmpty() && (b.ort == h.ort || m.any { it.ort == b.ort })) gruppe.stellen(h, m, b, v) else Dlna.lautstaerkeSetzen(b, v); boxLautMerken(b, v) }
+    /** Wie laut die Anlagen gerade sind; wer nicht antwortet, fehlt (Hintergrund). */
+    fun boxenLaut(l: List<Box>): Map<String, Int> { val h = box; val m = mitspieler; val g = if (h != null && m.isNotEmpty()) gruppe.lesen(h, m) else emptyMap(); val o = HashMap<String, Int>(); for (b in l) (g[b.ort] ?: try { Dlna.lautstaerke(b) } catch (_: Exception) { null })?.let { o[b.ort] = it }; return o }
     private fun boxLautMerken(b: Box, v: Int) { if (e.ausgangMerken && v in 1..100) ausgangSichern(Ausgaenge.schluessel("box", b.name)) { it.copy(laut = v) } }
     private fun ausgangPruefen(jetzt: Long) {
         val k = ausgangWer()
@@ -378,7 +382,7 @@ class Spieler(private val ctx: Context) {
     fun koppeln(b: Box, an: Boolean, fertig: (Boolean) -> Unit = {}) {
         val h = box ?: return; if (an) { boxMerken(b); eingeschaltet(b, true) }
         App.im {
-            val f = try { if (an) Wiim.koppeln(b, h) else { Wiim.loesen(b, h); Dlna.anhalten(b); if (Dlna.spielt(b) != true) eingeschaltet(b, false) }; null } catch (x: Exception) { if (an) "${b.name} lässt sich nicht koppeln. Das geht nur zwischen WiiM-Anlagen." else "${b.name} antwortet nicht. Unter „Anlage“ kannst du es nochmal versuchen." }
+            val f = try { if (an) { val vor = try { Dlna.lautstaerke(b) } catch (_: Exception) { -1 }; Wiim.koppeln(b, h); if (vor > 0) try { gruppe.stellen(h, mitspieler.filter { it.ort != b.ort } + b, b, vor) } catch (_: Exception) { } } else { Wiim.loesen(b, h); Dlna.anhalten(b); if (Dlna.spielt(b) != true) eingeschaltet(b, false) }; null } catch (x: Exception) { if (an) "${b.name} lässt sich nicht koppeln. Das geht nur zwischen WiiM-Anlagen." else "${b.name} antwortet nicht. Unter „Anlage“ kannst du es nochmal versuchen." }
             if (an && f != null && Dlna.spielt(b) != true) eingeschaltet(b, false)
             App.haupt.post { if (f == null) { mitspieler = if (an) mitspieler.filter { it.ort != b.ort } + b else mitspieler.filter { it.ort != b.ort }; hinweis(if (an) "${b.name} spielt mit" else "${b.name} ist wieder für sich") } else hinweis(f); fertig(f == null); melden() }
         }

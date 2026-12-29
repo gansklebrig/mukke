@@ -220,7 +220,7 @@ fun boxBlatt(a: MainActivity) {
         // je Lautsprecher, der gerade spielt, ein eigener Regler
         val halter = a.senkrecht().apply { setPadding(a.dp(12), a.dp(4), a.dp(12), 0) }; b.inhalt.addView(halter)
         val alle = listOf(x) + listOfNotNull(a.sp.zweitBox) + a.sp.mitspieler
-        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = Dlna.lautstaerke(y); App.oben { platz.addView(lautRegler(a, y.name, 100, v, y.ort) { n -> a.sp.boxLaut(y, n) }) } } catch (_: Exception) { } } }
+        for (y in alle) { if (y.lautstaerke.isEmpty()) continue; val platz = a.senkrecht().apply { minimumHeight = a.dp(76) }; halter.addView(platz); App.im { try { val v = a.sp.boxenLaut(listOf(y))[y.ort] ?: return@im; App.oben { platz.addView(lautRegler(a, y.name, 100, v, y.ort) { n -> a.sp.boxLaut(y, n) }) } } catch (_: Exception) { } } }
         if (a.sp.motor.lokalAn) { val am = a.getSystemService(android.media.AudioManager::class.java); val art = android.media.AudioManager.STREAM_MUSIC; halter.addView(lautRegler(a, a.sp.lokalName(), am.getStreamMaxVolume(art), am.getStreamVolume(art), "handy") { n -> am.setStreamVolume(art, n, 0) }) } }
     b.zeigen()
     // Läuft schon eine Anlage, lassen sich weitere WiiM-Anlagen dazukoppeln: Tippen = spielt mit, gedrückt halten = nur dort
