@@ -6,3 +6,4 @@ Das Tempo wird ganz neu erkannt, von etwa 40 bis 325 BPM: Doom und Dub genauso w
 Steht das Tempo im Titel oder passt es zum Genre, hilft das bei der Entscheidung. Und stimmt es doch einmal nicht, berichtigst du es selbst: am Handy ⋮ › „Tempo stimmt nicht“, am PC per Rechtsklick.
 Mukke analysiert dafür deine Songs nach und nach neu. Bis dahin gilt, was schon bekannt war.
 In den Einstellungen heißt es jetzt „Songs nebenbei analysieren“ und „Analysegeschwindigkeit“.
+Aus der Bilder-App Piks lassen sich deine Bandcamp-Lieder jetzt weitergeben: Mukke reicht dafür den Link zur Bandcamp-Seite durch.
