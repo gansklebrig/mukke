@@ -75,7 +75,7 @@ class ScPlayer(private val a: MainActivity) {
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     fun spiele(adresse: String, titel: String, liste: Boolean) {
-        ende(); seite = adresse; name = titel; folge = liste; val nr = lauf; info.text = titel; von.text = "Lädt …"; ms = 0; dauer = 0; hoch = if (liste) 340 else 166; vonHand = false; auf = false; a.sp.pause()
+        ende(); seite = adresse; name = titel; folge = liste; val nr = lauf; info.text = titel; von.text = "Lädt …"; ms = 0; dauer = 0; hoch = if (liste) 340 else 166; vonHand = false; auf = false; a.sp.pause(); if (App.pruefstand) App.echo("SoundCloud-Adresse $adresse")
         val w = WebView(a); web = w
         w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false
         w.settings.mediaPlaybackRequiresUserGesture = false                 // der Tipp auf den Titel in Mukke war die Geste
