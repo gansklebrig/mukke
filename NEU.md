@@ -1,3 +1,3 @@
-Lautsprecher-Gruppen: Spielen mehrere WLAN-Anlagen zusammen, lassen sie sich als Gruppe merken. Danach schaltet ein Tipp alle zusammen ein oder ab, am Handy und am PC.
-PC, Anlagen im WLAN: Der Knopf unter den Abspieltasten zeigt jetzt, wo die Musik spielt. Der Lautstärkeregler stellt die Anlage selbst und wirkt sofort. Die Suche findet Anlagen auch mit VPN oder virtuellen Netzen und merkt sie sich.
-Sperrt die Windows-Firewall, sagt Mukke das und gibt sich auf Klick frei; die Musik läuft solange am PC weiter.
+Genres genauer: „DnB“ und „Drum & Bass“ sind dasselbe, „Melodic Techno“ zählt auch zu Techno. Nennt ein Album viele Stile, bekommt jedes Lied nur die, die zu seinem Tempo passen.
+Steht am Album nur „Electronic“ oder eine Stadt, ordnet Mukke es jetzt nach Album, Künstler, Bandcamp-Label und Klang ein.
+PC: Deine Bandcamp-Käufe haben jetzt auch eine Genre-Leiste. Ein Klick neben ein offenes Fenster schließt es.

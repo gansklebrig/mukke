@@ -40,7 +40,7 @@ Ein Tipp startet einen frischen Mix aus deiner Sammlung: Flow, Sleep, Darkpsy, T
 
 - **Flow** würfelt jedes Mal neu und nimmt gleich viel aus Breakbeat, Drum and Bass, Dubstep, Dub, Downtempo und Hip-Hop. **Sleep** nimmt nur Ruhiges und wird nach hinten immer leiser.
 - **Gedrückt halten** macht einen Knopf zum Favoriten, er steht dann vorn. Dahinter ordnet Mukke nach Nutzung, aber nie, während du hinsiehst.
-- Zugeordnet wird nach den Schlagworten der Alben, dazu Tempo und Lautstärke. Bei Bandcamp-Alben holt Mukke die Schlagworte im WLAN nach und nach. Passt etwas nicht: Album gedrückt halten › „Genre festlegen“. „Alle“ neben der Überschrift zeigt, was hinter jedem Knopf steckt. Blasse Knöpfe haben noch keine Musik.
+- Zugeordnet wird nach den Schlagworten der Alben, dazu Tempo und Lautstärke. Sagen die Schlagworte nichts („Electronic“, eine Stadt), helfen der Rest des Albums, andere Alben von Künstler oder Label und der Klang. Nennt ein Sampler viele Stile, zählt je Lied, was zum Tempo passt. Bei Bandcamp-Alben holt Mukke die Schlagworte im WLAN nach und nach. Passt etwas nicht: Album gedrückt halten › „Genre festlegen“. „Alle“ neben der Überschrift zeigt, was hinter jedem Knopf steckt. Blasse Knöpfe haben noch keine Musik.
 
 ### Startseite ordnen
 
@@ -199,6 +199,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Ganze Sammlung analysieren:** Auf „Start“ unter den Genres oder in Einstellungen › Hören. Mukke bestimmt für jeden Song Tempo, Tonart, Klangfarbe und Genre und nutzt dafür fast den ganzen Prozessor; oben siehst du die Restzeit. Du kannst dabei Musik hören und Mukke jederzeit schließen, es geht beim nächsten Start weiter. Sind Handy und PC verbunden, bekommt das Handy die Ergebnisse von selbst.
 
+**Offene Fenster schließen:** Einfach daneben klicken oder Esc drücken. Hast du schon etwas eingetippt, bleibt das Fenster offen.
+
 **Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen die Genres, die du am meisten hörst; alle anderen findest du unter „Weitere“, dort auch mit Suche. Mit Strg wählst du mehrere. „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.
 
 **Bandcamp und deine Dateien:** Stammt eine Datei aus einem Bandcamp-Kauf, zeigt Mukke das Album nur einmal und spielt die Datei. Erkannt wird das an Album, Künstler und Liedern; nach dem ersten Anmelden dauert es, bis alle Titel bekannt sind. „Alle herunterladen“ (Bandcamp › Gekauft oder Einstellungen) lädt nur, was noch fehlt, und zeigt vorher Anzahl, Größe und Qualität. Bei einer Bandcamp-Playlist geht es per Rechtsklick.
@@ -225,7 +227,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Bandcamp am PC:** Oben auf „Bandcamp“, dann „Bei Bandcamp anmelden“. Es öffnet sich ein Fenster von Microsoft Edge mit der echten Bandcamp-Seite. Dort meldest du dich an, Mukke sieht dein Passwort nicht. Danach kommen Käufe und Bandcamp-Playlists von allein.
 - **Schickt Bandcamp eine Mail?** Den Link darin kopieren (nicht anklicken) und auf der Anmeldeseite unter „Kam eine Mail von Bandcamp?“ einfügen.
-- **Gekauft:** suchen (auch nach Genre), sortieren, alles mischen. Rechtsklick auf ein Album lädt es herunter, Vorgabe MP3 320 nach `Musik/Mukke`. Qualität und Ordner stehen im Menü mit den drei Punkten.
+- **Gekauft:** suchen, nach Genre filtern (Strg = mehrere), sortieren, alles mischen. Rechtsklick auf ein Album lädt es herunter, Vorgabe MP3 320 nach `Musik/Mukke`. Qualität und Ordner stehen im Menü mit den drei Punkten.
 - **Für dich** und **Entdecken:** Jedes Regal lässt sich seitlich endlos weiterschieben (Umschalt + Mausrad, ziehen oder Pfeile). Weiter unten kommen immer neue Regale dazu.
 - **Reinhören** öffnet Bandcamps eigenen Player in einem kleinen Fenster, Mukke macht dabei Pause. Gekauft wird auf Bandcamp. Die Merkliste liegt nur auf diesem PC.
 - Womit der Bereich öffnet, steht unter Einstellungen › Bandcamp.

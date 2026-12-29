@@ -232,6 +232,8 @@ object Bib : AbBestand {
         val h = HashMap<String, Map<String, Boolean>>(); for ((k, v) in HashMap(stil)) { val a = k.substringBefore('\t'); h[a] = (h[a] ?: emptyMap()) + (k.substringAfter('\t') to v) }; val alb = HashMap<String, String>(); if (h.isNotEmpty()) for (p in alben) for (a in p.alle) alb[a.id] = p.haupt.schluessel
         return Genres.rechnen(musik, { marken(it) }, { angaben(it) }, { h[alb[it.albumId]] ?: emptyMap() }).also { bildDa = it; bildVon = von; bildZeit = System.currentTimeMillis(); Ort.echo("Genres: ${it.je.size - it.offen} von ${it.je.size} zugeordnet, ${it.geahnt.size} nach Klang oder Künstler, ${bildZeit - j} ms") } }
     fun genresRechnen() = genreBild()
+    /** Ändert sich, wenn die Genres neu gerechnet werden sollten: vorn von Hand Gesetztes, dahinter Analysiertes. */
+    fun genreStand() = "${HashMap(stil).hashCode()}|${angaben.size}|${Ansehen.fertigeZahl()}"
     fun stilTitel(name: String): List<Titel> = genreBild().titel[name] ?: emptyList()
     /** Genres je Album: ein Genre zählt, wenn mindestens ein Drittel der Titel dazu passt. */
     fun albumAngaben(l: List<Platte>): AlbumAngaben { val g0 = genreBild(); val st = HashMap<String, Set<String>>(); val w = HashMap<String, List<String>>()

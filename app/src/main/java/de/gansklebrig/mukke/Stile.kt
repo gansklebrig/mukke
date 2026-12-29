@@ -11,7 +11,14 @@ class Stil(val name: String, val worte: List<String>, val nicht: List<String> = 
 
 /** Eigene Genre-Knöpfe. Kein Android, darum testbar. Reihenfolge der Zuordnung: von Hand, dann Schlagworte, dann der Klang. */
 object Stile {
-    fun marke(s: String) = " " + s.lowercase().replace("&", " and ").map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").replace(Regex("\\s+"), " ").trim() + " "
+    /** Eine Schreibweise für alle: „DnB“, „Drum'n'Bass“ und „Drum & Bass“ sind dasselbe. Der Reihe nach, spätere bauen auf früheren auf. */
+    private val GLEICH = listOf("hiphop" to "hip hop", "drum n bass" to "drum and bass", "drum bass" to "drum and bass", "drumnbass" to "drum and bass", "drumandbass" to "drum and bass", "dnb" to "drum and bass", "d n b" to "drum and bass", "d and b" to "drum and bass",
+        "psychadelic" to "psychedelic", "psychodelic" to "psychedelic", "psy trance" to "psytrance", "psychedelic trance" to "psytrance", "darkpsytrance" to "darkpsy", "dark psytrance" to "darkpsy", "dark psychedelic" to "darkpsy", "dark psy" to "darkpsy", "psy core" to "psycore", "hi tech" to "hitech", "high tech" to "hitech", "hightech" to "hitech", "hi tek" to "hitech", "hitek" to "hitech",
+        "lo fi" to "lofi", "low fi" to "lofi", "hard tek" to "hardtek", "hard tekk" to "hardtek", "hardtekk" to "hardtek", "hardtechno" to "hard techno", "ragga tek" to "raggatek", "triphop" to "trip hop", "down tempo" to "downtempo", "chill out" to "chillout", "break beat" to "breakbeat", "break beats" to "breakbeat", "breakbeats" to "breakbeat", "techhouse" to "tech house",
+        "synth wave" to "synthwave", "neo classical" to "neoclassical", "psy chill" to "psychill", "psy dub" to "psydub", "goatrance" to "goa trance", "dub step" to "dubstep", "dubtechno" to "dub techno", "darkambient" to "dark ambient").map { (a, b) -> " $a " to " $b " }
+    private val gemerkt = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun marke(s: String): String { gemerkt[s]?.let { return it }; val b = StringBuilder(s.length + 8).append(' '); for (c in s.lowercase()) if (c.isLetterOrDigit()) b.append(c) else { if (c == '&') { if (b.last() != ' ') b.append(' '); b.append("and ") } else if (b.last() != ' ') b.append(' ') }
+        if (b.last() != ' ' || b.length == 1) b.append(' '); var x = b.toString(); for ((a, n) in GLEICH) if (a in x) x = x.replace(a, n); if (s.length <= 48 && gemerkt.size < 20_000) gemerkt[s] = x; return x }
     private fun hat(marken: List<String>, worte: List<String>) = marken.any { m -> worte.any { w -> " $w " in m } }
     private fun w(s: String) = s.split(',').map { marke(it).trim() }
 
@@ -40,6 +47,16 @@ object Stile {
         if (-10 * Math.log10(p.average()) > 10) return false
         val v = p.size / 12; var s = 0.0; for (i in p.indices) { if (i >= p.size / 10 && i >= v && p[i] > 0.12 && 10 * Math.log10(p[i] / maxOf(s / v, 1e-4)) > 13) return false; s += p[i]; if (i >= v) s -= p[i - v] }
         return true }
+
+    /** In welchem Tempo ein Stil zu Hause ist, das Genauere zuerst. Halbes Tempo steht dabei, wo man es so zählen kann. */
+    private val TEMPO = listOf(PSYCORE to listOf(185f..330f, 92f..165f), HITECH to listOf(165f..260f, 82f..130f), DARKPSY to listOf(136f..190f, 68f..95f), PSY + "psychedelic" to listOf(125f..330f, 62f..112f), w("breakcore,speedcore") to listOf(150f..330f, 75f..165f),
+        w("tekk,hardtek,tek,tekno,freetekno,tribe,tribecore,raggatek,acidcore") to listOf(138f..260f, 75f..110f), w("hard techno,schranz") to listOf(136f..200f), w("drum and bass,neurofunk,liquid funk,jungle") to listOf(155f..192f, 77f..96f), w("dubstep,riddim,brostep") to listOf(130f..152f, 65f..76f),
+        w("trap,grime") to listOf(125f..182f, 60f..95f), w("trip hop") to listOf(50f..125f), LOFI to listOf(50f..115f, 130f..182f), HIPHOP to listOf(50f..118f), w("dub techno") to listOf(95f..140f), w("psydub,psybient,psychill,downtempo,chillout,lounge") to listOf(40f..128f),
+        w("trance") to listOf(116f..165f), w("techno") to listOf(95f..172f), w("house") to listOf(102f..140f), w("reggae,dub,steppa") to listOf(58f..105f, 116f..210f), w("disco") to listOf(95f..138f))
+    /** Kann ein Stück in diesem Tempo so heißen? null = darüber sagt das Tempo nichts. */
+    fun tempoPasst(wort: String, bpm: Float): Boolean? { if (bpm <= 0f) return null; val m = listOf(marke(wort)); return TEMPO.firstOrNull { hat(m, it.first) }?.second?.any { bpm in it } }
+    /** Nennt ein Album mehrere Stile, die im Tempo weit auseinanderliegen, gelten für dieses Lied nur die, die dazu passen. Passt keiner, bleibt alles. */
+    fun passende(marken: List<String>, a: Angaben?): List<String> { val b = a?.bpm ?: 0f; if (b <= 0f || marken.size < 2) return marken; val p = marken.map { tempoPasst(it, b) }; return if (p.none { it == true }) marken else marken.filterIndexed { i, _ -> p[i] != false } }
 
     private val FLOW = listOf(
         Stil("Breakbeat", w("breakbeat,breaks,breakcore,big beat,nu skool breaks,jungle,uk garage")), Stil("Drum and Bass", w("drum and bass,drum n bass,drum bass,dnb,d and b,neurofunk,liquid funk,jungle,halftime,liquid")),
@@ -74,7 +91,7 @@ object Stile {
      * Wer nur „Psytrance“ an sein Album schreibt, wird nach Tempo einsortiert.
      */
     fun zuordnen(f: StilFrage, vonHand: Map<String, Boolean> = emptyMap()): Set<String> {
-        val m = f.marken.map { marke(it) }; val o = LinkedHashSet<String>()
+        val m = passende(f.marken, f.angaben).map { marke(it) }; val o = LinkedHashSet<String>()
         for (s in ALLE) if (passtZu(s, m, f)) o += s.name
         if (hat(m, PSY) && f.angaben != null) { val t = psyTempo(f.angaben); if (t >= 190f) { o += "Psycore"; o -= "Trance"; o -= "Darkpsy" } else if (t >= 170f && "Psycore" !in o) { o += "Hi-Tech"; o -= "Trance"; o -= "Darkpsy" } }
         if (Regex("(?i)[(\\[ -]instrumental\\b").containsMatchIn(f.name)) o += "Instrumentals"
@@ -83,7 +100,7 @@ object Stile {
     }
 
     /** In welche Richtungen eines Stils (Flow) gehört ein Titel? */
-    fun richtungen(s: Stil, f: StilFrage): List<Int> { val m = f.marken.map { marke(it) }; return s.teile.indices.filter { passtZu(s.teile[it], m, f) } }
+    fun richtungen(s: Stil, f: StilFrage): List<Int> { val m = passende(f.marken, f.angaben).map { marke(it) }; return s.teile.indices.filter { passtZu(s.teile[it], m, f) } }
     /** Zum Einschlafen: vom Lauteren zum immer Leiseren. Unbekanntes in die Mitte. */
     fun schlafOrdnen(l: List<Titel>, angaben: (String) -> Angaben?): List<Titel> { val bekannt = l.mapNotNull { t -> angaben(t.id)?.lufs?.takeIf { it < 0 } }; val mitte = if (bekannt.isEmpty()) -20f else bekannt.sorted()[bekannt.size / 2]
         return l.sortedByDescending { t -> angaben(t.id)?.lufs?.takeIf { it < 0 } ?: mitte } }
