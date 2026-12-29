@@ -79,30 +79,37 @@ object ScBilder { private val da = object : LinkedHashMap<String, BufferedImage>
  * Widget-Schnittstelle, was gerade läuft. Er spielt nie zugleich mit Mukke oder Bandcamps Player.
  */
 object ScHoeren { private val profil = File(Ort.daten, "browser-soundcloud"); val browser = Browser(profil); private val eil = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mukke-sc-player").apply { isDaemon = true } }
-    data class Stand(val offen: Boolean = false, val bereit: Boolean = false, val spielt: Boolean = false, val titel: String = "", val von: String = "", val ms: Long = 0, val dauer: Long = 0, val fehler: String = "", val folge: Boolean = false)
+    data class Stand(val offen: Boolean = false, val bereit: Boolean = false, val spielt: Boolean = false, val titel: String = "", val von: String = "", val ms: Long = 0, val dauer: Long = 0, val fehler: String = "", val folge: Boolean = false, val zu: Boolean = true)
     @Volatile var stand = Stand(); private set
     private val HEIM = Sc.PROBE?.let { "$it/mukke-player/" } ?: "https://mukke.invalid/"; private var nr = 0; @Volatile private var seite = ""; private var uhr: java.util.concurrent.ScheduledFuture<*>? = null; var adresse = ""; private set
-    private fun html(u: String, farbe: String) = """<!doctype html><html><head><meta charset="utf-8"><title>SoundCloud</title><style>html,body{margin:0;height:100%;background:#15120d}iframe{border:0;width:100%;height:100%;display:block}</style></head><body>
+    private fun html(u: String, farbe: String, laut: Int) = """<!doctype html><html><head><meta charset="utf-8"><title>SoundCloud</title><style>html,body{margin:0;height:100%;background:#15120d}iframe{border:0;width:100%;height:100%;display:block}</style></head><body>
 <iframe id="p" allow="autoplay; encrypted-media" src="${Sc.WIDGET}/player/?url=${kodiert(u)}&amp;auto_play=true&amp;show_user=true&amp;show_artwork=true&amp;visual=false&amp;color=$farbe"></iframe>
 <script src="${Sc.WIDGET}/player/api.js"></script><script>
-var s={b:false,p:false,t:'',v:'',m:0,d:0,f:false};
+var s={b:false,p:false,t:'',v:'',m:0,d:0,f:false},L=$laut,T=0;function laut(n){L=n;if(!T&&window.w)w.setVolume(n)}
+function stopp(){clearInterval(T);T=0}function leise(){if(T)return;var i=0;T=setInterval(function(){i++;w.setVolume(L*(1-i/8));if(i>=8){stopp();w.pause();setTimeout(function(){w.setVolume(L)},250)}},45)}function weiter(){stopp();w.setVolume(L);w.play()}
 if(window.SC){var w=SC.Widget('p'),E=SC.Widget.Events;function wer(){w.getCurrentSound(function(x){if(x){s.t=String(x.title||'');s.v=String((x.user||{}).username||'')}});w.getDuration(function(d){s.d=+d||0})}
-w.bind(E.READY,function(){s.b=true;wer()});w.bind(E.PLAY,function(){s.p=true;s.f=false;wer()});w.bind(E.PAUSE,function(){s.p=false});w.bind(E.FINISH,function(){s.p=false});w.bind(E.ERROR,function(){s.f=true;s.p=false});w.bind(E.PLAY_PROGRESS,function(e){s.m=e.currentPosition||0;})}else s.f=true;
+w.bind(E.READY,function(){s.b=true;w.setVolume(L);wer()});w.bind(E.PLAY,function(){s.p=true;s.f=false;if(!T)w.setVolume(L);wer()});w.bind(E.PAUSE,function(){s.p=false});w.bind(E.FINISH,function(){s.p=false});w.bind(E.ERROR,function(){s.f=true;s.p=false});w.bind(E.PLAY_PROGRESS,function(e){s.m=e.currentPosition||0;})}else s.f=true;
 </script></body></html>"""
     /** Oberflächen-Faden. [sonst] = kein Browser da: dann SoundClouds Seite im üblichen Browser. */
     fun los(u: String, name: String, von: String, folge: Boolean, sonst: () -> Unit) { Spieler.pause(); BcHoeren.aus(); adresse = u; stand = Stand(offen = true, titel = name, von = von, folge = folge); val farbe = "%06x".format(C.GOLD.rgb and 0xffffff)
-        eil.execute { val n = ++nr; seite = html(u, farbe); try { if (!browser.laeuft) { browser.starten("data:text/html,<title>SoundCloud</title>", java.awt.Dimension(460, 560), listOf("--autoplay-policy=no-user-gesture-required")); browser.lauscher = { was, p -> if (was == "Fetch.requestPaused") browser.befehl("Fetch.fulfillRequest", mapOf("requestId" to p["requestId"], "responseCode" to 200.0, "responseHeaders" to listOf(mapOf("name" to "Content-Type", "value" to "text/html; charset=utf-8")), "body" to java.util.Base64.getEncoder().encodeToString(seite.toByteArray()))) }
+        eil.execute { val n = ++nr; seite = html(u, farbe, laut); try { if (!browser.laeuft) { browser.starten("data:text/html,<title>SoundCloud</title>", java.awt.Dimension(460, 560), listOf("--autoplay-policy=no-user-gesture-required", "--window-position=-30000,0", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding")); try { browser.wegruecken(true) } catch (_: BcFehler) { }; Ort.oben { try { Start.fenster.toFront() } catch (_: Exception) { } }; browser.lauscher = { was, p -> if (was == "Fetch.requestPaused") browser.befehl("Fetch.fulfillRequest", mapOf("requestId" to p["requestId"], "responseCode" to 200.0, "responseHeaders" to listOf(mapOf("name" to "Content-Type", "value" to "text/html; charset=utf-8")), "body" to java.util.Base64.getEncoder().encodeToString(seite.toByteArray()))) }
                     browser.befehl("Fetch.enable", mapOf("patterns" to listOf(mapOf("urlPattern" to "$HEIM*")))) }
                 browser.gehe("$HEIM?$n"); Ort.echo("SoundCloud-Player offen"); if (uhr == null) uhr = eil.scheduleWithFixedDelay({ fragen() }, 500, 600, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: Exception) { stand = Stand(); Ort.oben(sonst) } } }
     private fun fragen() { if (!browser.laeuft) { ende(); return }; val t = try { browser.rechne("typeof s=='object'?JSON.stringify(s):null", 5) as? String } catch (_: Exception) { null } ?: return; val m = try { Json.lesen(t) as Map<*, *> } catch (_: Exception) { return }; val alt = stand; if (!alt.offen) return; val an = m["p"] == true && System.currentTimeMillis() > ruheBis
-        val f = if (m["f"] == true) "SoundCloud gibt das hier nicht frei" else ""; stand = Stand(true, m["b"] == true, an, (m["t"] as? String).orEmpty().ifEmpty { alt.titel }, (m["v"] as? String).orEmpty().ifEmpty { alt.von }, (m["m"] as? Double ?: 0.0).toLong(), (m["d"] as? Double ?: 0.0).toLong(), f, alt.folge)
+        val f = if (m["f"] == true) "SoundCloud gibt das hier nicht frei" else ""; stand = Stand(true, m["b"] == true, an, (m["t"] as? String).orEmpty().ifEmpty { alt.titel }, (m["v"] as? String).orEmpty().ifEmpty { alt.von }, (m["m"] as? Double ?: 0.0).toLong(), (m["d"] as? Double ?: 0.0).toLong(), f, alt.folge, alt.zu)
         if (an && !alt.spielt) { Ort.echo("SoundCloud spielt"); Ort.oben { if (Spieler.spielt) Spieler.pause() } } }
     private fun ende() { uhr?.cancel(false); uhr = null; stand = Stand() }
+    private fun js(s: String) { if (stand.offen) eil.execute { try { if (browser.laeuft) browser.rechne("typeof w=='object'?($s,1):0", 5) } catch (_: BcFehler) { } } }
+    /** Dieselbe Lautstärke wie Mukke; der Regler stellt immer beide. */
+    @Volatile var laut = Einst.zahl("laut", 100); private set; private val lautOffen = java.util.concurrent.atomic.AtomicBoolean()
+    fun lautSetzen(n: Int) { laut = n; if (stand.offen && lautOffen.compareAndSet(false, true)) eil.schedule({ lautOffen.set(false); js("laut($laut)") }, 40, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    /** Holt SoundClouds eigenes Fenster hervor oder legt es wieder weg; nötig nur, wenn dort etwas zu klicken ist. */
+    fun fenster(zeigen: Boolean) { stand = stand.copy(zu = !zeigen); eil.execute { try { if (browser.laeuft) browser.wegruecken(!zeigen) } catch (_: BcFehler) { } } }
     private fun tun(js: String) { if (stand.offen) eil.execute { try { if (browser.laeuft) browser.rechne("typeof w=='object'?(w.$js,1):0", 5) } catch (_: BcFehler) { } } }
-    fun umschalten() { if (stand.spielt) tun("pause()") else { ruheBis = 0; Spieler.pause(); BcHoeren.aus(); tun("play()") } }
+    fun umschalten() { if (stand.spielt) { ruheBis = System.currentTimeMillis() + 1200; stand = stand.copy(spielt = false); js("leise()") } else { ruheBis = 0; Spieler.pause(); BcHoeren.aus(); js("weiter()") } }
     fun weiter() = tun("next()"); fun zurueck() = tun("prev()"); fun springe(ms: Long) = tun("seekTo($ms)")
     /** Mukke oder Bandcamp spielt los: anhalten, das Fenster bleibt. Wird im Takt gerufen und kostet nichts, solange nichts läuft. */
-    fun still() { val s = stand; if (!s.offen) return; if (!s.bereit && s.fehler.isEmpty()) { aus(); return }; if (s.spielt) { ruheBis = System.currentTimeMillis() + 2000; stand = s.copy(spielt = false); tun("pause()") } }
+    fun still() { val s = stand; if (!s.offen) return; if (!s.bereit && s.fehler.isEmpty()) { aus(); return }; if (s.spielt) { ruheBis = System.currentTimeMillis() + 2000; stand = s.copy(spielt = false); js("stopp(),w.pause()") } }
     /** So lange darf der Player noch „spielt“ melden, ohne dass Mukke deswegen anhält: Die Pause ist unterwegs. */
     @Volatile private var ruheBis = 0L
     fun aus() { stand = stand.copy(offen = false); eil.execute { browser.lauscher = null; browser.schliessen(); ende() } }

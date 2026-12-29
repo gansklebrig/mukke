@@ -49,11 +49,13 @@ class SoundCloud(private val kennung: String, private val geheim: String, privat
         fun suche(s: String) = "https://soundcloud.com/search?q=" + kodiert(s)
         /** Seite mit dem offiziellen Einbett-Player und seiner Steuerung (developers.soundcloud.com/docs/api/html5-widget). */
         fun html(adresse: String) = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#15120d}iframe{border:0;width:100%;height:100%;display:block}</style></head><body>
-<iframe id="p" allow="autoplay; encrypted-media" src="https://w.soundcloud.com/player/?url=${kodiert(adresse)}&amp;auto_play=true&amp;show_user=true&amp;show_artwork=true&amp;visual=false&amp;color=c9a961"></iframe>
+<iframe id="p" allow="autoplay; encrypted-media" src="https://w.soundcloud.com/player/?url=${kodiert(adresse)}&amp;auto_play=true&amp;show_user=true&amp;show_artwork=true&amp;visual=false&amp;show_teaser=false&amp;color=c9a961"></iframe>
 <script src="https://w.soundcloud.com/player/api.js"></script><script>
-var w=SC.Widget('p'),E=SC.Widget.Events,z=0;function m(s){Mukke.melden(s)}
-w.bind(E.READY,function(){m('bereit')});w.bind(E.PLAY,function(){m('spielt')});w.bind(E.PAUSE,function(){m('pause')});w.bind(E.FINISH,function(){m('ende')});w.bind(E.ERROR,function(){m('fehler')});
-w.bind(E.PLAY_PROGRESS,function(e){var t=Math.floor(e.currentPosition/10000);if(t!=z){z=t;m('laeuft')}});
+var w=SC.Widget('p'),E=SC.Widget.Events,z=0,s={t:'',v:'',m:0,d:0},T=0;function m(s){Mukke.melden(s)}
+function wer(){w.getCurrentSound(function(x){if(x){s.t=String(x.title||'');s.v=String((x.user||{}).username||'')}});w.getDuration(function(d){s.d=+d||0})}
+function stopp(){clearInterval(T);T=0}function leise(){if(T)return;var i=0;T=setInterval(function(){i++;w.setVolume(100-i*12);if(i>=8){stopp();w.pause();setTimeout(function(){w.setVolume(100)},250)}},45)}function weiter(){stopp();w.setVolume(100);w.play()}
+w.bind(E.READY,function(){wer();m('bereit')});w.bind(E.PLAY,function(){wer();m('spielt')});w.bind(E.PAUSE,function(){m('pause')});w.bind(E.FINISH,function(){m('ende')});w.bind(E.ERROR,function(){m('fehler')});
+w.bind(E.PLAY_PROGRESS,function(e){s.m=e.currentPosition||0;var t=Math.floor(e.currentPosition/10000);if(t!=z){z=t;m('laeuft')}});
 </script></body></html>"""
         private fun host(u: String) = try { java.net.URI(u).let { if (it.scheme == "https") it.host else null } } catch (_: Exception) { null }
         fun echteSeite(u: String) = host(u).let { it == "soundcloud.com" || it?.endsWith(".soundcloud.com") == true }

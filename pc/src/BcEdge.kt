@@ -99,6 +99,10 @@ class Browser(private val profil: File) {
     fun rechne(js: String, sek: Long = 60): Any? { val r = ruf("Runtime.evaluate", mapOf("expression" to js, "awaitPromise" to true, "returnByValue" to true), sek = sek); return if (r["exceptionDetails"] != null) null else (r["result"] as? Map<*, *>)?.get("value") }
     val adresse: String get() = try { rechne("location.href", 5) as? String ?: "" } catch (_: BcFehler) { "" }
     fun gehe(url: String): Boolean { val r = ruf("Page.navigate", mapOf("url" to url)); if (r["errorText"] != null) return false; for (i in 0 until 200) { if (try { rechne("document.readyState!='loading' && location.href!='about:blank'", 5) == true } catch (_: BcFehler) { if (!laeuft) throw BcFehler("Der Browser für Bandcamp ist zu"); false }) return true; Thread.sleep(100) }; return false }
+    /** Rückt das Fenster aus dem Bild oder holt es zurück. Es bleibt ein ganz normales Fenster, nur eben nicht im Weg. */
+    fun wegruecken(weg: Boolean, breit: Int = 460, hoch: Int = 560) { val id = ruf("Browser.getWindowForTarget")["windowId"] ?: return; fun setze(b: Map<String, Any?>) { ruf("Browser.setWindowBounds", mapOf("windowId" to id, "bounds" to b)) }; fun links() = ((ruf("Browser.getWindowBounds", mapOf("windowId" to id))["bounds"] as? Map<*, *>)?.get("left") as? Double) ?: 0.0
+        setze(mapOf("windowState" to "normal")); if (!weg) { setze(mapOf("left" to 200.0, "top" to 140.0, "width" to breit.toDouble(), "height" to hoch.toDouble())); ruf("Page.bringToFront"); return }
+        setze(mapOf("left" to -30000.0, "top" to 0.0)); if (links() > -10000) setze(mapOf("windowState" to "minimized")) }          // manche Systeme holen Fenster zurück ins Bild: dann eben verkleinert
     fun html(): String = rechne("document.documentElement.outerHTML") as? String ?: ""
 
     /** Anfrage aus der Seite heraus (gleiche Herkunft wie die offene Seite); null = kein Netz. */

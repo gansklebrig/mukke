@@ -26,7 +26,7 @@ def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
-TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich", "teilen", "speicher"], "3": ["bedienung", "rueckblick"]}
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich", "teilen", "scleiste", "speicher"], "3": ["bedienung", "rueckblick"]}
 NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
@@ -590,7 +590,7 @@ def teil(s, x=None):
 def anlagen():
     """Spielen auf einer WLAN-Anlage, zweiter Weg übers Handy, Testton."""
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4540), Anlage); threading.Thread(target=srv.serve_forever, daemon=True).start()
-    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig")
+    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); time.sleep(3); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig")
     if not pruefe("Anlage per Adresse gefunden und Strom kommt an", bool(warte("Spielt auf Testbox", 15, n)) and (time.sleep(6) or len(Anlage.daten) > 500000), f"{len(Anlage.daten)} Bytes, {Anlage.log}"): return
     a = Anlage.vorrat(); m = finde("Nächster Titel", letzte=True)
     for i in range(3): m and tippe(m); time.sleep(1.5)
@@ -888,6 +888,14 @@ def teilen():
     """Ein Lied als Datei über Androids Teilen weitergeben, einzeln und mehrere."""
     frisch(); klick("Musik"); klick("Titel"); time.sleep(1); n = len(echos()); m = finde("Morgenrot von Klickgans"); a1, b1, c1, d1 = map(int, m.groups()[-4:]); adb(f"input tap 1017 {(b1 + d1) // 2}"); time.sleep(1.5); (finde("Datei teilen") or adb("input swipe 540 2100 540 1000 250")); time.sleep(1); foto("teilen_menue"); x = baum(); pruefe("Ohne Bandcamp-Seite kein Link im Angebot", bool(finde("Datei teilen", x)) and not finde("Bandcamp-Link teilen", x))
     klick("Datei teilen"); w = warte("Teilt 1 Datei content://media/", 5, n); time.sleep(3); foto("teilen_datei"); v = adb("'dumpsys activity activities | grep -m3 -i resumed'"); pruefe("Androids Teilen geht auf", bool(w) and "hooser" in v, f"{w} {v[:200]}"); zurueck(); frisch(); klick("Musik"); klick("Titel"); time.sleep(1); n = len(echos()); klick("Morgenrot von Klickgans", lang=True); time.sleep(1); klick("Alle"); time.sleep(1); foto("teilen_auswahl"); m = teil("Teilen"); m and tippe(m); time.sleep(1.2); foto("teilen_blatt"); klick("Dateien teilen"); pruefe("Mehrere Dateien auf einmal", bool(warte("Teilt 5 Datei content://media/", 5, n))); time.sleep(2); foto("teilen_mehrere"); zurueck(); heil("Teilen insgesamt", n)
+def scleiste():
+    """SoundCloud-Leiste: bleibt beim Seitenwechsel da und lässt sich von Mukke aus bedienen."""
+    frisch(); start(); klick("SoundCloud"); time.sleep(1); n = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(0.6); klick("Fertig")
+    merke("SoundCloud bereit", bool(warte("SoundCloud bereit", 40, n))); time.sleep(5); foto("scleiste"); ok = merke("SoundCloud startet ohne Nachfrage", any("SoundCloud spielt" in z for z in echos()[n:]), " | ".join(echos()[n:][-4:]))
+    x = baum(); pruefe("Leiste mit Knöpfen ist da", bool(finde("SoundCloud: mehr", x)) and bool(finde("SoundCloud-Player schließen", x))); start(); klick("Musik"); time.sleep(1); foto("scleiste_musik"); pruefe("Leiste bleibt beim Seitenwechsel", bool(finde("SoundCloud: mehr")))
+    if ok:
+        n = len(echos()); klick("SoundCloud anhalten"); merke("Pause aus der Leiste", bool(warte("SoundCloud pause", 8, n))); n = len(echos()); klick("SoundCloud abspielen"); merke("Weiter aus der Leiste", bool(warte("SoundCloud spielt", 8, n)))
+    klick("SoundCloud: mehr"); time.sleep(1); foto("scleiste_mehr"); klick("Player von SoundCloud", 0) if finde("Player von SoundCloud") else None; m = teil("Player von SoundCloud zeigen"); m and tippe(m); time.sleep(3); foto("scleiste_offen"); klick("SoundCloud-Player schließen"); time.sleep(1); pruefe("Leiste geht zu", not finde("SoundCloud: mehr")); heil("SoundCloud-Leiste insgesamt", n)
 def zufall():
     """Wild herumtippen, auch mit zwei Fingern und Drehen. Allein aufgerufen (Fehlersuche) mit mehr Folgen."""
     adb("logcat -G 16M")          # sonst ist das Protokoll schneller voll, als man es lesen kann

@@ -69,9 +69,8 @@ fun scOeffnen(a: MainActivity, adresse: String) {
 }
 
 class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
-    private val player = ScPlayer(a) { }
-    /** Mukke spielt los: SoundCloud macht Pause, beides zusammen gibt es nicht. */
-    override fun spielerNeu() { if (a.sp.spielt && player.spielt) player.pause() }
+    private val player get() = a.sc
+    override fun spielerNeu() { }
     private fun linkSpielen() { a.eingabeFeld("SoundCloud-Link abspielen", "", "https://soundcloud.com/…") { s -> if (SoundCloud.echteSeite(s)) { a.tastaturWeg(); player.spiele(s, "SoundCloud", s.contains("/sets/")) } else a.sp.hinweis("Das ist kein SoundCloud-Link") } }
     private var was = letzter; private var art = "tracks"; private var frage = ""; private var person: ScEintrag? = null
     private var alle = listOf<ScEintrag>(); private var l = listOf<ScEintrag>(); private var weiter: String? = null; private var nr = 0; private var laedt = false; private var stelltEin = false
@@ -97,7 +96,7 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
         if (titel && x.urn.isNotEmpty()) b.zeile(R.drawable.i_schlange, "Ab hier nacheinander hören") { folge(l.drop(i)) }
         if (!x.person && x.vonUrn.isNotEmpty() && person?.urn != x.vonUrn) b.zeile(R.drawable.i_person, "Mehr von diesem Profil") { zurPerson(ScEintrag(x.von, "", "", x.vonSeite, 0, 0, false, x.vonUrn, person = true)) }
         if (titel && person == null && was == "meine") b.zeile(R.drawable.i_laden, "Originaldatei zurückholen", "wenn du sie selbst nicht mehr hast") { originalBlatt(a, x) }
-        b.zeile(R.drawable.i_play, "In der SoundCloud-App öffnen") { player.pause(); scOeffnen(a, x.seite) }
+        b.zeile(R.drawable.i_play, "In der SoundCloud-App öffnen", "dort geht über das Cast-Zeichen auch der WiiM Amp") { player.pause(); scOeffnen(a, x.seite) }
         if (!x.privat) b.zeile(R.drawable.i_teilen, "Link teilen") { teilen(a, x.name, x.seite) }; b.zeigen() }
 
     /** Der Reihe nach: über eine private Playlist im eigenen Konto. Gefragt wird nur beim ersten Mal. */
@@ -112,8 +111,8 @@ class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
         f.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH or OHNE_VOLLBILD
         f.addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) { if (!stelltEin) getippt() }; override fun beforeTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {} })
         f.setOnEditorActionListener { _, _, _ -> a.tastaturWeg(); if (sucht()) { App.haupt.removeCallbacks(ruhe); ruhe.run() }; true }
-        return a.senkrecht(kopfzeile(a, "SoundCloud", true, a.bild(R.drawable.i_neu, "Neu laden") { if (ScSitzung.verbunden) { ScSitzung.listen.clear(); seiten.clear(); holen() } else a.sp.hinweis("Verbinde zuerst SoundCloud") }, a.bild(R.drawable.i_mehr, "Mehr") { soundCloudBlatt(a) { linkSpielen() } })).apply { addView(feld, lp(VOLL, 0, 1f)); addView(player.v)
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(x: View) {}; override fun onViewDetachedFromWindow(x: View) { App.haupt.removeCallbacks(ruhe); if (a.liegtNoch(this@SoundCloudSeite)) player.pause() else player.ende() } }) }
+        return a.senkrecht(kopfzeile(a, "SoundCloud", true, a.bild(R.drawable.i_neu, "Neu laden") { if (ScSitzung.verbunden) { ScSitzung.listen.clear(); seiten.clear(); holen() } else a.sp.hinweis("Verbinde zuerst SoundCloud") }, a.bild(R.drawable.i_mehr, "Mehr") { soundCloudBlatt(a) { linkSpielen() } })).apply { addView(feld, lp(VOLL, 0, 1f))
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(x: View) {}; override fun onViewDetachedFromWindow(x: View) { App.haupt.removeCallbacks(ruhe) } }) }
     }
     private val inhalt by lazy { val bar = a.waagrecht().apply { setPadding(a.dp(8), 0, a.dp(8), 0); for ((k, n) in listOf("suche" to "Suche", "meine" to "Meine Uploads", "likes" to "Likes", "listen" to "Playlists", "leute" to "Leute")) addView(a.text(n, 16f, F.MATT, MITTEL, 1).apply { setPadding(a.dp(9), a.dp(12), a.dp(9), a.dp(12)); background = tippbar(null, a.dp(20).toFloat()); reiter[k] = this; setOnClickListener { wechseln { person = null; was = k; letzter = k } } }) }
         a.senkrecht(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(bar) },

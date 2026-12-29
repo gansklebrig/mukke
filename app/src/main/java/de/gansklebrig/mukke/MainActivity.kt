@@ -40,12 +40,14 @@ abstract class Seite(val a: MainActivity) {
 
 class MainActivity : Activity() {
     private lateinit var inhalt: FrameLayout; private lateinit var leiste: LinearLayout; private lateinit var rahmen: FrameLayout; private lateinit var saeule: LinearLayout; private lateinit var fuss: LinearLayout
+    /** SoundClouds Player: eine Leiste für die ganze App, sie überlebt jeden Seitenwechsel. */
+    val sc by lazy { ScPlayer(this) }
     private lateinit var mini: Mini; private lateinit var fortschritt: FortschrittAnzeige
     private val haupt = LinkedHashMap<String, Seite>(); private var tab = ""
     private val stapel = ArrayList<Seite>()
     private var spielerSeite: SpielerSeite? = null
     private val neuBib: () -> Unit = { oben()?.auffrischen(); spielerSeite?.auffrischen(); mini.auffrischen() }
-    private val neuSpieler: () -> Unit = { mini.auffrischen(); spielerSeite?.auffrischen(); oben()?.let { if (it is TitelSicht) it.spielerNeu() } }
+    private val neuSpieler: () -> Unit = { if (sp.spielt && ScPlayer.aktiv?.spielt == true) ScPlayer.aktiv?.pause(); mini.auffrischen(); spielerSeite?.auffrischen(); oben()?.let { if (it is TitelSicht) it.spielerNeu() } }
     private val neuLader: () -> Unit = { oben()?.auffrischen() }
     val sp get() = App.spieler; val bib get() = App.bib; val e get() = App.einst
 
@@ -61,7 +63,7 @@ class MainActivity : Activity() {
             addView(ImageView(context).apply { setImageResource(R.drawable.i_suche); farbe(F.MATT) }, lp(dp(24), dp(24))); addView(passend("Suche", 11f, F.MATT), lp(SOVIEL, SOVIEL, o = dp(4))); setOnClickListener { if (oben() !is SuchSeite) auf(SuchSeite(this@MainActivity)) } }, lp(0, dp(60), 1f))
         fuss = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(mini.v); addView(leiste) }; fussStellen()
         val linie = FortschrittLinie(this); fortschritt = FortschrittAnzeige(this, linie); val mitte = FrameLayout(this).apply { addView(inhalt); addView(fortschritt.schild, fortschritt.platz) }
-        saeule = senkrecht().apply { addView(mitte, lp(VOLL, 0, 1f)); addView(linie, lp(VOLL, dp(3))); addView(fuss, lp(VOLL, SOVIEL)) }
+        saeule = senkrecht().apply { addView(mitte, lp(VOLL, 0, 1f)); addView(linie, lp(VOLL, dp(3))); addView(sc.v, lp(VOLL, SOVIEL)); addView(fuss, lp(VOLL, SOVIEL)) }
         rahmen = FrameLayout(this).apply { setBackgroundColor(F.GRUND); addView(saeule) }
         val lautBild = LautBild(this, true).apply { elevation = dp(12).toFloat(); outlineProvider = null }; laut = LautGriff(this, lautBild); laut.melden = { wer, x -> if (wer.isEmpty()) spielerSeite?.lautStand(x) else lautRegler[wer]?.invoke(Math.round(x * 100)) }
         rahmen.addView(lautBild, FrameLayout.LayoutParams(VOLL, VOLL))
@@ -80,7 +82,7 @@ class MainActivity : Activity() {
     var updateDa: UpdateInfo? = null
 
     override fun onStart() { super.onStart(); fortschritt.an(); Sperre.sichtbar = true; sp.zeiger = { s, r -> meldung(s, r) }; bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); Geraete.zeigt(true); neuBib(); neuSpieler(); App.lader.starten() }
-    override fun onDestroy() { if (UmzugHandy.fenster === this) UmzugHandy.fenster = null; super.onDestroy() }
+    override fun onDestroy() { if (UmzugHandy.fenster === this) UmzugHandy.fenster = null; sc.ende(); super.onDestroy() }
     override fun onStop() { super.onStop(); fortschritt.aus(); Geraete.zeigt(false); Sperre.sichtbar = false; sp.zeiger = null; bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i); if (i.action == Intent.ACTION_MAIN && AnmeldeActivity.offen) anmelden() }
     private fun absichtLesen(i: Intent?) {

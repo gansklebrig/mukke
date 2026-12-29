@@ -11,12 +11,12 @@ def png(n):
     s = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d)); return b"\x89PNG\r\n\x1a\n" + s(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0)) + s(b"IDAT", zlib.compress(z)) + s(b"IEND", b"")
 API_JS = """window.SC={Widget:function(id){var f=document.getElementById(id),h={},r={},n=0;addEventListener('message',function(e){if(e.source!==f.contentWindow)return;var m=JSON.parse(e.data);if(m.e)(h[m.e]||[]).forEach(function(c){c(m.d)});if(m.r)r[m.r]&&r[m.r](m.d)});
 function s(w,a,c){var k=++n;if(c)r[k]=c;f.contentWindow.postMessage(JSON.stringify({w:w,a:a,r:c?k:0}),'*')}
-return{bind:function(e,c){(h[e]=h[e]||[]).push(c)},play:function(){s('play')},pause:function(){s('pause')},toggle:function(){s('toggle')},next:function(){s('next')},prev:function(){s('prev')},seekTo:function(x){s('seekTo',x)},getCurrentSound:function(c){s('sound',0,c)},getDuration:function(c){s('dauer',0,c)}}}};
+return{bind:function(e,c){(h[e]=h[e]||[]).push(c)},play:function(){s('play')},pause:function(){s('pause')},toggle:function(){s('toggle')},setVolume:function(x){s('laut',x)},next:function(){s('next')},prev:function(){s('prev')},seekTo:function(x){s('seekTo',x)},getCurrentSound:function(c){s('sound',0,c)},getDuration:function(c){s('dauer',0,c)}}}};
 SC.Widget.Events={READY:'ready',PLAY:'play',PAUSE:'pause',FINISH:'finish',ERROR:'error',PLAY_PROGRESS:'progress'};"""
 PLAYER = """<body style="margin:0;background:#f2f2f2;font:16px sans-serif"><div style="padding:20px"><b>Nachgebauter SoundCloud-Player</b><p id=t></p></div><script>
 var u=new URLSearchParams(location.search).get('url'),liste=/sets|playlists/.test(u),i=0,ms=0,an=false;function n(){return liste?'Listentitel '+(i+1):'Titel '+u.split('/').pop()}
 function e(x,d){parent.postMessage(JSON.stringify({e:x,d:d}),'*')}function an_(){an=true;fetch('/spielt?'+encodeURIComponent(n()));e('play')}function aus(){an=false;e('pause')}
-addEventListener('message',function(z){var m=JSON.parse(z.data),r=null;if(m.w=='play')an_();if(m.w=='pause')aus();if(m.w=='toggle')an?aus():an_();if(m.w=='next'){i++;ms=0;an_()}if(m.w=='prev'){i--;ms=0;an_()}if(m.w=='seekTo')ms=m.a;if(m.w=='sound')r={title:n(),user:{username:'Reh'}};if(m.w=='dauer')r=200000;if(m.r)parent.postMessage(JSON.stringify({r:m.r,d:r}),'*')});
+addEventListener('message',function(z){var m=JSON.parse(z.data),r=null;if(m.w=='play')an_();if(m.w=='pause')aus();if(m.w=='toggle')an?aus():an_();if(m.w=='next'){i++;ms=0;an_()}if(m.w=='prev'){i--;ms=0;an_()}if(m.w=='seekTo')ms=m.a;if(m.w=='laut')fetch('/laut?'+m.a);if(m.w=='sound')r={title:n(),user:{username:'Reh'}};if(m.w=='dauer')r=200000;if(m.r)parent.postMessage(JSON.stringify({r:m.r,d:r}),'*')});
 setInterval(function(){document.getElementById('t').textContent=n()+' '+Math.floor(ms/1000);if(an){ms+=200;e('progress',{currentPosition:ms})}},200);setTimeout(function(){e('ready');if(/kaputt/.test(u))e('error');else an_()},400)</script>"""
 class Sc(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"; log = []; gesendet = []; frage = {}; codes = {}; tokens = set(); erneuern = "r0"; nr = 0; was = "ok"; art = "form"; ablehnen = False; fremd = 0
@@ -37,7 +37,7 @@ class Sc(http.server.BaseHTTPRequestHandler):
         if w.startswith("/bild/"): return self.raus(png(int(re.search(r"\d+", w)[0])), art="image/png")
         if w == "/player/api.js": return self.raus(API_JS, art="text/javascript")
         if w == "/player/": return self.raus(PLAYER)
-        if w == "/spielt": return self.raus("ok")
+        if w in ("/spielt", "/laut"): return self.raus("ok")
         if w == "/authorize":
             assert q["redirect_uri"] == "mukke://soundcloud" and q["code_challenge_method"] == "S256" and q["client_id"] == "meine-id"; Sc.frage = q; rueck = "mukke://soundcloud?" + urllib.parse.urlencode({"code": "c&1", "state": q["state"]}); Sc.codes["c&1"] = q["code_challenge"]
             if Sc.was == "nein": return self.raus("", 302, kopf=[("Location", "mukke://soundcloud?error=access_denied&state=" + q["state"])])
