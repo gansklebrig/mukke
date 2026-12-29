@@ -133,7 +133,8 @@ object Bib : AbBestand {
 
     // ---- Musikordner lesen ----
     private val liest = java.util.concurrent.atomic.AtomicBoolean(false)
-    fun einlesen() { if (!liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; Taetigkeit.weg("einlesen"); melden() } } }
+    val liestGerade get() = liest.get()
+    fun einlesen() { if (Umziehen.laeuft || !liest.compareAndSet(false, true)) return; Ort.im { try { lesen() } finally { liest.set(false); laeuft = ""; Taetigkeit.weg("einlesen"); melden() } } }
     private fun lesen() {
         laeuft = "Sieht deine Musikordner durch …"; Taetigkeit.setze("einlesen", "Sieht deine Musikordner durch"); melden(); val da = ArrayList<File>()
         for (o in Einst.ordner) File(o).walkTopDown().onEnter { !it.name.startsWith(".") && !it.name.startsWith("$") }.onFail { _, _ -> }.forEach { if (it.isFile && it.extension.lowercase() in AUDIO_ENDUNGEN && !it.name.startsWith("._") && !EigeneBuecher.istBuch(it.path)) da += it }
@@ -144,11 +145,22 @@ object Bib : AbBestand {
         if (offen.isNotEmpty()) { val n = java.util.concurrent.atomic.AtomicInteger(); val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "mukke-lesen").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
             for (f in offen) pool.execute { val t0 = System.nanoTime(); try { neu += ansehen(f) } catch (e: Exception) { e.printStackTrace() }; val k = n.incrementAndGet(); Taetigkeit.setze("einlesen", "Liest neue Lieder: $k von ${offen.size}", k / offen.size.toFloat()); if (k % 200 == 0) { laeuft = "Liest neue Lieder: $k von ${offen.size}"; melden() }; Ort.rast(t0, 1.0) }          // zwischendurch Luft lassen, damit andere Programme nichts merken
             pool.shutdown(); pool.awaitTermination(6, TimeUnit.HOURS) }
-        val l = synchronized(neu) { neu.sortedBy { it.id } }; if (l.map { it.id + it.pfad } != alt.values.sortedBy { it.id }.map { it.id + it.pfad }) { setzen(l)
-            Ort.schreiben(bestand, l.joinToString(",\n", "[", "]") { AbText.wert(listOf(it.id, it.name, it.kuenstler, it.album, it.albumId, it.nr.toDouble(), it.dauerMs.toDouble(), it.genre, it.jahr.toDouble(), it.hinzu.toDouble(), it.ort, it.cover, it.pfad)) }) }
+        val l = synchronized(neu) { neu.sortedBy { it.id } }; if (l.map { it.id + it.pfad } != alt.values.sortedBy { it.id }.map { it.id + it.pfad }) { setzen(l); bestandSchreiben(l) }
         Ort.echo("Bibliothek ${l.size} Titel, ${alben.size} Alben"); melden(); Abgleichen.anstossen(); Ansehen.anstossen()
     }
-    private fun stempel(f: File) = "${f.length()}|${f.lastModified()}"
+    @Synchronized private fun bestandSchreiben(l: Collection<Titel>) = Ort.schreiben(bestand, l.joinToString(",\n", "[", "]") { AbText.wert(listOf(it.id, it.name, it.kuenstler, it.album, it.albumId, it.nr.toDouble(), it.dauerMs.toDouble(), it.genre, it.jahr.toDouble(), it.hinzu.toDouble(), it.ort, it.cover, it.pfad)) })
+    fun lokale(): Collection<Titel> = lokal.values
+    /** Nach einem Umzug: dieselben Lieder unter neuem Ort, samt allem, was an ihnen hängt (Oberflächen-Faden, in einem Zug). Gibt alte Kennung → neuer Titel zurück. */
+    fun umziehen(ort: (String) -> String, stempel: Map<String, String>, buch: Map<String, String>): Map<String, Titel> { val o = LinkedHashMap<String, Titel>(); val zeilen = StringBuilder(); val farben = StringBuilder()
+        for (t in lokal.values) { val p = ort(t.ort); if (p == t.ort) continue; val n = t.copy(id = "datei:$p", ort = p, cover = if (t.cover == "datei:" + t.ort) "datei:$p" else t.cover, albumId = "ordner:" + File(p).parent + "|" + t.albumId.substringAfterLast('|'), pfad = stempel[p] ?: t.pfad); o[t.id] = n
+            angaben(t.id)?.let { a -> nachMarke[marke(n)] = a; angaben[n.id] = a; zeilen.append(marke(n) + "\t" + zeile(a) + "\n"); if (a.klang.isNotEmpty()) farben.append(klangZeile(marke(n), a.klang)) } }
+        synchronized(nachMarke) { analyse.appendText(zeilen.toString()); klang.appendText(farben.toString()) }
+        val id = { x: String -> o[x]?.id ?: buch[x] ?: if (x.startsWith("datei:")) "datei:" + ort(x.substring(6)) else x }
+        fun <V> LinkedHashMap<String, V>.um() { val alt = entries.map { id(it.key) to it.value }; clear(); for ((k, v) in alt) put(k, v) }
+        herz.um(); stelle.um(); val f = folge.map(id); folge.clear(); folge += f; for ((k, p) in pl.entries.toList()) pl[k] = p.copy(titel = p.titel.map(id))
+        verlauf = verlauf.map { g -> val n = id(g.id); if (n == g.id) g else Gehoert(g.zeit, n, g.sek, g.name, g.kuenstler, g.album) }; val v = verlauf; synchronized(hoerzeit) { Ort.schreiben(hoerzeit, AbVerlauf.schreiben(v)) }
+        val l = lokal.values.map { o[it.id] ?: it }.sortedBy { it.id }; setzen(l); bestandSchreiben(l); melden(); Ort.echo("Umzug: ${o.size} Titel, ${buch.size} Kapitel"); return o }
+    fun stempel(f: File) = "${f.length()}|${f.lastModified()}"
     /** Liegt die Datei nur in der Cloud (OneDrive „bei Bedarf“)? Dann nicht anfassen, sonst lüde Windows alles herunter. */
     fun nurCloud(f: File) = Ort.windows && try { (Files.getAttribute(f.toPath(), "dos:attributes") as Int) and 0x400000 != 0 } catch (_: Exception) { false }
     internal fun ansehen(f: File): Titel {

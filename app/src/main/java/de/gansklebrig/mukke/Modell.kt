@@ -143,6 +143,8 @@ class Warteschlange {
     fun stand() = Stand(ArrayList(liste), ArrayList(ordnung), stelle, zufall)
     fun zurueckZu(s: Stand) { liste = ArrayList(s.liste); ordnung = ArrayList(s.ordnung); stelle = s.stelle; zufall = s.zufall }
 
+    /** Dieselben Lieder an einem anderen Ort: Reihenfolge und Stelle bleiben. */
+    fun ersetzen(f: (Titel) -> Titel) { liste = liste.mapTo(ArrayList(liste.size), f); ordnung = ordnung.mapTo(ArrayList(ordnung.size), f) }
     fun mischen(an: Boolean, wuerfel: java.util.Random = java.util.Random()) {
         if (an == zufall && !an) return
         val j = jetzt

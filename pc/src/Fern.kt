@@ -6,11 +6,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Woher der Ton eines Titels kommt: Datei auf der Platte oder Adresse im Netz (Hintergrund). */
 object Strom {
-    fun ordner() = File(Ort.daten, "Podcasts").apply { mkdirs() }
+    fun ordner() = (Einst.text("podOrdner").ifEmpty { null }?.let { File(it) } ?: File(Ort.daten, "Podcasts")).apply { mkdirs() }
     fun datei(t: Titel) = File(ordner(), Rss.kurz(t.id) + "." + (t.pfad.substringBefore('\n').ifEmpty { "mp3" }).filter { it.isLetterOrDigit() }.take(4).ifEmpty { "mp3" })
     fun daheim(t: Titel) = t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH || t.wort && datei(t).isFile
     fun adresse(t: Titel): Adresse = when (t.quelle) {
-        Quelle.LOKAL, Quelle.BUCH -> if (File(t.ort).isFile) Adresse(t.ort) else throw QuellFehler("die Datei ist nicht da")
+        Quelle.LOKAL, Quelle.BUCH -> Umziehen.hier(t.ort).let { if (File(it).isFile) Adresse(it) else null } ?: throw QuellFehler("die Datei ist nicht da")
         Quelle.PODCAST -> datei(t).let { if (it.isFile) Adresse(it.path) else Adresse(t.ort) }
         Quelle.BANDCAMP -> Bc.adresse(t)
         else -> throw QuellFehler("gibt es am PC noch nicht") }
@@ -30,6 +30,7 @@ object Wort {
     @Volatile private var eigene: Map<String, List<Titel>> = emptyMap(); @Volatile private var eigeneNach: Map<String, Titel> = emptyMap()
     /** Hörbücher aus eigenen Dateien; sie werden bei jedem Start neu gelesen, darum nicht mitgespeichert. */
     fun eigeneSetzen(l: Map<String, List<Titel>>) { eigene = l; eigeneNach = l.values.flatten().associateBy { it.id } }
+    fun eigeneAlle(): List<Titel> = eigene.values.flatten()
     fun titel(id: String) = nachId[id] ?: eigeneNach[id]; fun folgen(id: String) = folgen[id] ?: eigene[id] ?: emptyList()
     private fun setzen(f: Map<String, List<Titel>>) { folgen = f; nachId = f.values.flatten().associateBy { it.id } }
 

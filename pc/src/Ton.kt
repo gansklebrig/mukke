@@ -133,6 +133,8 @@ object Spieler {
     fun verschieben(von: Int, nach: Int) { schlange.verschieben(von, nach); neuPlanen(); melden() }
     fun neuPlanen() { if (!motor.inBlende) { naechste = null; naechsteId = ""; motor.vormerken(null, null) } }
 
+    /** Die Dateien liegen woanders: Was läuft, spielt vom neuen Ort weiter und gibt die alte Datei frei. */
+    fun umziehen(f: (Titel) -> Titel, von: String) { val t = titel; val betroffen = t != null && spur != null && (Umzug.liegtIn(t.ort, von, !Ort.windows) || t.quelle == Quelle.PODCAST); schlange.ersetzen(f); val ms = positionMs; titel = t?.let(f); neuPlanen(); if (betroffen) starten(ms, spielt, true); sichern(); melden() }
     private fun merke(t: Titel) { if (t.wort) { val p = positionMs; if (p > folgeFertigAb(dauerMs)) Bib.gehoertSetzen(t, true) else if (p > 10_000) Bib.setzeStelle(t.id, p); return }; if (t.dauerMs < Einst.zahl("merkenAbMin", 15) * 60_000L) return; val p = positionMs; Bib.setzeStelle(t.id, if (p < 60_000 || p > dauerMs - 60_000) 0 else p) }
     private fun zuEnde(t: Titel) { if (t.wort) Bib.gehoertSetzen(t, true); Bib.setzeStelle(t.id, 0) }
     private fun tempo(t: Titel) = if (t.wort) Einst.zahl("podTempo", 100) / 100f else 1f
@@ -201,7 +203,7 @@ object Ansehen {
     @Synchronized fun anstossen() { while (arbeiter.get() < soll()) { arbeiter.incrementAndGet(); Thread({ try { lauf() } finally { arbeiter.decrementAndGet() } }, "mukke-analyse").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() } } }
     /** Nächster Titel; jeder nur einmal, auch wenn mehrere zugleich fragen. */
     @Synchronized private fun nimm(): Pair<Titel, Boolean>? { while (true) { val t = vorn.pollFirst() ?: break; if (!kennt(t) && dran.add(t.id)) return Pair(t, true) }
-        if (!Einst.an("analyse", true) && !scan || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
+        if (Umziehen.laeuft || !Einst.an("analyse", true) && !scan || arbeiter.get() > soll()) return null; val taugt = { t: Titel -> fehlt(t) && t.id !in dran && !Bib.nurCloud(java.io.File(t.ort)) }; return (bald.firstOrNull(taugt) ?: Bib.titel.values.firstOrNull { Bib.angaben(it.id) == null && taugt(it) } ?: Bib.titel.values.firstOrNull(taugt))?.also { dran += it.id }?.let { Pair(it, false) } }
     private fun lauf() { while (true) { val (t, eilt) = nimm() ?: break
         val rest = (offen() + vorn.size).coerceAtLeast(1); if (scan && scanAb == 0L) { scanAb = System.currentTimeMillis(); scanWar = erledigt.get() }; val f = erledigt.get(); Taetigkeit.setze("analyse", "Analysiert Songs: ${f + 1} von ${f + rest}${restZeit(rest)}", f / (f + rest).toFloat())
         try { val a = Analyse(t.dauerMs, TempoHinweis.aus(t.name, Bib.marken(t))); var n = 0L; var ab = System.nanoTime(); var seit = 0L
