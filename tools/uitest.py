@@ -590,7 +590,7 @@ def teil(s, x=None):
 def anlagen():
     """Spielen auf einer WLAN-Anlage, zweiter Weg übers Handy, Testton."""
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", 4540), Anlage); threading.Thread(target=srv.serve_forever, daemon=True).start()
-    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); time.sleep(3); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); klick("Fertig")
+    frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); klick("Anlage"); n = len(echos()); time.sleep(5); klick("Nicht dabei? Adresse eingeben"); time.sleep(3); time.sleep(1); klick("Fertig")
     if not pruefe("Anlage per Adresse gefunden und Strom kommt an", bool(warte("Spielt auf Testbox", 15, n)) and (time.sleep(6) or len(Anlage.daten) > 500000), f"{len(Anlage.daten)} Bytes, {Anlage.log}"): return
     a = Anlage.vorrat(); m = finde("Nächster Titel", letzte=True)
     for i in range(3): m and tippe(m); time.sleep(1.5)
@@ -616,7 +616,7 @@ def anlagen():
     klick("Pause", letzte=True); time.sleep(4); v = len(Anlage.daten); time.sleep(3); pruefe("Pause hält auch die Anlage an", "Pause" in Anlage.log and len(Anlage.daten) - v < 200000, f"{len(Anlage.daten) - v} Bytes in 3 s"); klick("Abspielen", letzte=True); time.sleep(4); c = Anlage.vorrat() + 0
     # Verbindung verloren: App weg, die Anlage spielt weiter – sie muss sich danach trotzdem abschalten lassen
     frisch(); Anlage.an = True; time.sleep(1); klick("Laufender Titel"); klick("Anlage"); time.sleep(3); foto("verwaist"); n = len(echos()); klick("Testbox ausschalten"); w = warte("Testbox ist aus", 20, n); pruefe("Verlorene Anlage lässt sich abschalten", bool(w) and not Anlage.an, str(Anlage.log[-4:]))
-    klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); adb("input text http://10.0.2.2:4540/d.xml"); time.sleep(1); Anlage.laut = 55; n = len(echos()); klick("Fertig"); w = warte("Hinweis Spielt auf Testbox", 12, n); pruefe("Anlage bekommt ihre gemerkte Lautstärke zurück", Anlage.laut == 32, f"{Anlage.laut} {w}"); time.sleep(3); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
+    klick("Anlage"); time.sleep(3); pruefe("Danach steht sie nicht mehr als „ausschalten“ da", not finde("Testbox ausschalten")); klick("Nicht dabei? Adresse eingeben"); time.sleep(1); Anlage.laut = 55; n = len(echos()); klick("Fertig"); w = warte("Hinweis Spielt auf Testbox", 12, n); pruefe("Anlage bekommt ihre gemerkte Lautstärke zurück", Anlage.laut == 32, f"{Anlage.laut} {w}"); time.sleep(3); (finde("Abspielen", letzte=True) and klick("Abspielen", letzte=True)); time.sleep(3)
     klick("Anlage"); klick("Dieses Handy"); time.sleep(2); time.sleep(4); pruefe("Zurück aufs Handy", not Anlage.an, str(Anlage.log[-4:])); heil("Anlagen insgesamt", n); zurueck()
 
 def wlan():
