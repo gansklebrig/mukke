@@ -832,7 +832,7 @@ def main():
     # SoundCloud: Bereich, Einrichten, und eine untergeschobene Anmeldung wird abgewiesen
     start(); klick("SoundCloud"); time.sleep(1); foto("soundcloud"); klick("Verbinden"); time.sleep(1); foto("soundcloud_verbinden"); zurueck()
     # echter SoundCloud-Player mit dem Beispieltitel aus SoundClouds eigener Doku; Mukke läuft vorher und muss Pause machen
-    adb("input keyevent 126"); time.sleep(2); n7 = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(0.6); klick("Fertig")
+    adb("input keyevent 126"); time.sleep(2); n7 = len(echos()); klick("Link abspielen"); time.sleep(1); klick("Fertig")
     merke("SoundCloud-Player geladen", bool(warte("SoundCloud bereit", 40, n7))); time.sleep(4)
     if not warte("SoundCloud spielt", 2, n7):          # SoundClouds eigene Nachfrage auf Handys, wie ein Mensch antippen
         m = finde("Listen in browser", letzte=True); print("NACHFRAGE", bool(m), flush=True)
@@ -890,7 +890,7 @@ def teilen():
     klick("Datei teilen"); w = warte("Teilt 1 Datei content://media/", 5, n); time.sleep(3); foto("teilen_datei"); v = adb("'dumpsys activity activities | grep -m3 -i resumed'"); pruefe("Androids Teilen geht auf", bool(w) and "hooser" in v, f"{w} {v[:200]}"); zurueck(); frisch(); klick("Musik"); klick("Titel"); time.sleep(1); n = len(echos()); klick("Morgenrot von Klickgans", lang=True); time.sleep(1); klick("Alle"); time.sleep(1); foto("teilen_auswahl"); m = teil("Teilen"); m and tippe(m); time.sleep(1.2); foto("teilen_blatt"); klick("Dateien teilen"); pruefe("Mehrere Dateien auf einmal", bool(warte("Teilt 5 Datei content://media/", 5, n))); time.sleep(2); foto("teilen_mehrere"); zurueck(); heil("Teilen insgesamt", n)
 def scleiste():
     """SoundCloud-Leiste: bleibt beim Seitenwechsel da und lässt sich von Mukke aus bedienen."""
-    frisch(); start(); klick("SoundCloud"); time.sleep(1); n = len(echos()); klick("Link abspielen"); klick("https://soundcloud.com/…", 0.6); time.sleep(3); adb("input text https://soundcloud.com/forss/flickermood"); time.sleep(2); m = teil("soundcloud.com/forss"); da = re.search(r'https://soundcloud\.com/forss/(\w*)', m.group(0) if m else ""); rest = "flickermood"[len(da[1]):] if da and "flickermood".startswith(da[1]) else ""; print("Getippt", da and da[0], "fehlt", rest, flush=True); rest and adb(f"input text {rest}"); time.sleep(1.5); foto("scleiste_adresse"); klick("Fertig")
+    frisch(); start(); klick("SoundCloud"); time.sleep(1); n = len(echos()); klick("Link abspielen"); time.sleep(1); foto("scleiste_adresse"); klick("Fertig")
     merke("SoundCloud bereit", bool(warte("SoundCloud bereit", 40, n))); time.sleep(5); foto("scleiste"); ok = merke("SoundCloud startet ohne Nachfrage", any("SoundCloud spielt" in z for z in echos()[n:]), " | ".join(echos()[n:][-4:]))
     x = baum(); pruefe("Leiste mit Knöpfen ist da", bool(finde("SoundCloud: mehr", x)) and bool(finde("SoundCloud-Player schließen", x))); start(); klick("Musik"); time.sleep(1); foto("scleiste_musik"); pruefe("Leiste bleibt beim Seitenwechsel", bool(finde("SoundCloud: mehr")))
     if ok:

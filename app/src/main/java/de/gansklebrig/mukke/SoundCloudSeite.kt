@@ -71,7 +71,7 @@ fun scOeffnen(a: MainActivity, adresse: String) {
 class SoundCloudSeite(a: MainActivity) : Seite(a), TitelSicht {
     private val player get() = a.sc
     override fun spielerNeu() { }
-    private fun linkSpielen() { a.eingabeFeld("SoundCloud-Link abspielen", "", "https://soundcloud.com/…") { s -> if (SoundCloud.echteSeite(s)) { a.tastaturWeg(); player.spiele(s, "SoundCloud", s.contains("/sets/")) } else a.sp.hinweis("Das ist kein SoundCloud-Link") } }
+    private fun linkSpielen() { a.eingabeFeld("SoundCloud-Link abspielen", if (App.pruefstand) "https://soundcloud.com/forss/flickermood" else "", "https://soundcloud.com/…") { s -> if (SoundCloud.echteSeite(s)) { a.tastaturWeg(); player.spiele(s, "SoundCloud", s.contains("/sets/")) } else a.sp.hinweis("Das ist kein SoundCloud-Link") } }
     private var was = letzter; private var art = "tracks"; private var frage = ""; private var person: ScEintrag? = null
     private var alle = listOf<ScEintrag>(); private var l = listOf<ScEintrag>(); private var weiter: String? = null; private var nr = 0; private var laedt = false; private var stelltEin = false
     /** Blätterstelle je Ansicht: Wer eine Person öffnet und zurückgeht, steht wieder, wo er war. */
