@@ -84,6 +84,10 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     private fun karteDa(p: String) = !p.startsWith("/storage/") || p.startsWith("/storage/emulated/") || Environment.getExternalStorageState(File(p)) == Environment.MEDIA_MOUNTED
     fun istOffline(t: Titel) = t.quelle == Quelle.LOKAL || t.quelle == Quelle.BUCH || offline.containsKey(t.id) || zwilling(t) != null
     fun offlineWeg(id: String) { offline.remove(id); db.offline(id, null) }
+    fun offlineUmziehen(neu: (String) -> String) { for ((i, p) in HashMap(offline)) { val n = neu(p); if (n != p) offlineSetzen(i, n) } }
+    /** Dieselben Lieder mit neuer Kennung: Was an ihnen hängt, zieht mit. Reiht sich hinter alles ein, was noch gemerkt wird, und wartet darauf. */
+    fun umziehen(m: Map<String, String>) { if (m.isEmpty()) return; val da = java.util.concurrent.CountDownLatch(1); var x: Throwable? = null
+        App.merken { try { db.umziehen(m); for ((a, b) in m) { angabenMap.remove(a)?.let { angabenMap[b] = it }; stellen.remove(a)?.let { stellen[b] = it }; stellenFolge.remove(a)?.let { stellenFolge[b] = it } }; favoriten = db.favoriten(); listenLesen(); App.podcasts.gehoertNeu() } catch (e: Throwable) { x = e } finally { da.countDown() } }; da.await(); x?.let { throw it }; stileFrisch(); melden() }
     fun offlineSetzen(id: String, pfad: String) { offline[id] = pfad; db.offline(id, pfad) }
 
     fun titelVon(a: Album): List<Titel> = jeAlbum[a.id] ?: emptyList()
@@ -158,7 +162,8 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         })
     }
 
-    @Synchronized fun lokalLesen() { try { lokalLesenJetzt() } finally { Taetigkeit.weg("einlesen") } }
+    /** [zwang]: der Umzug selbst liest, bevor er zu Ende ist. */
+    @Synchronized fun lokalLesen(zwang: Boolean = false) { if (UmzugHandy.offen && !zwang) return; try { lokalLesenJetzt() } finally { Taetigkeit.weg("einlesen") } }
     private fun lokalLesenJetzt() {
         if (!darf()) return
         val neu30 = Build.VERSION.SDK_INT >= 30
@@ -185,7 +190,7 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         val a = alb.map { (id, l) -> val e = l[0].first
             val k = l.firstOrNull { it.second.isNotEmpty() }?.second ?: l.groupingBy { it.first.kuenstler }.eachCount().maxByOrNull { it.value }!!.let { if (it.value * 2 > l.size) it.key else "Verschiedene" }
             Album(id, Quelle.LOKAL, e.album.ifEmpty { "Einzelne Titel" }, k, e.cover, l.maxOf { it.first.jahr }, l.maxOf { it.first.hinzu }, l.firstOrNull { it.first.genre.isNotEmpty() }?.first?.genre ?: "") }
-        val buecher = Buecher.ausDateien(b, eigene); val altBuch = titel.values.filter { it.quelle == Quelle.BUCH }; val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
+        val buecher = Buecher.ausDateien(b, eigene + b.map { it.pfad }.filter { App.einst.buchOrdner.isNotEmpty() && it.substringBeforeLast('/') == App.einst.buchOrdner }); val altBuch = titel.values.filter { it.quelle == Quelle.BUCH }; val alt = titel.values.filter { it.quelle == Quelle.LOKAL }
         val buchNeu = altBuch.toSet() != buecher.toSet(); val musikNeu = alt.size != t.size || alt.toSet() != t.toSet(); if (!buchNeu && !musikNeu) return
         Taetigkeit.setze("einlesen", "Ordnet Alben und Titel"); if (buchNeu) db.ersetzen(Quelle.BUCH, emptyList(), buecher)
         if (musikNeu) db.ersetzen(Quelle.LOKAL, a, t); neuAufbauen(); melden()

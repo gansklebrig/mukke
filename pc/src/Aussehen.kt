@@ -49,4 +49,8 @@ Add-Type -TypeDefinition ${'$'}q
 }
 
 /** Dateien und Ordner wählen im Aussehen von Windows statt im alten Java-Kleid. */
-fun waehler(): JFileChooser { val alt = UIManager.getLookAndFeel(); return try { if (Ort.windows) UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); JFileChooser() } finally { UIManager.setLookAndFeel(alt); C.setzen() } }
+/** Ohne die Symbolleiste von Windows: Die holte ihre Bilder auf dem Oberflächen-Faden und hielt das Fenster sekundenlang an. Dafür stehen die Laufwerke als Knöpfe daneben. */
+private class Waehler : JFileChooser() {
+    init { val l = File.listRoots()?.toList() ?: emptyList(); if (Ort.windows && l.isNotEmpty()) accessory = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS); border = BorderFactory.createEmptyBorder(0, 10, 0, 0); add(JLabel("Laufwerke")); add(javax.swing.Box.createVerticalStrut(6)); for (w in l) { add(JButton(w.path).apply { maximumSize = Dimension(150, 32); addActionListener { currentDirectory = w } }); add(javax.swing.Box.createVerticalStrut(4)) } } }
+    override fun updateUI() { putClientProperty("FileChooser.useShellFolder", false); super.updateUI() } }
+fun waehler(): JFileChooser { val alt = UIManager.getLookAndFeel(); return try { if (Ort.windows) UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); Waehler() } finally { UIManager.setLookAndFeel(alt); C.setzen() } }

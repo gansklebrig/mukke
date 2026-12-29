@@ -354,6 +354,8 @@ class Spieler(private val ctx: Context) {
         e.offenGehoert = if (gehoertMs >= 20_000) "${t.id}\t${gehoertMs / 1000}\t$gehoertBis" else ""
     }
     /** Nach dem Start der App: wo war ich? */
+    /** Nach einem Umzug: dieselben Lieder mit neuer Kennung; was gerade klingt, klingt weiter. */
+    fun umziehen(f: (String) -> Titel?) { schlange.ersetzen { f(it.id) ?: it }; titel = titel?.let { f(it.id) ?: it }; naechstesNeu(); melden() }
     fun wiederherstellen() {
         if (schlange.jetzt != null || e.schlange.isEmpty()) return
         val ids = e.schlange.split('\n'); val l = App.bib.finden(ids); val j = ids.getOrNull(e.schlangeOrt)

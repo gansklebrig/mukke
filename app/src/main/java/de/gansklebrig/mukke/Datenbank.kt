@@ -131,6 +131,8 @@ class Datenbank(ctx: Context) : SQLiteOpenHelper(ctx, "mukke.db", null, 6) {
     /** Gemerkte Stellen in langen Sets; nach 30 Tagen verfallen sie, damit sich nichts ansammelt. */
     fun stellen(): Map<String, Long> = alle("SELECT id, ms FROM stelle WHERE zeit>${System.currentTimeMillis() / 1000 - 30 * 86400L} OR id LIKE 'pod:%' OR id LIKE 'buch:%' ORDER BY zeit") { Pair(it.getString(0), it.getLong(1)) }.toMap()
     fun stelle(id: String, ms: Long) { if (ms <= 0) writableDatabase.delete("stelle", "id=?", arrayOf(id)) else writableDatabase.insertWithOnConflict("stelle", null, ContentValues().apply { put("id", id); put("ms", ms); put("zeit", System.currentTimeMillis() / 1000) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    /** Alte Kennung → neue, überall in einem Vorgang. */
+    fun umziehen(m: Map<String, String>) = inEinem { d -> for (t in listOf("favorit", "stelle", "angaben", "songtext", "kapitel", "podgehoert", "listentitel", "gehoert")) d.compileStatement("UPDATE OR REPLACE $t SET id=? WHERE id=?").use { s -> for ((a, b) in m) { s.bindString(1, b); s.bindString(2, a); s.executeUpdateDelete() } } }
     fun offline(): Map<String, String> = alle("SELECT id, pfad FROM offline") { Pair(it.getString(0), it.getString(1)) }.toMap()
     fun offline(id: String, pfad: String?) { if (pfad == null) writableDatabase.delete("offline", "id=?", arrayOf(id)) else writableDatabase.insertWithOnConflict("offline", null, ContentValues().apply { put("id", id); put("pfad", pfad) }, SQLiteDatabase.CONFLICT_REPLACE) }
 

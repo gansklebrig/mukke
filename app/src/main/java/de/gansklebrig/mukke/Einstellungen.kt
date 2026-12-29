@@ -69,6 +69,7 @@ class Einstellungen(ctx: Context) {
     var bcFormat by text("mp3-320")
     var limitGb by zahl(0)                     // 0 = ohne Grenze
     var aufSd by an(false)
+    var musikOrdner by text(""); var buchOrdner by text(""); var podOrdner by text(""); var umzug by text("")          // eigene Orte (leer = Vorgabe); offener Umzug: was, von, nach
     var pufferMb by zahl(1500)
     var bcIndex by an(true)                    // Titel aller Bandcamp-Alben nach und nach holen (für die Suche)
     var bcNeues by an(true); var bcNeuesStand by zahl(0)      // nach neuen Veröffentlichungen der Künstler aus der Sammlung sehen

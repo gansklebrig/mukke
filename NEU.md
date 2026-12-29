@@ -1,3 +1,6 @@
+Speicherorte: Du bestimmst selbst, wohin Musik, Hörbücher und Podcasts geladen werden. Am PC in den Einstellungen unter „Speicherorte“, am Handy unter „Offline und Daten“, auch auf die SD-Karte.
+Umziehen: Was schon da ist, zieht auf Wunsch gleich mit um, auch auf eine andere Festplatte. Mukke prüft jede Kopie, bevor das Original verschwindet; Favoriten, Playlists, Stellen und Analysen bleiben erhalten. Am PC geht das auch mit jedem Musikordner.
+Der Ordnerwähler am PC geht schneller auf und zeigt alle Laufwerke als Knöpfe.
 Ganze Sammlung analysieren (PC, auf „Start“ oder in den Einstellungen): Tempo, Tonart, Klangfarbe und Genre für alle Songs in einem Rutsch, mit Restzeit. Auf Wunsch auch für Käufe, die nur bei Bandcamp liegen.
 Viel mehr Songs haben ein Genre: Fehlen Schlagworte, ordnet Mukke nach Künstler und Klang zu. Häufige Genres deiner Sammlung bekommen eigene Würfel-Knöpfe.
 Was der PC herausfindet, weiß über den Abgleich auch das Handy, ohne etwas zu laden.

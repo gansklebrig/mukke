@@ -73,7 +73,7 @@ object Geraete {
     fun jetzt(fertig: (String?) -> Unit = {}) { if (!an) return; if (!laeuft.compareAndSet(false, true)) { nochmal.set(true); return }
         App.lang { val f = lauf(); laeuft.set(false); zeigeStand(null); App.oben { fertig(f); weiter(); if (nochmal.getAndSet(false)) hoerer() } } }
     /** Ein Durchgang (Hintergrund); null = gut. */
-    fun lauf(): String? { try { bib.laden(); if (!bereit()) return null; val k = kern!!; val o = ort!!
+    fun lauf(): String? { try { bib.laden(); if (UmzugHandy.offen) return "Wartet auf den Umzug"; if (!bereit()) return null; val k = kern!!; val o = ort!!
             if (!App.quellen.netzDa()) { if (k.erfassen(Geordnet(ueber!!).stand())) sichern(k.merken()); return "Kein Internet" }
             val anders = k.abgleichen(o) { sichern(it) }; zeigeStand("Hörzeit", 0.93f); verlauf(o); analysen(o); fehler = ""; zuletzt = System.currentTimeMillis(); if (anders) { App.echo("Abgleich übernommen"); bib.melden() } else App.echo("Abgleich fertig"); return null
         } catch (x: Exception) { fehler = x.message ?: "Ging nicht"; App.echo("Abgleich Fehler $fehler"); return fehler } }

@@ -26,7 +26,7 @@ def pruefe(name, ok, info=""):
     erg.append((name, ok, info)); print(("OK     " if ok else "FEHLER ") + name + (" – " + info if info else ""), flush=True); return ok
 offen = []
 # Teile, die für sich stehen können, laufen auf eigenen Emulatoren (TEIL=2, 3); Teil 1 ist der lange Rundgang
-TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich"], "3": ["bedienung", "rueckblick"]}
+TEILE = {"2": ["genres", "passendes", "hoerbuecher", "kern", "wolke", "abgleich", "speicher"], "3": ["bedienung", "rueckblick"]}
 NUR = TEILE.get(os.environ.get("TEIL", "1")) or ([x.strip() for x in (re.search(r"\[nur:([\w, ]+)\]", os.environ.get("NACHRICHT", "")) or [0, ""])[1].split(",") if x.strip()] if os.environ.get("ZWEIG") != "main" else [])      # die Klammer zählt: Teil 2 und 3 gelten auch auf main
 def merke(name, ok, info=""):
     """Liegt nicht an Mukke allein (fremde Seite im Emulator): steht im Bericht, hält die Ausgabe aber nicht auf."""
@@ -865,6 +865,25 @@ def main():
     zufall()
     foto("nach_zufall"); adb("settings put system user_rotation 0")
     bericht()
+def speicher():
+    """Ordner wählen und umziehen: gleicher Speicher, SD-Karte, Abbruch mittendrin, fremde Dateien. Herzen, Playlists und Stellen müssen bleiben."""
+    def orte(was): start(); klick("Einstellungen"); klick("Offline und Daten"); time.sleep(1); [adb("input swipe 540 1700 540 1100 250") or time.sleep(0.8) for _ in range(5) if not teil(f"Ordner für {was}")]; m = teil(f"Ordner für {was}"); m and tippe(m); time.sleep(1.5)
+    def liste(o): return sorted(z for z in adb(f"'cd \"{o}\" 2>/dev/null && find . -type f'").splitlines() if z.strip())
+    def herz(): start(); klick("Listen"); klick("Favoriten"); time.sleep(1.5); return bool(teil("Umzugslied"))
+    # Mukke gehören nur Dateien, die es selbst abgelegt hat: ein Album vom nachgebauten Heimserver laden
+    frisch(); M = OUT + "/_musik"; run(f"ffmpeg -loglevel error -y -i {M}/01.mp3 -map 0:a -c copy -metadata title=Umzugslied -metadata artist=Wandergans -metadata album=Unterwegs {M}/um.mp3"); adb("mkdir -p /sdcard/Music/Mukke/Klickgans"); run(f"adb push {M}/um.mp3 /sdcard/Music/Mukke/Klickgans/Umzugslied.mp3"); n = len(echos()); adb("content call --method scan_volume --uri content://media --arg external_primary"); warte("Bibliothek ", 20, n); time.sleep(1)
+    klick("Musik"); klick("Titel"); time.sleep(1); klick("Umzugslied von Wandergans", lang=True); time.sleep(1); foto("umzug_lied"); m = teil("Favorit"); m and tippe(m); time.sleep(1); pruefe("Favorit gesetzt", herz())
+    n = len(echos()); orte("Musik"); foto("umzug_ort"); klick("Anderer Ordner …"); time.sleep(3); foto("umzug_frage"); pruefe("Frage nach dem Bisherigen", bool(finde("Alles umziehen")) and bool(finde("Nur Neues dorthin")))
+    klick("Alles umziehen"); w = warte("Umzug fragt nach", 30, n); time.sleep(3); foto("umzug_erlaubnis"); (finde("Allow") and klick("Allow")); w = warte("Umzug: (Umgezogen|.*blieben)", 60, n); pruefe("Umzug läuft durch, Android fragt bei fremden Dateien", w.startswith("Umzug: Umgezogen"), w or " | ".join(echos()[n:][-5:]))
+    pruefe("Datei liegt am neuen Ort und nur dort", liste("/sdcard/Music/Neuer Ort") == ["./Klickgans/Umzugslied.mp3"] and not liste("/sdcard/Music/Mukke"), f'{liste("/sdcard/Music/Neuer Ort")} {liste("/sdcard/Music/Mukke")}')
+    # jetzt gehört die Datei Mukke: zurück ganz ohne Frage, dazwischen hart beendet
+    time.sleep(2); n = len(echos()); orte("Musik"); klick("Handy › Music › Mukke"); time.sleep(2.5); klick("Alles umziehen"); time.sleep(0.2); adb(f"am force-stop {PKG}"); time.sleep(1); adb(f"am start -n {PKG}/.MainActivity"); time.sleep(8); w = warte("Umzug: Umgezogen", 40, n)
+    pruefe("Nach hartem Beenden zieht es zu Ende um", liste("/sdcard/Music/Mukke") == ["./Klickgans/Umzugslied.mp3"] and not liste("/sdcard/Music/Neuer Ort"), f'{w} {liste("/sdcard/Music/Mukke")}'); pruefe("Dabei keine unnötige Frage", not any("Umzug fragt" in z for z in echos()[n:]))
+    # SD-Karte: der Emulator kann eine nachbilden
+    adb("sm set-virtual-disk true"); time.sleep(6); d = adb("sm list-disks").strip().splitlines(); (d and adb(f"sm partition {d[-1].strip()} public")); time.sleep(12); v = [z.split()[-1] for z in adb("sm list-volumes public").splitlines() if "mounted" in z]
+    if not v: merke("SD-Karte nachgebildet", False, f"{d}"); heil("Umzug insgesamt", n); return
+    karte = "/storage/" + v[0]; frisch(); time.sleep(4); n = len(echos()); klick("Musik"); klick("Titel"); time.sleep(1); orte("Musik"); foto("umzug_sd"); klick("SD-Karte › Music › Mukke"); time.sleep(3); klick("Alles umziehen"); w = warte("Umzug: Umgezogen", 60, n); pruefe("Umzug auf die SD-Karte", bool(w) and liste(karte + "/Music/Mukke") == ["./Klickgans/Umzugslied.mp3"] and not liste("/sdcard/Music/Mukke"), f'{w or echos()[n:][-6:]} {liste(karte + "/Music/Mukke")}'); w = warte("Umzug: \\d+ Lieder", 3, n); pruefe("Kennungen ziehen mit", bool(w) and " 0 Lieder" not in w, w); pruefe("Favorit ist nach allen Umzügen noch da", herz()); foto("umzug_favorit"); n = len(echos()); m = teil("Umzugslied"); m and tippe(m); pruefe("Lied spielt von der SD-Karte", bool(warte("Spielt Umzugslied", 10, n)))
+    n = len(echos()); orte("Podcasts"); foto("umzug_podcasts"); zurueck(2); heil("Umzug insgesamt", n)
 def zufall():
     """Wild herumtippen, auch mit zwei Fingern und Drehen. Allein aufgerufen (Fehlersuche) mit mehr Folgen."""
     adb("logcat -G 16M")          # sonst ist das Protokoll schneller voll, als man es lesen kann

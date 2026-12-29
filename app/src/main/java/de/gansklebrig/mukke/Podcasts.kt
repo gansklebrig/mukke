@@ -13,6 +13,7 @@ class Podcasts {
     private val bib get() = App.bib; private val db get() = App.db
 
     /** Einmal beim Start (Hintergrund): lesen und Folgen wegräumen, die zu nichts mehr gehören. */
+    fun gehoertNeu() { gehoert = db.gehoerteFolgen() }
     fun laden() { val p = db.podcasts(); abos = p.filter { !it.istBuch }; regal = p.filter { it.istBuch }; gehoert = db.gehoerteFolgen(); db.folgenAufraeumen(App.einst.schlange.split('\n').filter { it.startsWith("pod:") }) }
 
     fun abonniert(id: String) = abos.any { it.id == id }
@@ -135,7 +136,7 @@ class Podcasts {
 
     // ---- Auf dem Handy ----
     /** Eigener Bereich der App, damit Folgen nicht zwischen der Musik auftauchen. */
-    fun ordner() = File(App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir, "Podcasts").apply { mkdirs() }
+    fun ordner() = App.einst.podOrdner.ifEmpty { null }?.let { File(it) }?.takeIf { it.isDirectory || it.mkdirs() } ?: File(App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir, "Podcasts").apply { mkdirs() }
     fun vomHandy(t: Titel) { App.einst.podNicht = (zeilen(App.einst.podNicht) + t.id).distinct().takeLast(300).joinToString("\n"); App.im { bib.offlineDatei(t)?.delete(); bib.offlineWeg(t.id); bib.melden() } }
 
     /** Wohin die Adresse einer Folge am Ende führt (viele laufen erst über Zähldienste, auch von http nach https). */

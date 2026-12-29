@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             // quer bliebe über der Tastatur sonst kein Platz für die Treffer
             fuss.visibility = if (leiste.visibility == View.GONE && fuss.orientation == LinearLayout.HORIZONTAL) View.GONE else View.VISIBLE; spielerSeite?.v?.setPadding(raender[0], raender[1], raender[2], raender[3]); i }
         zuTab(e.ansicht.takeIf { it in setOf("start", "musik", "kiste", "listen") } ?: "start")
-        App.im { bib.laden(); bib.lokalLesen(); App.oben { sp.wiederherstellen(); App.lader.lesen(); App.im { Thread.sleep(400); App.oben { App.lader.starten() } } }; App.quellen.auffrischen(); App.analyse.anstossen(); Puffer.aufraeumen() }
+        UmzugHandy.fenster = this; App.im { bib.laden(); UmzugHandy.fortsetzen(); bib.lokalLesen(); App.oben { sp.wiederherstellen(); App.lader.lesen(); App.im { Thread.sleep(400); App.oben { App.lader.starten() } } }; App.quellen.auffrischen(); App.analyse.anstossen(); Puffer.aufraeumen() }
         absichtLesen(intent)
         if (e.updateAuto) App.im { Thread.sleep(2500); try { Updater.check(this)?.let { u -> App.oben { updateDa = u; oben()?.auffrischen() } } } catch (_: Exception) { } }
     }
@@ -80,6 +80,7 @@ class MainActivity : Activity() {
     var updateDa: UpdateInfo? = null
 
     override fun onStart() { super.onStart(); fortschritt.an(); Sperre.sichtbar = true; sp.zeiger = { s, r -> meldung(s, r) }; bib.hoerer += neuBib; sp.hoerer += neuSpieler; App.lader.hoerer += neuLader; App.bilder.netzWiederDa(); Geraete.zeigt(true); neuBib(); neuSpieler(); App.lader.starten() }
+    override fun onDestroy() { if (UmzugHandy.fenster === this) UmzugHandy.fenster = null; super.onDestroy() }
     override fun onStop() { super.onStop(); fortschritt.aus(); Geraete.zeigt(false); Sperre.sichtbar = false; sp.zeiger = null; bib.hoerer -= neuBib; sp.hoerer -= neuSpieler; App.lader.hoerer -= neuLader }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); absichtLesen(i); if (i.action == Intent.ACTION_MAIN && AnmeldeActivity.offen) anmelden() }
     private fun absichtLesen(i: Intent?) {
@@ -214,8 +215,15 @@ class MainActivity : Activity() {
     private var dateiDann: ((Uri) -> Unit)? = null
     fun dateiWaehlen(dann: (Uri) -> Unit) { dateiDann = dann; @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2) }
     fun dateiAnlegen(name: String, art: String, dann: (Uri) -> Unit) { dateiDann = dann; @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(art).putExtra(Intent.EXTRA_TITLE, name), 2) }
+    private var ordnerDann: ((Uri) -> Unit)? = null
+    fun ordnerWaehlen(dann: (Uri) -> Unit) { if (App.pruefstand) { dann(android.provider.DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "primary:Music/Neuer Ort")); return }; ordnerDann = dann; try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 4) } catch (_: Exception) { sp.hinweis("Auf diesem Handy gibt es keinen Ordnerwähler") } }
+    private var geloescht: (() -> Unit)? = null
+    /** Androids eigene Frage, ob Mukke diese Dateien löschen darf. */
+    fun loeschenFragen(l: List<Uri>, dann: () -> Unit) { geloescht = dann; try { if (Build.VERSION.SDK_INT >= 30) @Suppress("DEPRECATION") startIntentSenderForResult(android.provider.MediaStore.createDeleteRequest(contentResolver, l).intentSender, 5, null, 0, 0, 0) else dann() } catch (x: Exception) { android.util.Log.w("Mukke", "Fragen", x); dann() } }
     fun anmelden() { @Suppress("DEPRECATION") startActivityForResult(Intent(this, AnmeldeActivity::class.java), 3) }
     @Deprecated("Deprecated in Java") override fun onActivityResult(code: Int, erg: Int, d: Intent?) {
+        if (code == 4 && erg == RESULT_OK) d?.data?.let { ordnerDann?.invoke(it) }
+        if (code == 5) { geloescht?.invoke(); geloescht = null }
         if (code == 2 && erg == RESULT_OK) d?.data?.let { dateiDann?.invoke(it) }
         if (code == 3 && App.bcWeb.angemeldet()) { App.bcWeb.neu(); e.bcStand = 0; App.quellen.abgleichen(Quelle.BANDCAMP) { f -> sp.hinweis(f ?: "${bib.alben.values.count { it.quelle == Quelle.BANDCAMP }} Käufe von Bandcamp sind da") } }
     }

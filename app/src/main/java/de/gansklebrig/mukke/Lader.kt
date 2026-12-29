@@ -21,6 +21,7 @@ class Lader(private val ctx: Context) {
     @Volatile var auftraege: List<Datenbank.Auftrag> = emptyList(); private set
     val hoerer = CopyOnWriteArrayList<() -> Unit>()
     @Volatile private var laeuft = false
+    val arbeitet get() = laeuft
     @Volatile private var abbruch = -1L
     @Volatile private var halt = false
     @Volatile var grund = ""; private set
@@ -48,14 +49,14 @@ class Lader(private val ctx: Context) {
     fun nochmal() { App.im { App.db.auftraege().forEach { if (it.fehler.isNotEmpty()) App.db.auftragFehler(it.nr, "") }; lesen(); starten() } }
 
     fun starten() {
-        if (laeuft || auftraege.none { it.fehler.isEmpty() }) return
+        if (laeuft || UmzugHandy.offen || auftraege.none { it.fehler.isEmpty() }) return
         fehltNetz().let { if (it.isNotEmpty()) { if (grund != it) { grund = it; melden() }; return } }
         try { ctx.startForegroundService(Intent(ctx, LadeDienst::class.java)) } catch (_: Exception) { }      // aus dem Hintergrund evtl. verboten – dann beim nächsten Öffnen
     }
 
     /** Vom [LadeDienst] im Hintergrund-Faden. */
     fun abarbeiten(zeigen: (Stand) -> Unit) {
-        synchronized(this) { if (laeuft) return; laeuft = true }; halt = false; grund = ""
+        synchronized(this) { if (laeuft || UmzugHandy.offen) return; laeuft = true }; halt = false; grund = ""
         try {
             while (true) {
                 lesen(); val a = auftraege.firstOrNull { it.fehler.isEmpty() } ?: break
@@ -71,7 +72,7 @@ class Lader(private val ctx: Context) {
         } finally { stand = null; Taetigkeit.weg("laden"); laeuft = false; lesen() }
     }
 
-    private fun wurzel(): File {
+    fun wurzel(): File { if (App.einst.musikOrdner.isNotEmpty()) return File(App.einst.musikOrdner)
         val s = if (App.einst.aufSd) ctx.getExternalFilesDirs(null).drop(1).firstOrNull { it != null }?.path?.substringBefore("/Android/")?.let { File(it, "Music") } else null
         val w = File(s ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Mukke")
         if (w.isDirectory || w.mkdirs()) return w
@@ -90,6 +91,7 @@ class Lader(private val ctx: Context) {
             App.bib.melden(); return
         }
         val alb = App.bib.alben[a.album] ?: throw QuellFehler("Das Album gibt es nicht mehr in der Sammlung")
+        wurzel().let { w -> if (!w.isDirectory && !w.mkdirs()) throw QuellFehler(if (Orte.speicher().none { Umzug.liegtIn(w.path, it.path) }) "Die SD-Karte ist nicht da" else "Der Download-Ordner ist nicht erreichbar") }
         val ziel = File(File(wurzel(), sauberName(alb.kuenstler)), sauberName(alb.name)); ziel.mkdirs()
         val zwischen = File(ctx.cacheDir, "laden").apply { mkdirs() }
         val fertig = ArrayList<File>()
@@ -148,11 +150,11 @@ class LadeDienst : Service() {
         Thread({
             // ohne Wachhalter schläft das Handy bei ausgeschaltetem Bildschirm mitten im Album ein
             val wach = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "mukke:laden").apply { setReferenceCounted(false); acquire(6 * 3600_000L) }
-            try { App.bib.laden(); App.lader.abarbeiten { s -> getSystemService(NotificationManager::class.java).notify(2, nachricht(s.name, s.prozent)) } } catch (e: Throwable) { android.util.Log.w("Mukke", "Laden", e) }
+            try { App.bib.laden(); UmzugHandy.arbeiten { s -> getSystemService(NotificationManager::class.java).notify(2, nachricht(s.name, s.prozent)) }; App.lader.abarbeiten { s -> getSystemService(NotificationManager::class.java).notify(2, nachricht(s.name, s.prozent)) } } catch (e: Throwable) { android.util.Log.w("Mukke", "Laden", e) }
             finally { wach.release(); App.oben { if (--laeufe == 0) { stopForeground(STOP_FOREGROUND_REMOVE); getSystemService(NotificationManager::class.java).cancel(2); stopSelf() } } } }, "mukke-laden").start()
         return START_NOT_STICKY
     }
-    override fun onTimeout(startId: Int, art: Int) { App.lader.unterbrechen(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    override fun onTimeout(startId: Int, art: Int) { App.lader.unterbrechen(); UmzugHandy.unterbrechen(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     private fun nachricht(t: String, p: Int) = Notification.Builder(this, "laden").setSmallIcon(R.drawable.i_laden).setContentTitle(t).setProgress(100, p, p == 0).setOngoing(true).setOnlyAlertOnce(true).setColor(0xFFC9A961.toInt()).setContentIntent(Dienst.oeffnen(this)).build()
 }
 
