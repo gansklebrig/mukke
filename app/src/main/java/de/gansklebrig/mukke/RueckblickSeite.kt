@@ -116,10 +116,10 @@ class RueckblickActivity : Activity() {
     override fun onResume() { super.onResume(); if (hasWindowFocus()) buehne.ruht = false }
 
     /** Hintergrund-Faden: rechnen und die Cover holen. Was nach ein paar Sekunden noch fehlt, bekommt ein Ersatzbild. */
-    private fun laden(von: Long, bis: Long): RbDaten { val bib = App.bib; bib.laden(); val nach = HashMap<String, Platte>(); for (p in bib.platten) for (x in p.alle) nach[x.id] = p
+    private fun laden(von: Long, bis: Long): RbDaten { val bib = App.bib; bib.laden(); val nach = HashMap<String, Platte>(); for (p in bib.allePlatten) for (x in p.alle) nach[x.id] = p
         val kaeufe = bib.alben.values.filter { it.quelle == Quelle.BANDCAMP && it.hinzu > 0 }.map { Kauf(it.hinzu, it.name, it.kuenstler, it.cover, it.schluessel) }
         val r = Rueckblick.rechnen(titel, App.db.verlauf(), von, bis, TimeZone.getDefault(), { bib.angaben(it) }, { i -> bib.titel[i]?.let { t -> t.genre.ifEmpty { nach[t.albumId]?.genre ?: "" } } ?: "" }, App.einst.handpan, kaeufe, bib.platten.map { it.haupt.schluessel })
-        val alle0 = bib.sichtbar(emptySet()); val jeLied = alle0.associateBy { it.schluessel }; val jeAlbum = bib.platten.associateBy { it.haupt.schluessel }; val jeKuenstler = bib.platten.groupBy { normName(it.haupt.kuenstler) }
+        val alle0 = bib.sichtbar(emptySet(), true); val jeLied = alle0.associateBy { it.schluessel }; val jeAlbum = bib.allePlatten.associateBy { it.haupt.schluessel }; val jeKuenstler = bib.platten.groupBy { normName(it.haupt.kuenstler) }
         // was unter dieser Kennung nicht mehr da ist (neu geladen, andere Quelle), findet sich über Künstler und Namen
         lieder = r.topLieder.mapNotNull { bib.titel[it.id] ?: jeLied[normName(it.wer) + "|" + normTitel(it.name)] }.filter { !it.wort }.distinctBy { it.id }
         fun cover(x: Rang?): String = if (x == null) "" else bib.titel[x.id]?.let { t -> t.cover.ifEmpty { nach[t.albumId]?.cover ?: "" } }?.ifEmpty { null } ?: jeAlbum[normName(x.wer) + "|" + normTitel(x.name)]?.cover?.ifEmpty { null } ?: jeLied[normName(x.wer) + "|" + normTitel(x.name)]?.cover?.ifEmpty { null } ?: jeKuenstler[normName(x.wer.ifEmpty { x.name })]?.firstOrNull { it.cover.isNotEmpty() }?.cover ?: ""

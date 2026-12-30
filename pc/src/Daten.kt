@@ -67,6 +67,17 @@ object Einst {
 object Bib : AbBestand {
     @Volatile var titel: Map<String, Titel> = emptyMap(); private set
     @Volatile var alben: List<Platte> = emptyList(); private set
+    /** Auch ausgeblendete Alben. */
+    @Volatile var alleAlben: List<Platte> = emptyList(); private set
+    /** Kennungen der ausgeblendeten Alben, aus allen Quellen. */
+    @Volatile var weg: Set<String> = emptySet(); private set
+    private var wegVon: Set<String> = emptySet(); private fun wegListe(): Set<String> = HashMap(stil).filter { it.value && it.key.endsWith("\t" + Stile.WEG) }.keys.mapTo(HashSet()) { it.substringBefore('\t') }
+    /** Hat sich geändert, was ausgeblendet ist (auch durch den Abgleich)? Dann neu ordnen. */
+    private fun wegNeu() { if (wegListe() != wegVon) Ort.im { ordnen(); melden() } }
+    fun istWeg(p: Platte) = p.haupt.id in weg
+    fun ausgeblendet() = alleAlben.filter { istWeg(it) }
+    /** Album aus- oder wieder einblenden: Es fehlt dann in Listen, Vorschlägen, Mixen und beim Mischen; Dateien, Käufe und Playlists bleiben, wie sie sind. */
+    fun ausblenden(p: Platte, an: Boolean) { for (k in p.alle.map { it.schluessel }.distinct()) stil.remove(k + "\t" + Stile.WEG); if (an) { stil[p.haupt.schluessel + "\t" + Stile.WEG] = true; Spieler.ohneAlbum(p.alle.mapTo(HashSet()) { it.id }) }; sichern(); wegNeu() }
     @Volatile private var jeAlbum: Map<String, List<Titel>> = emptyMap(); @Volatile private var nachSchluessel: Map<String, String> = emptyMap()
     private val herz = LinkedHashMap<String, Long>(); private val herzAlbum = LinkedHashMap<String, Long>(); private val pl = LinkedHashMap<Long, Playliste>(); private var plNr = 0L
     private val stelle = LinkedHashMap<String, Long>(); private val abo = LinkedHashMap<String, String>(); private val folge = LinkedHashSet<String>(); private val stil = LinkedHashMap<String, Boolean>()
@@ -84,7 +95,7 @@ object Bib : AbBestand {
         var da = false; try { setzen((Json.lesen(bestand.readText()) as List<*>).mapNotNull { x -> val l = x as? List<*>; if (l?.size != 13) null else Titel(s(l[0]), Quelle.LOKAL, s(l[1]), s(l[2]), s(l[3]), s(l[4]), z(l[5]).toInt(), z(l[6]), s(l[7]), z(l[8]).toInt(), z(l[9]), s(l[10]), s(l[11]), s(l[12])) }); da = true } catch (_: Exception) { }; if (!da) ordnen()
         for (q in listOf(meins) + sicherungen()) { if (!q.isFile) continue; try { meinsLesen(q); if (q !== meins) { Ort.echo("Listen aus Sicherung ${q.name} geholt"); geholt = q.name; Abgleichen.vonVorn() }; break } catch (e: Exception) { e.printStackTrace(); herz.clear(); herzAlbum.clear(); stelle.clear(); abo.clear(); folge.clear(); stil.clear(); pl.clear(); if (q === meins) { meins.copyTo(File(Ort.daten, "meins-kaputt.json"), true); Abgleichen.vonVorn() } } }
         verlauf = try { AbVerlauf.lesen(hoerzeit.readText()) } catch (_: Exception) { emptyList() }
-        angabenLaden(); Ort.im { taeglichSichern() }
+        angabenLaden(); wegNeu(); Ort.im { taeglichSichern() }
     }
     /** Name der Sicherung, falls die Datei mit den eigenen Listen beschädigt war. */
     var geholt = ""; private set
@@ -124,14 +135,16 @@ object Bib : AbBestand {
         val eigene = albenAus(lokal.values.toList(), emptyMap()); val paar = if (Bc.alben.isEmpty()) emptyMap() else Paarung.alben(eigene, Bc.alben.values.toList()) { a -> (jeAlbum[a.id] ?: emptyList()).filter { !Bc.istPlatz(it) } }
         val dz = HashMap<String, Titel>(); for ((k, e) in paar.entries.groupBy({ it.value }, { it.key })) dz += Paarung.titel(e.flatMap { jeAlbum[it] ?: emptyList() }, (jeAlbum[k] ?: emptyList()).filter { !Bc.istPlatz(it) }); dateiZu = dz; kaufZu = dz.entries.groupBy({ it.value.id }, { it.key }); if (dz.isNotEmpty()) musik = musik.filter { it.id !in dz }
         val pl = zusammenlegen(eigene + Bc.alben.values) { a -> paar[a.id]?.let { Bc.alben[it]?.schluessel } ?: a.schluessel }; hauptZu = pl.filter { it.alle.size > 1 }.flatMap { p -> p.alle.map { it.schluessel to p.haupt.schluessel } }.toMap(); albumSchluessel = pl.mapTo(HashSet()) { it.haupt.schluessel }; markenJe = if (bc.isEmpty()) emptyMap() else HashMap<String, List<String>>().apply { val m = bcOhneOrte(Bc.alleMarken()); for (p in pl) { val w = p.alle.flatMap { m[it.id] ?: emptyList() }; if (w.isNotEmpty()) for (a in p.alle) put(a.id, (w + a.genre).filter { it.isNotEmpty() }.distinct()) } }
-        coverJe = pl.filter { it.alle.size > 1 }.flatMap { p -> val c = p.alle.firstOrNull { it.cover.startsWith("http") }?.cover; if (c == null) emptyList() else p.alle.map { it.id to c } }.toMap(); alben = pl.sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr }, { it.haupt.name.lowercase() })) }
+        coverJe = pl.filter { it.alle.size > 1 }.flatMap { p -> val c = p.alle.firstOrNull { it.cover.startsWith("http") }?.cover; if (c == null) emptyList() else p.alle.map { it.id to c } }.toMap(); 
+        val sortiert = pl.sortedWith(compareBy({ it.haupt.kuenstler.lowercase() }, { it.haupt.jahr }, { it.haupt.name.lowercase() })); val k = wegListe(); wegVon = k; val x = if (k.isEmpty()) emptyList() else sortiert.filter { p -> p.alle.any { it.schluessel in k } }
+        weg = x.flatMap { p -> p.alle.map { it.id } }.toHashSet(); alleAlben = sortiert; alben = if (x.isEmpty()) sortiert else sortiert.filter { it.haupt.id !in weg }; if (x.isNotEmpty()) musik = musik.filter { it.albumId !in weg } }
     /** Auch Podcast-Folgen und Hörbuch-Kapitel, die zwischen der Musik nie auftauchen. */
     fun wo(id: String): Titel? = titel[id] ?: Wort.titel(id)
     fun gehoertSetzen(t: Titel, an: Boolean) { if (an) { folge += t.id; stelle.remove(t.id) } else folge -= t.id; sichern() }
     fun eigenesSichern() = sichern()
     /** Beste Quelle zuerst; ist sie lückenhaft (nur ein paar Lieder als Datei), gewinnt die vollständige. */
     fun titelVon(p: Platte): List<Titel> { val l = p.alle.groupBy { it.quelle }.values.map { a -> a.flatMap { jeAlbum[it.id] ?: emptyList() }.distinctBy { it.schluessel } }.filter { it.isNotEmpty() }; val max = l.maxOfOrNull { it.size } ?: 0; return l.firstOrNull { it.size >= max * 0.9 } ?: emptyList() }
-    fun platteVon(t: Titel) = alben.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
+    fun platteVon(t: Titel) = alleAlben.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
 
     // ---- Musikordner lesen ----
     private val liest = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -183,7 +196,7 @@ object Bib : AbBestand {
     fun istHerzAlbum(p: Platte) = p.alle.any { herzAlbum.containsKey(it.schluessel) }
     fun herzen(p: Platte) { if (istHerzAlbum(p)) p.alle.forEach { herzAlbum.remove(it.schluessel) } else herzAlbum[p.haupt.schluessel] = System.currentTimeMillis(); sichern() }
     /** Ist ein Kauf schon (fast) ganz als Datei da? */
-    fun kaufDa(id: String): Boolean { val p = alben.firstOrNull { x -> x.alle.any { it.id == id } } ?: return false; val eigen = p.alle.filter { it.quelle == Quelle.LOKAL }.sumOf { jeAlbum[it.id]?.size ?: 0 }; val kauf = (jeAlbum[id] ?: emptyList()).count { !Bc.istPlatz(it) }; return eigen > 0 && (kauf == 0 || eigen >= kauf * 0.9) }
+    fun kaufDa(id: String): Boolean { val p = alleAlben.firstOrNull { x -> x.alle.any { it.id == id } } ?: return false; val eigen = p.alle.filter { it.quelle == Quelle.LOKAL }.sumOf { jeAlbum[it.id]?.size ?: 0 }; val kauf = (jeAlbum[id] ?: emptyList()).count { !Bc.istPlatz(it) }; return eigen > 0 && (kauf == 0 || eigen >= kauf * 0.9) }
     fun herzAlben(): List<Platte> { val nach = alben.associateBy { it.haupt.schluessel }; return herzAlbum.entries.sortedByDescending { it.value }.mapNotNull { nach[it.key] ?: nach[hauptZu[it.key]] }.distinct() }
     /** Eigene, danach die von Bandcamp (negative Nummer; ändern lassen sie sich nur dort). */
     val playlists: List<Playliste> get() = pl.values.sortedByDescending { it.id } + Bc.listen; val eigene: List<Playliste> get() = pl.values.sortedByDescending { it.id }
@@ -250,7 +263,7 @@ object Bib : AbBestand {
     override fun abos(): Map<String, String> = abo; override fun abo(adresse: String, an: Boolean) { if (an) abo[adresse] = adresse else abo.remove(adresse) }
     override fun gehoert(): Set<String> = folge; override fun gehoert(id: String, an: Boolean) { if (an) folge += id else folge -= id }
     override fun stile(): Map<String, Boolean> = stil; override fun stil(k: String, an: Boolean?) { if (an == null) stil.remove(k) else stil[k] = an }
-    override fun fertig() { sofortSichern(); melden(); if (abo.keys != Wort.podcasts.mapTo(HashSet()) { it.adresse }) Wort.auffrischen() }
+    override fun fertig() { sofortSichern(); melden(); wegNeu(); if (abo.keys != Wort.podcasts.mapTo(HashSet()) { it.adresse }) Wort.auffrischen() }
 }
 
 /** Bilder: Cover aus der Datei oder dem Ordner, verkleinert zwischengespeichert. */
@@ -308,7 +321,7 @@ object Abgleichen {
     fun analysenFertig() { analyseZeit = 0; analyseGab = 0; anstossen() }
     private fun analysen(o: Ablage) { val j = System.currentTimeMillis(); if (j - analyseZeit < 30 * 60_000) return; analyseZeit = j; kiste.mkdirs(); val meine = AbAnalyse.datei(Einst.text("abGeraet")); val fremd = HashMap<String, Angaben>()
         for ((d, f) in o.liste()) { if (!d.startsWith("analyse-") || d == meine || !Regex("[\\w.-]+").matches(d)) continue; val h = File(kiste, d); if (fassungen[d] != f || !h.isFile) { h.writeText(o.lesen(d)); fassungen[d] = f }; for ((k, a) in AbAnalyse.lesen(h.readText())) if ((fremd[k]?.stand ?: 0) < a.stand) fremd[k] = a }
-        val l = Bib.musik; val neu = AbAnalyse.dazu(fremd, l) { Bib.angaben(it) }; for ((t, a) in neu) Bib.angabenSetzen(t, a); if (neu.isNotEmpty()) Ort.echo("Analysen von anderen Geräten: ${neu.size}")
+        val l = Bib.musik + Bib.ausgeblendet().flatMap { Bib.titelVon(it) }; val neu = AbAnalyse.dazu(fremd, l) { Bib.angaben(it) }; for ((t, a) in neu) Bib.angabenSetzen(t, a); if (neu.isNotEmpty()) Ort.echo("Analysen von anderen Geräten: ${neu.size}")
         val eigen = AbAnalyse.eigene(l, fremd) { Bib.angaben(it) }; val h = File(kiste, meine); if (eigen.isNotEmpty() && eigen.size != analyseZahl && (j - analyseGab > 6 * 3600_000 || !h.isFile)) { val t = AbAnalyse.schreiben(eigen); if (!h.isFile || h.readText() != t) { o.schreiben(meine, t); h.writeText(t) }; analyseZahl = eigen.size; analyseGab = j; Ort.echo("Analysen abgegeben: ${eigen.size}") } }
     /** Prüft und richtet ein (Hintergrund); wirft mit verständlichem Text. */
     fun einrichten(repo: String, schluessel: String) { if (repo.isEmpty()) { synchronized(riegel) { kern = null; ort = null; Einst.setzen("abOrt", ""); Tresor.setzen(""); datei.delete(); kiste.deleteRecursively(); fehler = "" }; return }

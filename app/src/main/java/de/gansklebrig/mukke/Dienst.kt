@@ -232,7 +232,7 @@ class Dienst : MediaBrowserService() {
             w.startsWith("stil:") -> b.stilMix(w.substring(5))
             w.startsWith("genre:") -> b.wuerfeln(w.substring(6), b.stile()[w.substring(6)] ?: b.sichtbar(emptySet()).filter { it.genre.equals(w.substring(6), true) })
             w.startsWith("liste:") -> b.listen.firstOrNull { it.id == w.substring(6).toLongOrNull() }?.let { b.finden(it.titel) } ?: emptyList()
-            w.startsWith("album:") -> b.platten.firstOrNull { p -> p.alle.any { it.id == w.substring(6) } }?.let { titelHolen(it) } ?: emptyList()
+            w.startsWith("album:") -> b.allePlatten.firstOrNull { p -> p.alle.any { it.id == w.substring(6) } }?.let { titelHolen(it) } ?: emptyList()
             else -> emptyList()
         } }
 

@@ -60,8 +60,20 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
         synchronized(tausch) { titel = unterwegs + t.associateBy { it.id } }; alben = a.associateBy { it.id }
         jeAlbum = t.groupBy { it.albumId }.mapValues { e -> e.value.sortedWith(compareBy({ it.nr }, { it.name })) }
         lokalNach = t.filter { it.quelle == Quelle.LOKAL }.groupBy { it.schluessel }
-        platten = zusammenlegen(a)
+        allePlatten = zusammenlegen(a); wegRechnen()
     }
+    /** Auch ausgeblendete Alben. */
+    @Volatile var allePlatten: List<Platte> = emptyList(); private set
+    /** Kennungen der ausgeblendeten Alben, aus allen Quellen. */
+    @Volatile var weg: Set<String> = emptySet(); private set
+    private var wegVon: Set<String> = emptySet()
+    private fun wegRechnen() { val k = Stile.weg(Stile.vonHand(App.einst.stilVonHand)); wegVon = k; val x = if (k.isEmpty()) emptyList() else allePlatten.filter { p -> p.alle.any { it.schluessel in k } }; weg = x.flatMap { p -> p.alle.map { it.id } }.toHashSet(); platten = if (x.isEmpty()) allePlatten else allePlatten.filter { it.haupt.id !in weg } }
+    /** Nach einem Abgleich: Hat ein anderes Gerät etwas aus- oder eingeblendet? */
+    @Synchronized fun wegNeu() { if (Stile.weg(Stile.vonHand(App.einst.stilVonHand)) != wegVon) { wegRechnen(); melden() } }
+    fun istWeg(p: Platte) = p.haupt.id in weg
+    fun ausgeblendet(): List<Platte> = allePlatten.filter { istWeg(it) }
+    /** Album aus- oder wieder einblenden: Es fehlt dann in Listen, Vorschlägen, Mixen und beim Mischen; Dateien, Käufe und Playlists bleiben, wie sie sind. */
+    fun ausblenden(p: Platte, an: Boolean) { val e = App.einst; for (k in p.alle.map { it.schluessel }.distinct()) e.stilVonHand = Stile.vonHandSetzen(e.stilVonHand, k, Stile.WEG, if (an && k == p.haupt.schluessel) true else null); App.im { wegNeu() } }
 
     fun angaben(id: String): Angaben? = angabenMap[id] ?: titel[id]?.let { t -> if (t.quelle == Quelle.LOKAL) null else zwilling(t)?.let { angabenMap[it.id] } }
     fun angabenWeg(id: String) { angabenMap.remove(id); titel[id]?.let { zwilling(it) }?.let { angabenMap.remove(it.id) } }
@@ -122,11 +134,11 @@ class Bibliothek(private val ctx: Context, private val db: Datenbank) {
     fun wuerfeln(name: String, l: List<Titel>, s: Stil? = null): List<Titel> { App.analyse.zuerst(l); val j = android.os.SystemClock.elapsedRealtime()
         val m = Passend.werk().wuerfeln(l, Wuerfel.LANG, favoriten.toHashSet(), Becher.kuerzlich(name), if (s?.teile.isNullOrEmpty()) null else { t -> Stile.richtungen(s!!, stilFrage(t)) }, s?.teile?.size ?: 0)
         App.echo("Gewürfelt $name: ${m.titel.size} von ${l.size}, ${m.thema}, Güte ${(m.guete * 100).toInt()}, ${android.os.SystemClock.elapsedRealtime() - j} ms"); return Becher.merken(name, m) }
-    fun platteVon(t: Titel): Platte? = platten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
+    fun platteVon(t: Titel): Platte? = allePlatten.firstOrNull { p -> p.alle.any { it.id == t.albumId } }
     fun finden(ids: List<String>) = ids.mapNotNull { titel[it] }
 
     /** Titel für die gemeinsame Liste; [aus] = ausgeblendete Quellen. */
-    fun sichtbar(aus: Set<Quelle>): List<Titel> = ohneDoppelte(titel.values.filter { it.quelle !in aus && !it.wort })
+    fun sichtbar(aus: Set<Quelle>, auchWeg: Boolean = false): List<Titel> { val w = if (auchWeg) emptySet() else weg; return ohneDoppelte(titel.values.filter { it.quelle !in aus && !it.wort && it.albumId !in w }) }
 
     // ---- Favoriten, Playlists, gemerkte Stellen ----
     fun istFavorit(t: Titel) = favoriten.contains(t.id)

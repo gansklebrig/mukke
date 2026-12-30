@@ -199,6 +199,8 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Ganze Sammlung analysieren:** Auf „Start“ unter den Genres oder in Einstellungen › Hören. Mukke bestimmt für jeden Song Tempo, Tonart, Klangfarbe und Genre und nutzt dafür fast den ganzen Prozessor; oben siehst du die Restzeit. Du kannst dabei Musik hören und Mukke jederzeit schließen, es geht beim nächsten Start weiter. Sind Handy und PC verbunden, bekommt das Handy die Ergebnisse von selbst.
 
+**Alben ausblenden** (Handy und PC): Album gedrückt halten bzw. Rechtsklick › „Album ausblenden“. Es fehlt dann in Alben, Titeln, Vorschlägen, Mixen und beim Mischen, auch beim Mischen von Playlists. Dateien, Käufe und Playlists bleiben unangetastet. Zurück geht es am Handy unter Einstellungen › Bedienung › „Ausgeblendete Alben“, am PC unter Einstellungen › Musikordner.
+
 **Offene Fenster schließen:** Einfach daneben klicken oder Esc drücken. Hast du schon etwas eingetippt, bleibt das Fenster offen.
 
 **Alben finden:** Die Suche über den Alben findet Album, Künstler, Jahr und Genre. Darunter stehen die Genres, die du am meisten hörst; alle anderen findest du unter „Weitere“, dort auch mit Suche. Mit Strg wählst du mehrere. „Mischen“ spielt alles, was gerade zu sehen ist. Daneben stellst du Reihenfolge und Größe der Cover ein, rechts am Rand springst du zu einem Buchstaben.

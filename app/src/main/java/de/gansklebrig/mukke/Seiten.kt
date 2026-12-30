@@ -380,7 +380,7 @@ class StilSeite(a: MainActivity) : Seite(a) {
 /** Von Hand zuordnen; gilt für das ganze Album, egal aus welcher Quelle. */
 fun stilBlatt(a: MainActivity, p: Platte) { val k = p.haupt.schluessel; App.im { val da = a.bib.stile().filterValues { l -> l.any { t -> p.alle.any { it.id == t.albumId } } }.keys; App.oben { val b = Blatt(a, "Genre festlegen", "${p.haupt.name}: Für welche Genre-Knöpfe soll das Album dabei sein?")
     for (x in Stile.ALLE) b.inhalt.addView(schalter(a, x.name, "", x.name in da) { an -> a.e.stilVonHand = Stile.vonHandSetzen(a.e.stilVonHand, k, x.name, an) })
-    if (Stile.vonHand(a.e.stilVonHand)[k] != null) b.zeile(R.drawable.i_neu, "Wieder automatisch zuordnen") { for (x in Stile.ALLE) a.e.stilVonHand = Stile.vonHandSetzen(a.e.stilVonHand, k, x.name, null); a.bib.melden(); a.sp.hinweis("Wird wieder automatisch zugeordnet") }
+    if (Stile.vonHand(a.e.stilVonHand)[k]?.keys?.any { it != Stile.WEG } == true) b.zeile(R.drawable.i_neu, "Wieder automatisch zuordnen") { for (x in Stile.ALLE) a.e.stilVonHand = Stile.vonHandSetzen(a.e.stilVonHand, k, x.name, null); a.bib.melden(); a.sp.hinweis("Wird wieder automatisch zugeordnet") }
     b.zeigen() } } }
 
 fun starte(a: MainActivity, w: String) { if (w.startsWith("liste:")) w.substring(6).toLongOrNull()?.let { a.bib.listeGespielt(it) }
@@ -467,7 +467,7 @@ class PlattenSeite(a: MainActivity, private val titel: String, private val leerT
                 if (p != null) { x.setzen(p); x.setOnClickListener { a.auf(AlbumSeite(a, p)) }; x.setOnLongClickListener { plattenMenue(a, p); true } } }
             return z }
     }
-    override fun bauen(): View = a.senkrecht(kopfzeile(a, titel, true, a.bild(R.drawable.i_play, "$titel abspielen", F.GOLD) { if (l.isNotEmpty()) starte(a, start) else a.sp.hinweis("Hier ist noch nichts drin") })).apply { addView(listenSicht(a).apply { selector = android.graphics.drawable.ColorDrawable(0); addHeaderView(hinweis, null, false); adapter = raster }, lp(VOLL, 0, 1f)) }
+    override fun bauen(): View = a.senkrecht(kopfzeile(a, titel, true, a.bild(R.drawable.i_play, "$titel abspielen", F.GOLD) { if (l.isNotEmpty()) starte(a, start) else a.sp.hinweis("Hier ist noch nichts drin") }.apply { if (start.isEmpty()) visibility = View.GONE })).apply { addView(listenSicht(a).apply { selector = android.graphics.drawable.ColorDrawable(0); addHeaderView(hinweis, null, false); adapter = raster }, lp(VOLL, 0, 1f)) }
     override fun auffrischen() { val n = holen(); if (n != l || hinweis.childCount == 0 && n.isEmpty()) { l = n; hinweis.removeAllViews(); if (n.isEmpty()) hinweis.addView(leer(a, R.drawable.i_herz, "Noch nichts hier", leerText)); raster.notifyDataSetChanged() } }
 }
 
@@ -500,7 +500,7 @@ class AlbumSeite(a: MainActivity, private var p: Platte) : Seite(a), TitelSicht 
     }
     override fun spielerNeu() = liste.notifyDataSetChanged()
     override fun auffrischen() {
-        p = a.bib.platten.firstOrNull { it.haupt.schluessel == p.haupt.schluessel } ?: p
+        p = a.bib.allePlatten.firstOrNull { it.haupt.schluessel == p.haupt.schluessel } ?: p
         val h = a.bib.istHerz(p); herz.setImageResource(if (h) R.drawable.i_herz_voll else R.drawable.i_herz); herz.contentDescription = if (h) "Kein Lieblingsalbum mehr" else "Lieblingsalbum"
         val l = a.bib.titelVon(p); liste.setzen(l); val alleDa = l.isNotEmpty() && l.all { a.bib.istOffline(it) }; val nurHandy = p.quellen == listOf(Quelle.LOKAL)
         lade.visibility = if (nurHandy) View.GONE else View.VISIBLE; val s = App.lader.auftraege.firstOrNull { x -> p.alle.any { it.id == x.album } }; (lade.getChildAt(1) as TextView).text = when { alleDa -> "Offline da"; s?.fehler?.isNotEmpty() == true -> "Nochmal laden"; s != null -> App.lader.stand?.takeIf { it.name == s.name }?.let { "${it.prozent} %" } ?: "wartet"; else -> "Offline" }

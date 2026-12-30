@@ -32,7 +32,7 @@ object Geraete {
     private object Bestand1 : AbBestand {
         private var von: Any? = null; private var nach: Map<String, String> = emptyMap(); private val aboZeit = HashMap<String, Long>()
         override fun titel(id: String) = bib.titel[id]
-        override fun finde(r: LiedRef): String? { if (von !== bib.titel) { von = bib.titel; nach = bib.sichtbar(emptySet()).associate { Pair(it.schluessel, it.id) } }; return nach[r.schluessel] }
+        override fun finde(r: LiedRef): String? { if (von !== bib.titel) { von = bib.titel; nach = bib.sichtbar(emptySet(), true).associate { Pair(it.schluessel, it.id) } }; return nach[r.schluessel] }
         override fun herzen() = App.db.favoritenZeit(); override fun herz(id: String, an: Boolean, zeit: Long) { App.db.favorit(id, an); herzNeu[id] = an }
         override fun alben() = App.db.herzAlbenZeit(); override fun album(schluessel: String, an: Boolean) { App.db.herzAlbum(schluessel, an); albumNeu[schluessel] = an }
         private var herzNeu = LinkedHashMap<String, Boolean>(); private var albumNeu = LinkedHashMap<String, Boolean>()
@@ -50,7 +50,7 @@ object Geraete {
         override fun gehoert() = App.podcasts.gehoert; override fun gehoert(id: String, an: Boolean) = App.podcasts.gehoertFern(id, an)
         override fun stile(): Map<String, Boolean> = Stile.vonHand(e.stilVonHand).flatMap { (a, m) -> m.map { Pair(a + "\t" + it.key, it.value) } }.toMap()
         override fun stil(k: String, an: Boolean?) { e.stilVonHand = Stile.vonHandSetzen(e.stilVonHand, k.substringBefore('\t'), k.substringAfter('\t'), an) }
-        override fun fertig() { if (herzNeu.isNotEmpty() || albumNeu.isNotEmpty()) bib.herzenFern(herzNeu, albumNeu); herzNeu = LinkedHashMap(); albumNeu = LinkedHashMap(); bib.listenLesen(); Widgets.zeichnen(App.ctx) }
+        override fun fertig() { if (herzNeu.isNotEmpty() || albumNeu.isNotEmpty()) bib.herzenFern(herzNeu, albumNeu); herzNeu = LinkedHashMap(); albumNeu = LinkedHashMap(); bib.listenLesen(); bib.wegNeu(); Widgets.zeichnen(App.ctx) }
     }
 
     @Synchronized private fun bereit(): Boolean {
@@ -91,7 +91,7 @@ object Geraete {
     /** Analysen der anderen Geräte übernehmen, eigene abgeben (selten: höchstens alle halbe Stunde nachsehen, alle sechs Stunden schreiben). */
     private fun analysen(o: Ablage) { val j = System.currentTimeMillis(); if (j - analyseZeit < 30 * 60_000) return; analyseZeit = j; val meine = AbAnalyse.datei(e.abGeraet); val fremd = HashMap<String, Angaben>()
         for ((d, f) in o.liste()) { if (!d.startsWith("analyse-") || d == meine || !Regex("[\\w.-]+").matches(d)) continue; val hier = File(kiste, d); if (fassungen[d] != f || !hier.isFile) { hier.writeText(o.lesen(d)); fassungen[d] = f }; for ((k, a) in AbAnalyse.lesen(hier.readText())) if ((fremd[k]?.stand ?: 0) < a.stand) fremd[k] = a }
-        val l = bib.sichtbar(emptySet()); val neu = AbAnalyse.dazu(fremd, l) { bib.angaben(it) }; if (neu.isNotEmpty()) { bib.angabenFern(neu); App.echo("Analysen von anderen Geräten: ${neu.size}") }
+        val l = bib.sichtbar(emptySet(), true); val neu = AbAnalyse.dazu(fremd, l) { bib.angaben(it) }; if (neu.isNotEmpty()) { bib.angabenFern(neu); App.echo("Analysen von anderen Geräten: ${neu.size}") }
         val eigen = AbAnalyse.eigene(l, fremd) { bib.angaben(it) }; val h = File(kiste, meine); if (eigen.isNotEmpty() && eigen.size != analyseZahl && (j - analyseGab > 6 * 3600_000 || !h.isFile)) { val t = AbAnalyse.schreiben(eigen); if (!h.isFile || h.readText() != t) { o.schreiben(meine, t); h.writeText(t) }; analyseZahl = eigen.size; analyseGab = j } }
 
     /** Der Verlauf wurde hier gelöscht: Von den anderen soll das Alte nicht wiederkommen. */

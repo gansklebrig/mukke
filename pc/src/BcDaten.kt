@@ -137,7 +137,7 @@ object Bc {
     // ---- Vorschläge ----
     /** Schlagworte der Sammlung, wichtigste zuerst; Alben, die oft laufen, zählen mehr. Ohne Käufe zählen die Genres der eigenen Dateien. */
     fun geschmack(): List<String> { val lief = HashMap<String, Int>(); for (g in Bib.verlauf.takeLast(3000)) Bib.titel[g.id]?.let { lief.merge(it.albumId, 1, Int::plus) }
-        val a = alben.values.filter { marken(it.id).isNotEmpty() }.map { Pair(marken(it.id), 1 + minOf(20, lief[it.id] ?: 0) * 0.15) }; val d = Bib.alben.filter { it.haupt.quelle == Quelle.LOKAL && it.genre.isNotEmpty() && it.alle.none { x -> x.quelle == Quelle.BANDCAMP } }.map { Pair(listOf(it.genre), 0.7 + minOf(20, lief[it.haupt.id] ?: 0) * 0.1) }; return bcGeschmack(a + d) }
+        val a = alben.values.filter { it.id !in Bib.weg && marken(it.id).isNotEmpty() }.map { Pair(marken(it.id), 1 + minOf(20, lief[it.id] ?: 0) * 0.15) }; val d = Bib.alben.filter { it.haupt.quelle == Quelle.LOKAL && it.genre.isNotEmpty() && it.alle.none { x -> x.quelle == Quelle.BANDCAMP } }.map { Pair(listOf(it.genre), 0.7 + minOf(20, lief[it.haupt.id] ?: 0) * 0.1) }; return bcGeschmack(a + d) }
     /** Ein eigenes Album, zu dem ein Fund mit diesem Schlagwort passt; [n] wechselt durch. */
     fun beispiel(wort: String, n: Int): Album? { val k = bcMarke(wort); val l = alben.values.filter { a -> marken(a.id).any { bcMarke(it) == k } }.sortedByDescending { it.hinzu }; return if (l.isEmpty()) null else l[Math.floorMod(n, l.size)] }
 

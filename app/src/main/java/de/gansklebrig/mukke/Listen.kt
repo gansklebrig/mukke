@@ -37,7 +37,11 @@ fun plattenMenue(a: MainActivity, p: Platte) { val b = Blatt(a, p.haupt.name, p.
     b.zeile(R.drawable.i_wuerfel, "Genre festlegen", "für „Nach Genre mischen“") { stilBlatt(a, p) }
     b.zeile(R.drawable.i_blende, "Eine Stunde dazu", "passende Titel aus deiner Sammlung") { spielePlatte(a, p) { stundeBlatt(a, p.haupt.name, it) } }
     p.alle.firstOrNull { it.quelle == Quelle.LOKAL }?.let { x -> b.zeile(R.drawable.i_buch, "Als Hörbuch führen", "steht dann nicht mehr bei der Musik") { if (a.oben().let { it is AlbumSeite && it.zeigt(p) }) a.zurueck(); alsBuch(a, a.bib.titelVon(x), p.haupt.name) } }
+    val aus = a.bib.istWeg(p); b.zeile(if (aus) R.drawable.i_plus else R.drawable.i_zu, if (aus) "Wieder einblenden" else "Album ausblenden", if (aus) "" else "kommt nirgends mehr von allein, auch nicht beim Mischen") { albumAusblenden(a, p, !aus) }
     p.alle.firstOrNull { it.seite.startsWith("http") }?.let { x -> b.zeile(R.drawable.i_teilen, "Bandcamp-Link teilen") { teilen(a, x.name, x.seite) } }; b.zeigen() }
+/** Mit Rückgängig. Was davon noch in der Warteschlange steht, geht mit hinaus. */
+fun albumAusblenden(a: MainActivity, p: Platte, an: Boolean) { a.bib.ausblenden(p, an); if (an) { a.sp.ohneAlbum(p.alle.mapTo(HashSet()) { it.id }); if (a.oben().let { it is AlbumSeite && it.zeigt(p) }) a.zurueck() }
+    a.sp.hinweis(if (an) "„${p.haupt.name}“ ist ausgeblendet" else "„${p.haupt.name}“ ist wieder da") { a.bib.ausblenden(p, !an) } }
 /** Titel ausdrücklich analysieren lassen. Was nicht auf dem Handy liegt, holt Mukke dafür im WLAN, mit dem Schalter auch mobil. */
 fun anhoeren(a: MainActivity, l: List<Titel>) { val n = App.analyse.wuenschen(l)
     a.sp.hinweis(if (n == 0) "Die kennt Mukke schon alle" else "$n Titel werden analysiert" + if (l.any { !a.bib.istOffline(it) } && !App.analyse.darfHolen()) (if (App.einst.analyseMobil) ", sobald wieder Netz da ist" else ", sobald WLAN da ist") else "") }
@@ -64,7 +68,7 @@ fun listenMenue(a: MainActivity, p: Playliste) { val l = a.bib.finden(p.titel); 
     if (p.herkunft == "eigen") b.zeile(R.drawable.i_eimer, "Playlist löschen", "die Titel bleiben") { a.bib.listeWeg(p); if (a.oben() is TitelSeite) a.zurueck(); a.sp.hinweis("„${p.name}“ gelöscht") { a.bib.listeNeu(p.name, p.titel) } }; b.zeigen() }
 private fun m3u(a: MainActivity, n: String, l: List<Titel>) = M3u.schreiben(n, l.map { t -> M3u.Eintrag(a.bib.offlineDatei(t)?.path ?: a.bib.zwilling(t)?.pfad ?: "${sauberName(t.kuenstler)} - ${sauberName(t.name)}.mp3", t.kuenstler, t.name, (t.dauerMs / 1000).toInt()) })
 
-private fun zuordnen(a: MainActivity, e: List<M3u.Eintrag>): List<String> { val l = a.bib.sichtbar(emptySet()); val s = l.associateBy { it.schluessel }; val n = l.groupBy { normTitel(it.name) }; return e.mapNotNull { M3u.finden(it, s, n)?.id } }
+private fun zuordnen(a: MainActivity, e: List<M3u.Eintrag>): List<String> { val l = a.bib.sichtbar(emptySet(), true); val s = l.associateBy { it.schluessel }; val n = l.groupBy { normTitel(it.name) }; return e.mapNotNull { M3u.finden(it, s, n)?.id } }
 
 // ------------------------------------------------------------------ Listen
 class ListenSeite(a: MainActivity) : Seite(a) {
@@ -101,7 +105,7 @@ fun vomZynthian(a: MainActivity) { a.sp.hinweis("Sucht den Zynthian …"); App.i
 private fun holeVomZynthian(a: MainActivity, z: Zynthian, p: Zynthian.Liste) { a.sp.hinweis("„${p.name}“ wird geholt"); App.lang { try {
     val t = z.titel(p.ids); val o = java.io.File(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC), "Mukke/Zynthian"), sauberName(p.name)); val neu = ArrayList<String>()
     fun ids() = zuordnen(a, t.map { M3u.Eintrag(it.datei, it.kuenstler, it.name, it.dauerS) })
-    val l = a.bib.sichtbar(emptySet()); val s = l.associateBy { it.schluessel }; val n = l.groupBy { normTitel(it.name) }
+    val l = a.bib.sichtbar(emptySet(), true); val s = l.associateBy { it.schluessel }; val n = l.groupBy { normTitel(it.name) }
     for (x in t) if (M3u.finden(M3u.Eintrag("", x.kuenstler, x.name, x.dauerS), s, n) == null && x.datei.isNotEmpty()) { o.mkdirs(); val f = java.io.File(o, sauberName(x.datei.substringBeforeLast('.'), 140) + "." + sichereEndung(x.datei.substringAfterLast('.'))); if (!f.isFile || f.length() != x.groesse) { f.delete(); Netz.laden(z.datei(x.id), f) }; neu += f.path }
     if (neu.isNotEmpty()) { val w = java.util.concurrent.CountDownLatch(neu.size); android.media.MediaScannerConnection.scanFile(a, neu.toTypedArray(), null) { _, _ -> w.countDown() }; w.await(60, java.util.concurrent.TimeUnit.SECONDS); a.bib.lokalLesen() }
     val x = ids(); a.bib.listeNeu(p.name, x); App.oben { a.sp.hinweis("„${p.name}“: ${x.size} von ${t.size} Titeln, ${neu.size} neu geladen") } } catch (e: Exception) { App.oben { a.sp.hinweis(e.message ?: "Ging nicht") } } } }
@@ -181,6 +185,7 @@ class EinstellungenSeite(a: MainActivity) : Seite(a) {
             x.addView(zeile(0, "Cover doppelt tippen", name(g, e.tippDoppelt)) { wahl("Cover doppelt tippen", "", g, e.tippDoppelt) { e.tippDoppelt = it } }); x.addView(zeile(0, "Cover gedrückt halten", name(g, e.tippLang)) { wahl("Cover gedrückt halten", "", g, e.tippLang) { e.tippLang = it } }); x.addView(zeile(0, "Eigene Taste im Widget", name(Widgets.TASTEN, e.widgetTaste)) { wahl("Eigene Taste im Widget", "Die Taste links neben „Zurück“.", Widgets.TASTEN, e.widgetTaste) { e.widgetTaste = it; Widgets.zeichnen(a, true) } })
             x.addView(schalter(a, "Eigener Player in der Handy-Leiste", "größere Tasten in Schwarz-Gold. Aus: der Player von Android, dort lässt sich der Balken ziehen", e.leisteEigen) { e.leisteEigen = it; a.sp.melden() })
             x.addView(zeile(0, "Startseite ordnen", "Reihen verschieben oder ausblenden") { a.auf(StartOrdnenSeite(a)) })
+            x.addView(zeile(0, "Ausgeblendete Alben", if (a.bib.weg.isEmpty()) "im Menü eines Albums: „Album ausblenden“" else albenText(a.bib.ausgeblendet().size)) { a.auf(PlattenSeite(a, "Ausgeblendete Alben", "Im Menü eines Albums steht „Album ausblenden“. Zurück holst du es hier: gedrückt halten.", "") { a.bib.ausgeblendet() }) })
             x.addView(zeile(0, "Durchsichtigkeit der Widgets", "Fläche und Rahmen einzeln") { widgetBlatt(a) })
             x.addView(zeile(0, "Widget auf den Startbildschirm legen") { widgetLegen(a) })
             x.addView(a.text("Wischen auf dem Cover oder der unteren Leiste wechselt den Titel. Regler: doppelt tippen = Grundwert. Quellen auf „Start“ gedrückt halten = neu abgleichen. In „Musik“ eine Quelle gedrückt halten = nur diese.", 13f, F.MATT).apply { setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(16)); setLineSpacing(0f, 1.2f) }) }
@@ -242,7 +247,7 @@ object Sicherung {
     private fun objekte(x: JSONArray?) = (0 until (x?.length() ?: 0)).mapNotNull { x!!.optJSONObject(it) }
     private fun texte(x: JSONArray?) = (0 until (x?.length() ?: 0)).map { x!!.optString(it) }.filter { it.isNotEmpty() }
     /** Fehlt etwas oder ist ein Eintrag kaputt, kommt der Rest trotzdem zurück. */
-    fun lesen(s: String): String { val j = JSONObject(s); require(j.has("mukke")); val b = App.bib; b.laden(); val l = b.sichtbar(emptySet()); val nach = l.associateBy { it.schluessel }; val name = l.groupBy { normTitel(it.name) }
+    fun lesen(s: String): String { val j = JSONObject(s); require(j.has("mukke")); val b = App.bib; b.laden(); val l = b.sichtbar(emptySet(), true); val nach = l.associateBy { it.schluessel }; val name = l.groupBy { normTitel(it.name) }
         fun finde(k: String, n: String, sek: Int) = M3u.finden(M3u.Eintrag("", k, n, sek), nach, name)?.id
         // Bandcamp, Server und Podcasts dürfen noch fehlen: Auf einem neuen Handy kommen sie erst mit dem Abgleich dazu
         fun ids(x: JSONArray?) = objekte(x).mapNotNull { o -> val id = o.optString("id"); val fest = Sicherungsregeln.bleibtGleich(id); val da = b.titel[id]; if (da != null && (fest || da.name == o.optString("n"))) id else finde(o.optString("k"), o.optString("n"), o.optInt("s")) ?: id.takeIf { fest } }

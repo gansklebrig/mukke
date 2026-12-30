@@ -49,7 +49,7 @@ class Spieler(private val ctx: Context) {
     val positionMs: Long get() = if (spur == null || laedt) wartetPos else motor.positionMs
 
     // ---- Bedienen ----
-    fun spiele(liste: List<Titel>, start: Int = 0, zufall: Boolean = false) {
+    fun spiele(alle: List<Titel>, start: Int = 0, zufall: Boolean = false) { val liste = if (zufall) Stile.ohneWeg(alle, App.bib.weg) else alle
         if (liste.isEmpty()) { hinweis("Hier ist noch nichts drin"); return }
         // Doppeltipp: dasselbe nochmal innerhalb eines Augenblicks ist nie gemeint
         val jetzt = android.os.SystemClock.elapsedRealtime(); val was = "${liste.size}|${liste[start.coerceIn(liste.indices)].id}|$zufall"; if (was == startWas && jetzt - startZeit < 700) return; startWas = was; startZeit = jetzt
@@ -142,6 +142,8 @@ class Spieler(private val ctx: Context) {
     fun wiederholen() { if (imBuch()) return; schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; e.wiederholung = schlange.wiederholung.name; naechstesNeu(); melden() }
     private var dazuWas = ""; private var dazuZeit = 0L
     private fun doppelt(l: List<Titel>): Boolean { val j = android.os.SystemClock.elapsedRealtime(); val w = l.joinToString("|") { it.id }; val d = w == dazuWas && j - dazuZeit < 700; dazuWas = w; dazuZeit = j; return d || l.isEmpty() }
+    /** Ein Album wurde ausgeblendet: Was davon noch kommt, fliegt aus der Warteschlange. Das Laufende darf zu Ende spielen. */
+    fun ohneAlbum(ids: Set<String>) { val i = schlange.titel.indices.filter { it > schlange.stelle && schlange.titel[it].albumId in ids }; if (i.isEmpty()) return; for (x in i.reversed()) schlange.entfernen(x); naechstesNeu(); melden() }
     fun alsNaechstes(l: List<Titel>) { if (doppelt(l)) return; handarbeit = true; val leer = schlange.jetzt == null; schlange.alsNaechstes(l); naechstesNeu(); if (leer) starten(null, true) else hinweis(if (l.size == 1) "Kommt als Nächstes" else "${l.size} Titel kommen als Nächstes"); melden() }
     /** Einmal Schlaf-Mix, bleibt es leise, bis bewusst etwas anderes gestartet wird – auch wenn dahinter noch Lautes in der Schlange steht. */
     private fun nachtSetzen(an: Boolean) { if (e.nacht != an) App.echo("Nacht $an"); e.nacht = an; motor.nacht.an = an; if (an) hinweis("Schlaf-Mix: bleibt durchgehend leise") }

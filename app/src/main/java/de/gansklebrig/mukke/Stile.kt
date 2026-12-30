@@ -100,7 +100,7 @@ object Stile {
         for (s in ALLE) if (passtZu(s, m, f)) o += s.name
         if (hat(m, PSY) && f.angaben != null) { val t = psyTempo(f.angaben); if (t >= 190f) { o += "Psycore"; o -= "Trance"; o -= "Darkpsy" } else if (t >= 170f && "Psycore" !in o) { o += "Hi-Tech"; o -= "Trance"; o -= "Darkpsy" } }
         if (Regex("(?i)[(\\[ -]instrumental\\b").containsMatchIn(f.name)) o += "Instrumentals"
-        for ((s, an) in vonHand) if (an) o += s else o -= s
+        for ((s, an) in vonHand) if (s == WEG) continue else if (an) o += s else o -= s
         return o
     }
 
@@ -115,6 +115,13 @@ object Stile {
     /** Nutzung als Zeilen „Name, Tab, Zahl“. Beim Zählen verblasst Altes langsam, damit die Reihenfolge dem Geschmack folgt. */
     fun nutzung(s: String): Map<String, Int> = s.split('\n').mapNotNull { z -> z.substringBefore('\t', "").takeIf { it.isNotEmpty() }?.let { Pair(it, z.substringAfter('\t').toIntOrNull() ?: 0) } }.toMap()
     fun gezaehlt(s: String, name: String): String { val m = LinkedHashMap(nutzung(s)); for (k in m.keys.toList()) m[k] = m[k]!! * 97 / 100; m[name] = (m[name] ?: 0) + 100; return m.filterValues { it > 0 }.entries.joinToString("\n") { "${it.key}\t${it.value}" } }
+
+    /** Kein Genre, sondern: Dieses Album will ich nicht mehr hören. Steht bei den Zuordnungen von Hand und reist darum mit dem Abgleich. */
+    const val WEG = "Ausgeblendet"
+    /** Schlüssel der ausgeblendeten Alben. */
+    fun weg(vonHand: Map<String, Map<String, Boolean>>): Set<String> = vonHand.filterValues { it[WEG] == true }.keys
+    /** Fürs Mischen: ohne Ausgeblendetes. Wer genau ein ausgeblendetes Album mischt, bekommt es trotzdem. */
+    fun ohneWeg(l: List<Titel>, weg: Set<String>): List<Titel> = if (weg.isEmpty()) l else l.filter { it.albumId !in weg }.ifEmpty { l }
 
     // von Hand: „Album-Schlüssel, Tab, Stil, Tab, 1/0“
     fun vonHand(s: String): Map<String, Map<String, Boolean>> { val m = HashMap<String, HashMap<String, Boolean>>(); for (z in s.split('\n')) { val t = z.split('\t'); if (t.size == 3) m.getOrPut(t[0]) { HashMap() }[t[1]] = t[2] == "1" }; return m }

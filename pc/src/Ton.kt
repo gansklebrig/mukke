@@ -115,7 +115,7 @@ object Spieler {
         javax.swing.Timer(250) { takt() }.start() }
     fun sichern() { Einst.setzen("schlange", schlange.titel.take(3000).joinToString("\n") { it.id }); Einst.setzen("schlangeStelle", schlange.stelle.coerceAtLeast(0)); Einst.setzen("schlangeMs", positionMs.toInt()); titel?.let { merke(it) } }
 
-    fun spiele(l: List<Titel>, i: Int = 0, mischen: Boolean = false) { if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; nachtSetzen(Nacht.ist(l)); val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); pech = 0; starten(null, true) }
+    fun spiele(alle: List<Titel>, i: Int = 0, mischen: Boolean = false) { val l = if (mischen) Stile.ohneWeg(alle, Bib.weg) else alle; if (l.isEmpty()) return; if (Bc.aufloesen(l) { n -> spiele(n, n.indexOfFirst { it.id == l.getOrNull(i)?.id }.coerceAtLeast(0), mischen) }) return; nachtSetzen(Nacht.ist(l)); val start = if (mischen) (l.indices).random() else i; schlange.setzen(l, start, mischen); pech = 0; starten(null, true) }
     /** Läuft ein Schlaf-Mix? Dann bleibt es leise, bis bewusst etwas anderes gestartet wird. */
     val nacht get() = motor.nacht.an
     private fun nachtSetzen(an: Boolean) { if (an && !nacht) hinweis("Schlaf-Mix: bleibt durchgehend leise", null); motor.nacht.an = an; Einst.setzen("nacht", an) }
@@ -134,6 +134,8 @@ object Spieler {
     fun wiederholen() { schlange.wiederholung = Wiederholung.entries[(schlange.wiederholung.ordinal + 1) % 3]; neuPlanen(); melden() }
     /** Direkt nach dem laufenden Titel oder ganz hinten. */
     fun dazu(l: List<Titel>, gleich: Boolean) { if (l.isEmpty() || Bc.aufloesen(l) { dazu(it, gleich) }) return; if (titel == null) { spiele(l); return }; if (gleich) schlange.alsNaechstes(l) else schlange.ansEnde(l); neuPlanen(); melden() }
+    /** Ein Album wurde ausgeblendet: Was davon noch kommt, fliegt hinaus. Das Laufende darf zu Ende spielen. */
+    fun ohneAlbum(ids: Set<String>) { val i = schlange.titel.indices.filter { it > schlange.stelle && schlange.titel[it].albumId in ids }; if (i.isEmpty()) return; for (x in i.reversed()) schlange.entfernen(x); neuPlanen(); melden() }
     fun entfernen(i: Int) { if (i == schlange.stelle) return; schlange.entfernen(i); neuPlanen(); melden() }
     fun verschieben(von: Int, nach: Int) { schlange.verschieben(von, nach); neuPlanen(); melden() }
     fun neuPlanen() { if (!motor.inBlende) { naechste = null; naechsteId = ""; motor.vormerken(null, null) } }
