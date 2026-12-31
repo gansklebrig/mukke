@@ -14,8 +14,8 @@ class Wurf(val titel: List<Titel>, val thema: String, val guete: Float)
  * um jeden sammelt sich, was ähnlich klingt (Klangfarbe, Tempo, Lautheit, Tonart, Schlagworte). Die Versuche werden bewertet, einer der
  * besten gewinnt. Lieber ein kürzerer Mix als einer mit Fremdkörpern. Ohne Android, darum testbar.
  */
-class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, private val markenNaehe: (Titel, Titel) -> Float, private val mass: Klangfarbe.Mass, private val teil: ((Titel) -> List<Int>)? = null, private val teile: Int = 0, /** Einschlafen: Da sind lange Stücke gerade recht. */ langes: Boolean = false) {
-    private class P(val t: Titel, val a: Angaben?, val ort: FloatArray?, val wer: String)
+class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, private val markenNaehe: (Titel, Titel) -> Float, private val mass: Klangfarbe.Mass, private val teil: ((Titel) -> List<Int>)? = null, private val teile: Int = 0, /** Einschlafen: Da sind lange Stücke gerade recht. */ langes: Boolean = false, /** Siehe [Stile.lager]. */ private val lager: (Titel) -> Int = { 0 }) {
+    private inner class P(val t: Titel, val a: Angaben?, val ort: FloatArray?, val wer: String) { val lager by lazy(LazyThreadSafetyMode.NONE) { lager(t) } }
     private val p: List<P>
 
     init {
@@ -39,6 +39,7 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
         // Ein Fremdkörper bleibt einer, auch wenn Tempo, Lautheit und Tonart passen
         if (x.ort != null && y.ort != null) w *= min(1f, 0.6f + 1.6f * Klangfarbe.naehe(x.ort, y.ort))
         val r = Klangfarbe.rauteil(a?.klang); val q = Klangfarbe.rauteil(b?.klang); if (r >= 0 && q >= 0) w *= 1f - 0.6f * min(1f, abs(r - q) / 50f)
+        if (x.lager * y.lager < 0) w *= 0.5f          // Hartes neben Weichem, egal wie gut die Zahlen passen
         return w }
 
     /**
@@ -63,14 +64,14 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
         val nah = FloatArray(l.size) { if (l[it] === kern) 2f else paar(kern, l[it]) }; val mitte = nah.indices.sortedByDescending { nah[it] }.take(7).map { l[it] }
         val wert = FloatArray(l.size) { i -> val x = l[i]; if (x === kern) 9f else { var s = 0f; for (k in mitte) if (k !== x) s += paar(k, x); 0.4f * nah[i] + 0.6f * s / (if (x in mitte) mitte.size - 1 else mitte.size) } }
         val rang = FloatArray(l.size) { wert[it] + w.nextFloat() * 0.05f + (if (l[it].t.id in herzen) 0.025f else 0f) - (if (l[it].t.id in kuerzlich) 0.08f else 0f) }; val folge = l.indices.sortedByDescending { rang[it] }
-        val vorn = folge.drop(1).take(10).map { wert[it] }.sorted(); val latte = (if (vorn.isEmpty()) 0f else vorn[vorn.size / 2]) - 0.2f
+        val vorn = folge.drop(1).take(10).map { wert[it] }.sorted(); val latte = (if (vorn.isEmpty()) 0f else vorn[vorn.size / 2]) - (if (teil != null) 0.3f else 0.2f)
         val o = ArrayList<P>(); val lieder = HashSet<String>()
         fun nehmen(jeK: Int, jeA: Int, streng: Boolean, platz: (P) -> Boolean) { val k = HashMap<String, Int>(); val a = HashMap<String, Int>(); for (x in o) { k.merge(x.wer, 1, Int::plus); a.merge(x.t.albumId, 1, Int::plus) }
             for (i in folge) { if (o.size >= ziel) return; val x = l[i]; if (x.t.schluessel in lieder || x.wer.isNotEmpty() && (k[x.wer] ?: 0) >= jeK || (a[x.t.albumId] ?: 0) >= jeA || streng && wert[i] < latte || !platz(x)) continue
                 o += x; lieder += x.t.schluessel; k.merge(x.wer, 1, Int::plus); a.merge(x.t.albumId, 1, Int::plus) } }
         if (teil != null && teile > 0) { // mehrere Richtungen: von jeder etwa gleich viel, aber jeweils das, was zur Stimmung passt
             val je = IntArray(teile + 1); var deckel = max(1, (ziel + teile - 1) / teile)
-            while (deckel <= ziel) { val war = o.size; nehmen(max(2, ziel / 8), 2 + deckel / 8, false) { x -> val r = teil.invoke(x.t).minByOrNull { je[it] } ?: teile; if (je[r] < deckel) { je[r]++; true } else false }; if (o.size >= ziel) break; deckel = if (o.size == war) deckel * 2 else deckel + 1 }
+            while (deckel <= ziel) { val war = o.size; nehmen(max(2, ziel / 8), 2 + deckel / 8, true) { x -> val r = teil.invoke(x.t).minByOrNull { je[it] } ?: teile; if (je[r] < deckel) { je[r]++; true } else false }; if (o.size >= ziel) break; deckel = if (o.size == war) deckel * 2 else deckel + 1 }
             if (o.size < min(ziel, 12)) nehmen(99, 99, false) { true }
             return o }
         nehmen(max(2, ziel / 10), 2, true) { true }; if (o.size < ziel * 2 / 3) nehmen(max(3, ziel / 5), 4, true) { true }; if (o.size < min(ziel, 12)) nehmen(99, 99, false) { true }

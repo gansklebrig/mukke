@@ -51,6 +51,17 @@ class WuerfelTest {
         // und in einem Mix aus Ruhigem hat es nichts verloren, auch ohne Schlagworte
         val l = (0..23).map { Titel("h$it", Quelle.LOKAL, "L$it", "K$it", "A$it", "A$it", 1, 240_000, "") } + (0..5).map { Titel("m$it", Quelle.LOKAL, "M$it", "Q$it", "B$it", "B$it", 1, 240_000, "") }; val an = l.withIndex().associate { (i, t) -> t.id to (if (t.id[0] == 'h') h[i % 6] else halb.copy(bpm = 90f)) }
         for (saat in 1L..12L) { val w = Wuerfel(l, { an[it] }, { _, _ -> -1f }, Klangfarbe.Mass(emptyList())).werfen(20, java.util.Random(saat)); val n = w.titel.count { it.id[0] == 'm' }; assertTrue("Saat $saat: $n von ${w.titel.size}", n == 0 || n == w.titel.size) } }
+    /** Dasselbe gilt für jedes Genre, nicht nur für den Balkon. */
+    @Test fun laermVerfehltAlleSanftenGenres() { val m = hoeren(metal(1)); val h = hoeren(stueck("hiphop", 1)); fun auf(w: String, a: Angaben?) = Stile.zuordnen(StilFrage(listOf(w), "", a))
+        for ((w, s) in listOf("Downtempo" to "Flow", "Dub" to "Flow", "Lo-Fi" to "Lo-Fi", "Hip-Hop" to "Hip-Hop", "Hip-Hop" to "Flow", "Piano" to "Instrumentals", "Chillout" to "Balcony Vibes")) { assertTrue("$w $s", s !in auf(w, m)); assertTrue("$w $s", s in auf(w, h)) }
+        assertTrue("Lautes darf laut sein", "Tekk" in auf("Hardtek", m.copy(bpm = 170f)) && "Bands" in auf("Metal", m) && "Psycore" in auf("Psycore", m.copy(bpm = 200f)))
+        val l = (0..29).map { Titel("a$it", Quelle.LOKAL, "L$it", "K$it", "A$it", "A$it", 1, 240_000, "Ambient") }; val b = Genres.rechnen(l, { listOf(it.genre) }, { if (it.endsWith("7")) m else h }); assertEquals(27, b.titel["Ambient"]!!.size)
+        // alte Messung: Verdächtiges wird auch gestreamt nachgemessen, der Rest nicht
+        fun alt(a: Angaben) = a.copy(stand = 3, klang = a.klang.copyOf(16))
+        assertTrue(veraltet(alt(m)) && Stile.rau(alt(m))); for (a in listOf("hiphop", "techno", "psy", "flaeche")) for (v in 0..2) assertTrue("$a $v", !veraltet(alt(hoeren(stueck(a, v))))); assertTrue(!veraltet(m)) }
+    /** Hart und weich mit denselben Zahlen: Dann entscheiden die Schlagworte. */
+    @Test fun hartUndWeichGetrennt() { val h = hoeren(stueck("hiphop", 1)).copy(bpm = 88f); val l = (0..39).map { Titel("w$it", Quelle.LOKAL, "L$it", "K$it", "A$it", "A$it", 1, 240_000, "Trip Hop") } + (0..39).map { Titel("h$it", Quelle.LOKAL, "M$it", "Q$it", "B$it", "B$it", 1, 240_000, "Neurofunk") }; val a = Aehnlich(l, { listOf(it.genre) }, { h })
+        for (s in 1L..10L) { val o = a.wuerfeln(l, 20, w = java.util.Random(s)).titel; val n = o.count { it.id[0] == 'w' }; assertTrue("$n von ${o.size}", n == 0 || n == o.size) } }
     /** Ein treibendes Stück mit ruhigem Anfang, langem Break genau in der Mitte und ruhigem Schluss klingt in den Angaben trotzdem treibend. */
     @Test fun breakInDerMitteTaeuschtNicht() { val psy = stueck("psy", 1); val ruhe = stueck("flaeche", 1).also { for (i in it.indices) it[i] *= 0.4f }; val teile = listOf(ruhe, ruhe, psy, psy, psy, ruhe, ruhe, ruhe, psy, psy, psy, psy, ruhe); val a = hoeren(FloatArray(teile.sumOf { it.size }).also { o -> var i = 0; for (x in teile) { x.copyInto(o, i); i += x.size } })
         val m = Klangfarbe.Mass(emptyList()); fun weit(b: Angaben) = Klangfarbe.abstand(m.ort(a.klang)!!, m.ort(b.klang)!!)

@@ -60,8 +60,13 @@ object Stile {
 
     /** Verzerrte Gitarren und Lärm. Steht so etwas am Album, kommt es nie auf den Balkon, auch wenn „ambient“ oder „experimental“ danebensteht. */
     private val LAERM = w("metal,punk,noise,noisecore,grindcore,screamo,sludge,doom,crust,powerviolence,blackgaze,mathcore,deathcore,metalcore,emoviolence,skramz,hardcore punk,noise rock,harsh noise,power electronics,post metal,stoner rock")
-    /** Zu viel davon verzerrt und lärmend für etwas Gemütliches? Noch nicht Gemessenes gilt als unverdächtig. */
-    fun rau(a: Angaben?): Boolean = Klangfarbe.rauteil(a?.klang) >= 12
+    /** Zu viel davon verzerrt und lärmend für etwas Gemütliches? Noch nicht Gemessenes zählt nur, wenn es schon in den alten Zahlen nach Lärm aussieht. */
+    fun rau(a: Angaben?): Boolean = a != null && (Klangfarbe.rauteil(a.klang) >= 12 || Klangfarbe.verdacht(a))
+    /** Überwiegend Lärm, da hilft auch kein „Hip-Hop“ am Album. */
+    private fun laerm(a: Angaben?) = Klangfarbe.rauteil(a?.klang) >= 40
+    private val GEMUETLICH = w("ambient,chill,chillout,downtempo,lounge,lofi,chillhop,jazzhop,trip hop,jazz,nu jazz,bossa nova,acoustic,folk,new age,neoclassical,classical,piano,handpan,meditation,balearic,organic house,deep house,psybient,psychill,r and b,soul,neo soul,reggae,dub,world,world music")
+    /** Verspricht der Knopf [wort] etwas Sanftes und das Lied ist keins? Gilt für alle Genre-Knöpfe, auch die aus Schlagworten. */
+    fun verfehlt(wort: String, a: Angaben?): Boolean = rau(a) && hat(listOf(marke(wort)), GEMUETLICH) && !hat(listOf(marke(wort)), LAERM)
     private val HART = PSYCORE + HITECH + DARKPSY + PSY + w("trance,tekk,hardtek,tek,tekno,freetekno,tribe,tribecore,raggatek,acidcore,mentalcore,hard techno,schranz,hardcore,gabber,gabba,frenchcore,speedcore,breakcore,terrorcore,neurofunk,uptempo,industrial techno,industrial metal") + LAERM
     private val WEICH = w("r and b,soul,neo soul,hip hop,lofi,chillhop,jazzhop,trip hop,chill,chillout,downtempo,lounge,jazz,nu jazz,bossa nova,acoustic,folk,singer songwriter,ambient,new age,neoclassical,classical,piano,handpan,meditation,sleep,balearic,sunset,reggae,balcony vibes,pop,indie,organic house,deep house,psybient,psychill")
     /** Grobe Richtung: 1 = hart und schnell, -1 = weich und ruhig, 0 = beides oder nichts davon. Was hart ist, passt nie zu etwas Weichem. */
@@ -69,8 +74,8 @@ object Stile {
 
     private val FLOW = listOf(
         Stil("Breakbeat", w("breakbeat,breaks,breakcore,big beat,nu skool breaks,jungle,uk garage")), Stil("Drum and Bass", w("drum and bass,drum n bass,drum bass,dnb,d and b,neurofunk,liquid funk,jungle,halftime,liquid")),
-        Stil("Dubstep", w("dubstep,riddim,bass music,brostep,post dubstep,140,deep dubstep")), Stil("Dub", w("dub,dub techno,roots dub,steppa,steppers,dubwise,psydub,reggae dub")),
-        Stil("Downtempo", w("downtempo,down tempo,trip hop,triphop,chillout,psybient,slow techno,glitch hop")), Stil("Hip-Hop", HIPHOP))
+        Stil("Dubstep", w("dubstep,riddim,bass music,brostep,post dubstep,140,deep dubstep")), Stil("Dub", w("dub,dub techno,roots dub,steppa,steppers,dubwise,psydub,reggae dub"), LAERM) { f -> !rau(f.angaben) },
+        Stil("Downtempo", w("downtempo,down tempo,trip hop,triphop,chillout,psybient,slow techno,glitch hop"), LAERM) { f -> !rau(f.angaben) }, Stil("Hip-Hop", HIPHOP, LAERM) { f -> !laerm(f.angaben) })
 
     val ALLE = listOf(
         Stil("Flow", FLOW.flatMap { it.worte }, teile = FLOW),
@@ -81,11 +86,11 @@ object Stile {
         Stil("Psycore", PSYCORE),
         Stil("Hi-Tech", HITECH, PSYCORE),
         Stil("Trance", w("trance,goa,goa trance,psytrance,psy trance,progressive trance,progressive psytrance,psychedelic trance,uplifting trance,acid trance,zenonesque,full on"), PSYCORE + HITECH + DARKPSY) { f -> psyTempo(f.angaben).let { it <= 0f || it < 168f } },
-        Stil("Hip-Hop", HIPHOP, LOFI),
+        Stil("Hip-Hop", HIPHOP, LOFI + LAERM) { f -> !laerm(f.angaben) },
         Stil("Lo-Fi", LOFI, LAERM) { f -> !rau(f.angaben) },
         Stil("Bands", w("rock,indie,indie rock,alternative,alternative rock,metal,punk,punk rock,post rock,post punk,stoner,stoner rock,doom,psychedelic rock,krautrock,garage rock,funk,soul,blues,folk,folk rock,ska,reggae,grunge,hardcore punk,math rock,prog,progressive rock,liedermacher,singer songwriter,jazz,brass,balkan,live band,band"),
             w("techno,trance,psytrance,electronic music,edm,drum and bass,dubstep,lofi,lo fi,future funk,liquid funk")),
-        Stil("Instrumentals", w("instrumental,instrumentals,instrumental hip hop,post rock,neoclassical,neo classical,modern classical,classical,klassik,piano,solo piano,handpan,hang,hang drum,didgeridoo,acoustic guitar,fingerstyle,cello,score,soundtrack,beats"), w("rap,vocal,vocals,singer songwriter")),
+        Stil("Instrumentals", w("instrumental,instrumentals,instrumental hip hop,post rock,neoclassical,neo classical,modern classical,classical,klassik,piano,solo piano,handpan,hang,hang drum,didgeridoo,acoustic guitar,fingerstyle,cello,score,soundtrack,beats"), w("rap,vocal,vocals,singer songwriter") + LAERM) { f -> !laerm(f.angaben) },
         Stil("Balcony Vibes", w("downtempo,down tempo,chill,chillout,chill out,chillhop,balearic,lounge,organic house,deep house,melodic house,trip hop,nu jazz,jazzhop,reggae,dub,psydub,psybient,world,world music,afro house,afrobeat,cumbia,electro swing,bossa nova,soul,sunset,summer,tropical,funk"),
             w("hardcore,darkpsy,psycore,techno,drone,dark ambient,horror,industrial") + LAERM) { f -> val a = f.angaben; a == null || !rau(a) && (a.bpm <= 0f || a.bpm in 66f..126f) },
     )
@@ -94,7 +99,7 @@ object Stile {
 
     /** Steht dieses Schlagwort für den Stil? */
     fun gehoert(wort: String, s: Stil) = hat(listOf(marke(wort)), s.worte)
-    private fun passtZu(s: Stil, m: List<String>, f: StilFrage) = hat(m, s.worte) && !hat(m, s.nicht) && s.klang(f)
+    private fun passtZu(s: Stil, m: List<String>, f: StilFrage): Boolean = hat(m, s.worte) && !hat(m, s.nicht) && s.klang(f) && (s.teile.isEmpty() || s.teile.any { passtZu(it, m, f) })
     /**
      * Zu welchen Knöpfen gehört ein Titel? [vonHand]: Stil → true (gehört dazu) oder false (gehört nicht dazu); das gilt immer zuerst.
      * Wer nur „Psytrance“ an sein Album schreibt, wird nach Tempo einsortiert.

@@ -200,7 +200,7 @@ class Aehnlich(
     /** Ein Mix aus [aus], der in sich stimmt. [teil]/[teile] = Richtungen, die etwa gleich oft vorkommen sollen (Flow). */
     fun wuerfeln(aus: List<Titel>, n: Int, herzen: Set<String> = emptySet(), kuerzlich: Set<String> = emptySet(), teil: ((Titel) -> List<Int>)? = null, teile: Int = 0, ordnen: Boolean = true, langes: Boolean = false, w: java.util.Random = java.util.Random()): Wurf {
         val m = HashMap<String, Marken?>(); fun marke(t: Titel) = m.getOrPut(t.albumId + "\t" + t.genre) { markenJe[t.albumId + "\t" + t.genre]?.takeIf { it.laenge > 0 } }
-        return Wuerfel(aus.filter { !it.wort }, angaben, { x, y -> val a = marke(x); val b = marke(y); if (a == null || b == null) -1f else markenNaehe(a, b) }, mass, teil, teile, langes).werfen(n, w, herzen, kuerzlich, ordnen) }
+        return Wuerfel(aus.filter { !it.wort }, angaben, { x, y -> val a = marke(x); val b = marke(y); if (a == null || b == null) -1f else markenNaehe(a, b) }, mass, teil, teile, langes, { t -> Stile.lager(Stile.passende(markenJe[t.albumId + "\t" + t.genre]?.roh ?: emptyList(), angaben(t.id)) + genres(t.id)) }).werfen(n, w, herzen, kuerzlich, ordnen) }
 
     // ---- Eine Stunde dazu ----
     private fun bekannt(t: Titel): Long = if (t.dauerMs > 0) t.dauerMs else (angaben(t.id)?.dauer ?: 0).toLong()

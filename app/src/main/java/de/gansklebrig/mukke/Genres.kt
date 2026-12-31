@@ -36,7 +36,7 @@ object Genres {
         // eigene Knöpfe für Schlagworte, die oft vorkommen und keiner der festen Stile sind
         val fest = Stile.ALLE.mapTo(HashSet()) { Stile.marke(it.name).trim() } + setOf("hiphop", "hitech", "hi tech", "lofi", "lo fi", "dark psy", "psy trance"); val grenze = if (l.size < 60) 3 else maxOf(8, l.size / 150)
         val weitere = zahl.entries.filter { it.value >= grenze && it.key !in fest && ENG.none { s -> Stile.gehoert(it.key, s) } }.sortedByDescending { it.value }.take(14).map { it.key }; val anzeige = weitere.associateWith { (name[it] ?: it).replaceFirstChar(Char::uppercase) }
-        for (t in l) { val w = namen(worte[t.id]!!); for (x in weitere) if (x in w) je[t.id]!! += anzeige[x]!! }
+        for (t in l) { val w = namen(worte[t.id]!!); val a = angaben(t.id); for (x in weitere) if (x in w && !Stile.verfehlt(x, a)) je[t.id]!! += anzeige[x]!! }
         val geahnt = HashSet<String>(); if (raten) ahnen(l, je, worte, angaben, geahnt, hand)
         val o = LinkedHashMap<String, ArrayList<Titel>>(); var offen = 0; for (t in l) { val s = je[t.id]!!; if (s.isEmpty() && worte[t.id]!!.isEmpty()) offen++; for (x in s) o.getOrPut(x) { ArrayList() } += t }
         return GenreBild(o, je, weitere.map { anzeige[it]!! }, geahnt, offen) }
@@ -73,5 +73,5 @@ object Genres {
     private fun haus(t: Titel): String? = if (t.quelle != Quelle.BANDCAMP || !t.ort.startsWith("http")) null else t.ort.substringAfter("://").substringBefore('/').lowercase().takeIf { it.isNotEmpty() && it != "bandcamp.com" }
     private fun naehe(a: P, b: P): Float { val k = Klangfarbe.naehe(a.ort, b.ort); val x = a.a.bpm; val y = b.a.bpm; val t = if (x > 0 && y > 0) Aehnlich.tempoNaehe(a.a, b.a) else if (x <= 0 && y <= 0) 0.9f else 0.05f; return k * 0.6f + t * 0.4f * minOf(1f, k * 2.5f) }
     /** Auch wer so klingt wie seine Nachbarn, muss die Klangregel des Stils bestehen (Tempo). */
-    private fun passtTempo(stil: String, a: Angaben): Boolean { if (Stile.tempoPasst(stil, a.bpm) == false) return false; val s = Stile.von(stil) ?: return true; return s.klang(StilFrage(emptyList(), "", a)) }
+    private fun passtTempo(stil: String, a: Angaben): Boolean { if (Stile.tempoPasst(stil, a.bpm) == false || Stile.verfehlt(stil, a)) return false; val s = Stile.von(stil) ?: return true; return s.klang(StilFrage(emptyList(), "", a)) }
 }

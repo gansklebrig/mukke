@@ -34,8 +34,8 @@ data class Angaben(
 
 /** 2 = Tempo von 38 bis 325 BPM und Klangfarbe, 3 = Klangfarbe aus dem ganzen Stück statt nur aus der Mitte, 4 = dazu, wie viel davon rau ist. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
 const val ANALYSE_STAND = 4
-/** Muss das Stück (noch einmal) analysiert werden? Ab Fassung 2 bleibt es gültig, außer sie hat gerade eine ruhige Stelle erwischt. [amOrt]: Die Datei liegt hier, dann lohnt auch das Nachmessen für die neueste Fassung; gestreamt wird dafür nicht. */
-fun veraltet(a: Angaben?, amOrt: Boolean = false): Boolean = a == null || amOrt && a.stand < ANALYSE_STAND || a.stand < 2 || a.stand == 2 && mitteTaeuscht(a)
+/** Muss das Stück (noch einmal) analysiert werden? Ab Fassung 2 bleibt es gültig, außer sie hat gerade eine ruhige Stelle erwischt. [amOrt]: Die Datei liegt hier, dann lohnt auch das Nachmessen für die neueste Fassung; gestreamt wird dafür nur, was nach Lärm aussieht. */
+fun veraltet(a: Angaben?, amOrt: Boolean = false): Boolean = a == null || amOrt && a.stand < ANALYSE_STAND || a.stand < 2 || a.stand == 2 && mitteTaeuscht(a) || Klangfarbe.verdacht(a)
 /** Fassung 2 maß den Klang an den 90 Sekunden um die Mitte. Lag dort ein Break oder ein ruhiger Teil, klingt das Stück in den Angaben anders als in Wirklichkeit. */
 fun mitteTaeuscht(a: Angaben): Boolean { if (a.klang.size < Klangfarbe.N || a.dauer < 110_000 || a.welle.size < 40) return false; if (a.bpm >= 125f && a.klang[Klangfarbe.ANSCHLAG] < -8) return true          // schnell, und doch kaum Schläge gehört
     val n = a.welle.size; val halb = (45_000L * n / a.dauer).toInt().coerceIn(1, n / 2); val p = a.welle.sorted()[n * 7 / 10]; val m = a.welle.copyOfRange(maxOf(0, n / 2 - halb), minOf(n, n / 2 + halb)); return m.count { it < p * 0.62f } * 5 >= m.size * 2 }

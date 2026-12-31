@@ -38,6 +38,8 @@ object Klangfarbe {
     const val RAU = 16; const val RAUTEIL = 17
     /** Anteil verzerrter, lärmender Stellen in Prozent; -1 = noch nicht gemessen. */
     fun rauteil(k: ByteArray?): Int = if (k == null || k.size <= RAUTEIL) -1 else k[RAUTEIL].toInt()
+    /** Vor Fassung 4 gemessen und so laut, rauschhaft und ohne einzelne Schläge, dass es Lärm sein könnte: Das lohnt ein zweites Hinhören, auch gestreamt. */
+    fun verdacht(a: Angaben): Boolean { val k = a.klang; return a.stand < 4 && k.size in N..RAUTEIL && a.lufs < 0 && a.lufs > -13f && k[TONAL] >= -5 && k[SCHLAG] < 15 && k[5] + k[6] > -36 }
     /** Zu kurz oder still: nachgesehen, aber nichts zu messen. */
     val NICHTS = ByteArray(1)
     private val GRENZEN = doubleArrayOf(30.0, 80.0, 160.0, 400.0, 1000.0, 2500.0, 5000.0, 9000.0, 15000.0)
