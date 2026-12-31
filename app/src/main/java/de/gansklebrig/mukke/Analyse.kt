@@ -32,12 +32,12 @@ data class Angaben(
     override fun hashCode() = System.identityHashCode(this)
 }
 
-/** 2 = Tempo von 38 bis 325 BPM und Klangfarbe, 3 = Klangfarbe aus dem ganzen Stück statt nur aus der Mitte. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
-const val ANALYSE_STAND = 3
-/** Muss das Stück (noch einmal) analysiert werden? Fassung 2 bleibt gültig, außer sie hat gerade eine ruhige Stelle erwischt. */
-fun veraltet(a: Angaben?): Boolean = a == null || a.stand < 2 || a.stand == 2 && mitteTaeuscht(a)
+/** 2 = Tempo von 38 bis 325 BPM und Klangfarbe, 3 = Klangfarbe aus dem ganzen Stück statt nur aus der Mitte, 4 = dazu, wie viel davon rau ist. Ältere Angaben gelten weiter, bis das Stück neu angehört ist. */
+const val ANALYSE_STAND = 4
+/** Muss das Stück (noch einmal) analysiert werden? Ab Fassung 2 bleibt es gültig, außer sie hat gerade eine ruhige Stelle erwischt. [amOrt]: Die Datei liegt hier, dann lohnt auch das Nachmessen für die neueste Fassung; gestreamt wird dafür nicht. */
+fun veraltet(a: Angaben?, amOrt: Boolean = false): Boolean = a == null || amOrt && a.stand < ANALYSE_STAND || a.stand < 2 || a.stand == 2 && mitteTaeuscht(a)
 /** Fassung 2 maß den Klang an den 90 Sekunden um die Mitte. Lag dort ein Break oder ein ruhiger Teil, klingt das Stück in den Angaben anders als in Wirklichkeit. */
-fun mitteTaeuscht(a: Angaben): Boolean { if (a.klang.size != Klangfarbe.N || a.dauer < 110_000 || a.welle.size < 40) return false; if (a.bpm >= 125f && a.klang[Klangfarbe.ANSCHLAG] < -8) return true          // schnell, und doch kaum Schläge gehört
+fun mitteTaeuscht(a: Angaben): Boolean { if (a.klang.size < Klangfarbe.N || a.dauer < 110_000 || a.welle.size < 40) return false; if (a.bpm >= 125f && a.klang[Klangfarbe.ANSCHLAG] < -8) return true          // schnell, und doch kaum Schläge gehört
     val n = a.welle.size; val halb = (45_000L * n / a.dauer).toInt().coerceIn(1, n / 2); val p = a.welle.sorted()[n * 7 / 10]; val m = a.welle.copyOfRange(maxOf(0, n / 2 - halb), minOf(n, n / 2 + halb)); return m.count { it < p * 0.62f } * 5 >= m.size * 2 }
 private const val HUELLE_HZ = 1000
 private const val SCHRITT = RATE / HUELLE_HZ
@@ -55,7 +55,7 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
     private var frames = 0L
     /** Proben für die Klangfarbe: sechs mal 15 Sekunden, über das Stück verteilt, ohne Anfang und Schluss. */
     private val proben = if (dauerMs >= 110_000) ShortArray(PROBEN * PROBE) else ShortArray(0); private val probeN = IntArray(PROBEN); private val probeAb = LongArray(PROBEN) { (dauerMs * RATE / 1000 * (0.17 + 0.132 * it)).toLong() - PROBE / 2 }
-    private val laut = Lautheit()
+    private val laut = Lautheit(); private val rau = Rauheit()
     private var pegel = FloatArray(6000); private var pegelN = 0       // RMS je 50 ms
     private var sum = 0.0; private var sumN = 0; private var probe = 0
 
@@ -68,7 +68,7 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
             hinten[(hintenN++ % hinten.size).toInt()] = s
             if (frames >= mitteAb && mitteN < mitte.size) mitte[mitteN++] = s
             if (proben.isNotEmpty()) { val j = probe; if (j < PROBEN && frames >= probeAb[j]) { proben[j * PROBE + probeN[j]++] = s; if (probeN[j] == PROBE) probe++ } }
-            sum += (l * l + r * r) * 0.5
+            rau.dazu(s); sum += (l * l + r * r) * 0.5
             if (++sumN == RATE / 20) {
                 if (pegelN == pegel.size) pegel = pegel.copyOf(pegel.size * 2)
                 pegel[pegelN++] = sqrt(sum / sumN).toFloat(); sum = 0.0; sumN = 0
@@ -97,7 +97,7 @@ class Analyse(dauerMs: Long, private val hinweis: TempoHinweis = TempoHinweis())
         val cm = chroma(mitte, mitteN)
         return Angaben(
             bpm = ganz.bpm,
-            klang = typisch().let { (m, k) -> if (k >= RATE * 30) Klangfarbe.messen(m, k, cm) else Klangfarbe.messen(mitte, mitteN, cm) },
+            klang = typisch().let { (m, k) -> if (k >= RATE * 30) Klangfarbe.messen(m, k, cm) else Klangfarbe.messen(mitte, mitteN, cm) }.let { k -> if (k.size < Klangfarbe.N) k else rau.fertig().let { (x, y) -> k + x.toByte() + y.toByte() } },
             tonart = tonart(cm).ifEmpty { tonart(vorn, vornN) },
             lufs = laut.lufs(), anfang = anfang * 50, ende = min(dauer, (ende + 1) * 50),
             einklang = (ein - anfang) * 50, ausklang = (ende - aus) * 50,

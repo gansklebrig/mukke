@@ -266,6 +266,11 @@ object Sicherung {
 }
 
 /** Erkanntes Tempo berichtigen: Meist liegt es genau um die Hälfte, das Doppelte oder ein Drittel daneben. */
+/** Im Takt tippen: nach vier Schlägen steht das Tempo da, nach zwei Sekunden Pause beginnt es neu. */
+@android.annotation.SuppressLint("ClickableViewAccessibility") fun klopfBlatt(a: MainActivity) { val k = Klopfer(); val b = Blatt(a, "BPM tippen", "Im Takt auf die Fläche tippen. Nach 2 Sekunden Pause beginnt es neu.")
+    val f = a.text("Tippen", 44f, F.HELL).apply { gravity = android.view.Gravity.CENTER; background = flaeche(F.FLAECHE2, a.dp(18).toFloat()); contentDescription = "Tempo tippen"; isClickable = true
+        setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { k.schlag(e.eventTime); text = if (k.bpm > 0) "${Math.round(k.bpm)}" else "●".repeat(k.schlaege.coerceIn(1, 4)); performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }; true } }
+    b.inhalt.addView(f, lp(VOLL, a.dp(180)).apply { setMargins(a.dp(20), a.dp(8), a.dp(20), a.dp(20)) }); b.zeigen() }
 fun tempoBlatt(a: MainActivity, t: Titel) { val x = a.bib.angaben(t.id) ?: return; if (x.bpm <= 0) return; val b = Blatt(a, "Tempo", "${t.name}: erkannt sind ${Math.round(x.bpm)} BPM. Was stimmt?")
     for ((n, f) in tempoAuswahl(x)) b.zeile(R.drawable.i_uhr, "${Math.round(x.bpm * f)} BPM", n) { a.bib.angabenSetzen(t.id, tempoMal(x, f)); a.sp.angabenDa(t); a.sp.melden(); a.sp.hinweis("„${t.name}“: ${Math.round(x.bpm * f)} BPM") { a.bib.angabenSetzen(t.id, x); a.sp.angabenDa(t); a.sp.melden() } }
     b.zeigen() }

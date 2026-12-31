@@ -30,7 +30,7 @@ class Analysierer {
     @Volatile private var vorn: List<Titel> = emptyList()
     fun zuerst(l: List<Titel>) { vorn = l.filter { it.quelle == Quelle.LOKAL && !kennt(it) }; if (vorn.isNotEmpty()) anstossen() }
     /** Mit der jetzigen Fassung angehört? Was eine ältere wusste, gilt weiter, bis der Titel wieder dran war. */
-    private fun kennt(t: Titel) = !veraltet(App.bib.angaben(t.id))
+    private fun kennt(t: Titel) = !veraltet(App.bib.angaben(t.id), App.bib.istOffline(t))
     fun vorziehen(t: Titel) { if (t.wort || kennt(t)) return; synchronized(riegel) { dringend.removeAll { it.id == t.id }; dringend.addFirst(t); pech.remove(t.id); while (dringend.size > 8) dringend.removeLast(); los() } }
     fun anstossen() = synchronized(riegel) { lesen(); wunsch.addAll(wartet); wartet.clear(); los() }
     private fun los() { if (faden?.isAlive != true) faden = Thread({ lauf() }, "mukke-analyse").apply { isDaemon = true; start() } else riegel.notifyAll() }

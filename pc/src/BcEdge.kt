@@ -146,11 +146,60 @@ object BcKontoNetz : BcNetz {
     @Synchronized fun abmelden() { zu(); for (i in 0 until 10) { if (!profil.exists() || profil.deleteRecursively()) return; Thread.sleep(300) } }
 }
 
-/** Reinhören in Bandcamps eigenem Player, in einem eigenen kleinen Fenster. Spielt nie zugleich mit Mukke. */
-object BcHoeren { private val b = Browser(File(Ort.daten, "browser-hoeren")); private val eil = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mukke-hoeren").apply { isDaemon = true } }; @Volatile var offen = false; private set
+/**
+ * Reinhören in Bandcamps eigenem Player. Er läuft im Hintergrund und wird in Mukke bedient (Karte im Spieler). Mukke holt den Ton nie selbst ab:
+ * Bandcamps Regeln verbieten das automatische Abholen von Musik. Auf Anlagen kommt er über das Streamen des Browsers (Google Cast), wie von Hand.
+ * Spielt nie zugleich mit Mukke.
+ */
+object BcHoeren : FremdSpieler { private val b = Browser(File(Ort.daten, "browser-hoeren")); private val eil = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mukke-hoeren").apply { isDaemon = true } }
+    override val marke = "Bandcamp"; @Volatile override var stand = ScHoeren.Stand(); private set
+    val offen get() = stand.offen; val laeuft get() = b.laeuft; @Volatile var album: BcNeu? = null; private set
+    private var uhr: java.util.concurrent.ScheduledFuture<*>? = null; private var seit = 0L; private var geklickt = 0; @Volatile private var ruheBis = 0L; private var stelle = -1; private var zahl = 0
+    /** Anlagen, die der Browser im WLAN sieht. */
+    @Volatile var anlagen: List<String> = emptyList(); private set
+    /** Dorthin streamt der Browser gerade, leer = dieser PC. */
+    @Volatile var spieltAuf = ""; private set
     fun adresse(n: BcNeu) = "${Bc.BASIS}/EmbeddedPlayer/${n.id.substringBefore('-')}=${n.id.substringAfter('-')}/size=large/bgcol=0b0a08/linkcol=c9a961/tracklist=true/artwork=large/"
+    /** Welches Lied dran ist, sagt die Titelliste des Players; Zeit und Pause sein Abspieler. */
+    private const val LISTE = "var a=document.querySelector('audio'),L=[].slice.call(document.querySelectorAll('li')).filter(function(x){return x.querySelector('a')}),i=L.findIndex(function(x){return /current|playing/i.test(x.className)});"
+    private const val FRAGE = "(function(){${LISTE}var x=i>=0?L[i].querySelector('a'):null;return JSON.stringify({a:!!(a&&(a.currentSrc||a.src)),p:!!a&&!a.paused&&!a.ended,m:a?a.currentTime*1000:0,d:a&&isFinite(a.duration)?a.duration*1000:0,f:!!(a&&a.error),i:i,n:L.length,t:x?(x.innerText||x.textContent).trim():'',w:/not available|nicht verf/i.test(document.body.innerText.slice(0,200))})})()"
+    private const val START = "(function(){${LISTE}var k=document.querySelector('#big_play_button,#playbutton,.playbutton,.play_button,.inlineplaybutton,[class*=play_button],[class*=playbutton],[id*=play_button]');var z=k||(L.length?L[0].querySelector('a'):null);if(z)z.click();return !!z})()"
+    private const val ERSTES = "(function(){${LISTE}if(L.length)L[0].querySelector('a').click();else if(a)a.play()})()"
+
     /** Oberflächen-Faden. [sonst] = kein Browser zum Steuern da: dann Bandcamps Seite im üblichen Browser. */
-    fun los(n: BcNeu, sonst: () -> Unit) { Spieler.pause(); ScHoeren.still(); offen = true; eil.execute { try { if (b.laeuft) b.gehe(adresse(n)) else { b.starten(adresse(n), java.awt.Dimension(420, 760)); b.wennZu { offen = false } }; Ort.echo("Reinhören ${n.id}") } catch (e: BcFehler) { offen = false; Ort.oben(sonst) } } }
-    fun aus() { if (!offen) return; offen = false; eil.execute { b.schliessen() } }
-    val laeuft get() = b.laeuft
+    fun los(n: BcNeu, sonst: () -> Unit) { Spieler.pause(); ScHoeren.still(); NextoryTon.still(); Fremd.vorn = this; album = n; ruheBis = 0; stand = ScHoeren.Stand(offen = true, titel = n.titel, von = n.kuenstler, folge = n.id.startsWith("album"), cover = n.cover); val hin = spieltAuf.ifEmpty { Anlage.box?.name ?: "" }
+        eil.execute { try { if (!b.laeuft) { spieltAuf = ""; anlagen = emptyList(); b.starten("data:text/html,<title>Bandcamp</title>", java.awt.Dimension(420, 760), listOf("--autoplay-policy=no-user-gesture-required", "--window-position=-30000,0", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding")); try { b.wegruecken(true) } catch (_: BcFehler) { }; Ort.oben { try { Start.fenster.toFront() } catch (_: Exception) { } }
+                    b.lauscher = { was, p -> if (was == "Cast.sinksUpdated") anlagen = (p["sinks"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("name") as? String }.distinct() }; try { b.befehl("Cast.enable") } catch (e: BcFehler) { Ort.echo("Browser kann nicht streamen") } }
+                b.gehe(adresse(n)); seit = System.currentTimeMillis(); geklickt = 0; stelle = -1; zahl = 0; Ort.echo("Reinhören ${n.id}"); if (uhr == null) uhr = eil.scheduleWithFixedDelay({ fragen() }, 200, 500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                // Mukke spielt gerade auf einer Anlage: Dort soll auch das Reinhören hin, wenn der Browser sie kennt
+                if (hin.isNotEmpty() && spieltAuf != hin) { for (i in 1..30) { if (gleich(hin) != null) break; Thread.sleep(100) }; gleich(hin)?.let { streamen(it) } } } catch (e: BcFehler) { stand = ScHoeren.Stand(); Ort.oben(sonst) } } }
+    private fun gleich(n: String) = anlagen.firstOrNull { it.equals(n, true) }
+    private fun fragen() { if (!b.laeuft) { ende(); return }; if (!stand.offen) return; val m = try { Json.lesen(b.rechne(FRAGE, 5) as? String ?: return) as Map<*, *> } catch (_: Exception) { return }; val alt = stand; if (!alt.offen) return; val j = System.currentTimeMillis()
+        val da = m["a"] == true; val laeuft = m["p"] == true; val an = laeuft && j > ruheBis; val ms = (m["m"] as? Double ?: 0.0).toLong(); stelle = (m["i"] as? Double ?: -1.0).toInt(); zahl = (m["n"] as? Double ?: 0.0).toInt()
+        if (!laeuft && !alt.bereit && ruheBis == 0L && geklickt < 3 && j - seit > 300 + geklickt * 2500) { geklickt++; try { b.rechne(if (geklickt == 1) START else ERSTES, 5) } catch (_: BcFehler) { } }          // der Player fängt nicht von allein an
+        val f = if (m["w"] == true || !alt.bereit && !laeuft && geklickt >= 3 && j - seit > 11_000) "Bandcamp gibt das nicht zum Reinhören frei" else if (m["f"] == true) "Das Lied lässt sich gerade nicht abspielen" else ""
+        val t = (m["t"] as? String).orEmpty().replace(Regex("^\\d+\\.\\s*"), "").ifEmpty { alt.titel }; stand = alt.copy(bereit = alt.bereit || laeuft || f.isNotEmpty(), spielt = an, titel = t, ms = ms, dauer = (m["d"] as? Double ?: 0.0).toLong(), fehler = f, folge = zahl > 1)
+        if (da) js("a.volume=${laut / 100.0}"); if (an && !alt.spielt) { Ort.echo("Bandcamp spielt $t"); Ort.oben { if (Spieler.spielt) Spieler.pause() } } }
+    private fun js(s: String) { try { if (b.laeuft) b.rechne("(function(){$LISTE$s})()", 5) } catch (_: BcFehler) { } }
+    private fun tun(s: String) { if (stand.offen) eil.execute { js(s) } }
+    @Volatile private var laut = Einst.zahl("laut", 100)
+    fun lautSetzen(n: Int) { laut = n; tun("if(a)a.volume=${n / 100.0}") }
+    override fun umschalten() { if (stand.spielt) { ruheBis = System.currentTimeMillis() + 1200; stand = stand.copy(spielt = false); tun("if(a)a.pause()") } else { ruheBis = 0; Spieler.pause(); ScHoeren.still(); NextoryTon.still(); tun("if(a)a.play()") } }
+    private fun gehe(um: Int) { ruheBis = 0; Spieler.pause(); tun("var z=L[Math.max(0,i)+($um)];if(z)z.querySelector('a').click()") }
+    override fun weiter() = gehe(1); override fun zurueck() { if (stand.ms > 4000 || stelle <= 0) springe(0) else gehe(-1) }
+    override fun springe(ms: Long) = tun("if(a)a.currentTime=${ms / 1000.0}")
+    override fun fenster(zeigen: Boolean) { stand = stand.copy(zu = !zeigen); eil.execute { try { if (b.laeuft) b.wegruecken(!zeigen, 420, 760) } catch (_: BcFehler) { } } }
+    /** Mukke spielt los: anhalten, die Karte bleibt. Wird im Takt gerufen und kostet nichts, solange nichts läuft. */
+    fun still() { val s = stand; if (!s.offen) return; if (!s.bereit) { aus(); return }; if (s.spielt) { ruheBis = System.currentTimeMillis() + 2000; stand = s.copy(spielt = false); tun("if(a)a.pause()") }; if (spieltAuf.isNotEmpty()) { val war = spieltAuf; spieltAuf = ""; eil.execute { loslassen(war); Ort.oben { if (Spieler.spielt) Anlage.neuAnsetzen() } } } }
+
+    // ---- Anlagen: das eingebaute Streamen des Browsers ----
+    private fun loslassen(n: String) { try { if (b.laeuft) b.befehl("Cast.stopCasting", mapOf("sinkName" to n)) } catch (_: BcFehler) { } }
+    private fun streamen(n: String) { try { if (spieltAuf.isNotEmpty()) loslassen(spieltAuf); b.befehl("Cast.startTabMirroring", mapOf("sinkName" to n)); spieltAuf = n; Ort.echo("Bandcamp streamt auf $n"); Ort.oben { Start.fenster.hinweis("Bandcamp spielt auf „$n“") } } catch (e: BcFehler) { spieltAuf = ""; Ort.echo("Streamen auf $n: ${e.message}"); Ort.oben { Start.fenster.hinweis("„$n“ nimmt den Ton vom Browser nicht an") } } }
+    /** Auf eine Anlage oder mit "" zurück auf diesen PC. */
+    fun auf(n: String) { eil.execute { if (n.isNotEmpty()) streamen(n) else if (spieltAuf.isNotEmpty()) { loslassen(spieltAuf); spieltAuf = "" } } }
+
+    /** Für den Selbsttest: So ist der Player gebaut. */
+    fun bau() = try { b.rechne("[].slice.call(document.querySelectorAll('[id*=play],[class*=play],li')).slice(0,14).map(function(x){return x.tagName+'#'+x.id+'.'+x.className}).join(' ')", 5) } catch (_: Exception) { null }
+    private fun ende() { uhr?.cancel(false); uhr = null; stand = ScHoeren.Stand(); spieltAuf = ""; anlagen = emptyList() }
+    override fun aus() { if (!stand.offen && !b.laeuft) return; stand = stand.copy(offen = false, spielt = false); val war = spieltAuf; eil.execute { if (war.isNotEmpty()) { loslassen(war); if (Spieler.spielt) Ort.oben { Anlage.neuAnsetzen() } }; b.lauscher = null; b.schliessen(); ende() } }
 }

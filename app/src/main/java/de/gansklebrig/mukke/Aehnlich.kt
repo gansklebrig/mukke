@@ -107,6 +107,7 @@ class Aehnlich(
         // Was ganz anders klingt, retten auch passende Zahlen nicht
         if (gehoert && klang < 0.25f) w *= min(1f, 0.55f + 1.8f * klang + (if (markenNah >= 0.4f) 0.2f else 0f))
         if (v.lager * c.lager < 0) w *= 0.45f
+        val r1 = Klangfarbe.rauteil(v.a?.klang); val r2 = Klangfarbe.rauteil(c.a?.klang); if (r1 >= 0 && r2 >= 0) w *= 1f - 0.6f * min(1f, abs(r1 - r2) / 50f)
         if (v.wer.isNotEmpty() && v.wer == c.wer) { w += 0.12f; if (!beideMarken || markenNah > 0) sinn = true }
         if (v.haus.isNotEmpty() && v.haus == c.haus) w += 0.05f
         return if (sinn) w else -w
@@ -239,7 +240,7 @@ class Aehnlich(
          * Wie [tempoNaehe], hört aber nach, ob „doppelt so schnell“ stimmt. 87 und 174 können derselbe Beat sein, einmal halb gezählt: Dann hört man auch
          * gleich viele Schläge. Ein ruhiges Stück mit 90 und ein treibendes mit 180 sind dagegen weit auseinander.
          */
-        fun tempoNaehe(a: Angaben, b: Angaben): Float { val n = tempoNaehe(a.bpm, b.bpm); if (maxOf(a.bpm, b.bpm) / minOf(a.bpm, b.bpm) <= 1.42f) return n; val x = a.klang; val y = b.klang; if (x.size != Klangfarbe.N || y.size != Klangfarbe.N) return n * 0.5f
+        fun tempoNaehe(a: Angaben, b: Angaben): Float { val n = tempoNaehe(a.bpm, b.bpm); if (maxOf(a.bpm, b.bpm) / minOf(a.bpm, b.bpm) <= 1.42f) return n; val x = a.klang; val y = b.klang; if (x.size < Klangfarbe.N || y.size < Klangfarbe.N) return n * 0.5f
             val d = (abs(x[Klangfarbe.ANSCHLAG] - y[Klangfarbe.ANSCHLAG]) + 0.5f * abs(x[Klangfarbe.SCHLAG] - y[Klangfarbe.SCHLAG])) / 30f; return n * exp(-d * d) }
         /** 1 = gleiches Tempo, 0 = weit weg. Doppelt oder halb so schnell zählt fast wie gleich. */
         fun tempoNaehe(a: Float, b: Float): Float { var v = b / a; var f = 1f; while (v > 1.42f) { v /= 2; f *= 0.9f }; while (v < 0.71f) { v *= 2; f *= 0.9f }; val d = abs(v - 1) * 100 / 7f; return f * exp(-d * d) }

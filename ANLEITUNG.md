@@ -199,6 +199,13 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Ganze Sammlung analysieren:** Auf „Start“ unter den Genres oder in Einstellungen › Hören. Mukke bestimmt für jeden Song Tempo, Tonart, Klangfarbe und Genre und nutzt dafür fast den ganzen Prozessor; oben siehst du die Restzeit. Du kannst dabei Musik hören und Mukke jederzeit schließen, es geht beim nächsten Start weiter. Sind Handy und PC verbunden, bekommt das Handy die Ergebnisse von selbst.
 
+**Ein Player für alles (PC):** Rechts steht immer, was gerade läuft, egal ob eigene Musik, Bandcamp, SoundCloud oder Nextory. Startest du etwas anderes, macht das Alte Pause und wartet als kleine Karte darüber; ein Klick auf Play holt es zurück.
+
+- **Bandcamp reinhören:** „Reinhören“ am Album. Es spielt Bandcamps eigener Player im Hintergrund, bedient wird er in Mukke. Gibt ein Künstler das Album nicht frei, steht es dort. Der Knopf „Spielt auf …“ schickt es auf Anlagen mit Google Cast (WiiM Amp ja, WiiM Mini nein).
+- **Nextory:** Buch im Nextory-Fenster starten, danach im Player bedienen. ⋮ › „Fenster von Nextory weglegen“ schließt das Bild, der Ton läuft weiter.
+
+**BPM tippen:** Am PC im Player auf „BPM“ im Takt klicken, am Handy im Spieler ⋮ › „BPM tippen“.
+
 **Alben ausblenden** (Handy und PC): Album gedrückt halten bzw. Rechtsklick › „Album ausblenden“. Es fehlt dann in Alben, Titeln, Vorschlägen, Mixen und beim Mischen, auch beim Mischen von Playlists. Dateien, Käufe und Playlists bleiben unangetastet. Zurück geht es am Handy unter Einstellungen › Bedienung › „Ausgeblendete Alben“, am PC unter Einstellungen › Musikordner.
 
 **Offene Fenster schließen:** Einfach daneben klicken oder Esc drücken. Hast du schon etwas eingetippt, bleibt das Fenster offen.

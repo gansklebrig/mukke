@@ -11,11 +11,33 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
+ * Wie viel eines Stücks ist verzerrt und lärmend? Läuft über das ganze Lied mit, denn der Durchschnitt verrät es nicht: Ein Stück kann halb Ambient und halb
+ * Noise-Metal sein. Rau ist eine Stelle, wenn alles zugleich zutrifft: die Höhen klingen wie Rauschen statt nach Tönen, sie haben Gewicht (Bandrauschen
+ * hat das nicht), und es ist durchgehend dicht (eine Snare ist es nicht). Eingestellt an echten Aufnahmen von Folk bis Orchester und an nachgebautem Metal.
+ */
+class Rauheit { private val x = ShortArray(F); private var n = 0; private var pause = 0; private val re = DoubleArray(F); private val im = DoubleArray(F)
+    private var flach = FloatArray(4096); private var hoch = FloatArray(4096); private var pegel = FloatArray(4096); private var zahl = 0
+    fun dazu(s: Short) { if (pause > 0) { pause--; return }; x[n++] = s; if (n == F) { n = 0; pause = SCHRITT - F; messen() } }
+    private fun messen() { for (i in 0 until F) { re[i] = x[i] / 32768.0 * FEN[i]; im[i] = 0.0 }; fft(re, im); var ganz = 1e-9; var hell = 0.0; var fl = 0.0; var lg = 0.0; var li = 0.0; var c = 0; var g = 0
+        for (k in K40 until K15000) { val p = re[k] * re[k] + im[k] * im[k] + 1e-12; ganz += p; if (k in GR[0] until K9000) hell += p; if (g < 3 && k >= GR[g]) { if (k >= GR[g + 1]) { fl += 10 * (lg / c - ln(li / c)) / ln(10.0); g++; lg = 0.0; li = 0.0; c = 0; if (g == 3) continue }; lg += ln(p); li += p; c++ } }
+        if (zahl == flach.size) { flach = flach.copyOf(zahl * 2); hoch = hoch.copyOf(zahl * 2); pegel = pegel.copyOf(zahl * 2) }; flach[zahl] = (fl / 3).toFloat(); hoch[zahl] = (10 * log10(hell / ganz)).toFloat(); pegel[zahl++] = (10 * log10(ganz)).toFloat() }
+    /** (Rauheit der rauesten Stellen, Anteil rauer Stellen), beides 0 bis 100. */
+    fun fertig(): Pair<Int, Int> { val st = zahl / STUECK; if (st == 0) return Pair(0, 0); fun q(f: FloatArray, a: Int, b: Int, wo: Float): Float { val s = f.copyOfRange(a, b); s.sort(); return s[((s.size - 1) * wo).toInt()] }; val laut = q(pegel, 0, zahl, 0.9f); fun rampe(v: Float, ab: Float, bis: Float) = ((v - ab) / (bis - ab)).coerceIn(0f, 1f)
+        val w = FloatArray(st) { i -> val a = i * STUECK; val b = a + STUECK; if (q(pegel, a, b, 0.5f) < laut - 14) 0f else minOf(rampe(q(flach, a, b, 0.5f), -7.5f, -4.5f), rampe(q(hoch, a, b, 0.3f), -18f, -12f), rampe(q(pegel, a, b, 0.2f) - q(pegel, a, b, 0.8f), -7f, -3f)) }
+        return Pair((q(w, 0, st, 0.9f) * 100).toInt(), w.count { it >= 0.5f } * 100 / st) }
+    private companion object { const val F = 2048; const val SCHRITT = RATE / 5; const val STUECK = 20; val FEN = DoubleArray(F) { 0.5 - 0.5 * cos(2 * PI * it / F) }; fun k(hz: Int) = hz * F / RATE; val K40 = k(40) + 1; val K9000 = k(9000); val K15000 = k(15000); val GR = intArrayOf(k(1000), k(2000), k(4000), k(8000)) }
+}
+
+/**
  * Wie ein Stück klingt, in 16 Zahlen: Verteilung von tief bis hell, Fläche oder Schläge, Druck im Bass, wie bewegt, Dur oder Moll.
  * Gemessen an Proben aus dem ganzen Stück ([Analyse]), bei kurzen an der Mitte. Reine Rechnung ohne Android. Die Bedeutung der Stellen nie ändern, nur bei neuer Fassung neu messen.
  */
 object Klangfarbe {
     const val N = 16
+    /** Dahinter seit Fassung 4 (siehe [Rauheit]): wie rau die rauesten Stellen sind und wie viel Prozent des Stücks rau ist. */
+    const val RAU = 16; const val RAUTEIL = 17
+    /** Anteil verzerrter, lärmender Stellen in Prozent; -1 = noch nicht gemessen. */
+    fun rauteil(k: ByteArray?): Int = if (k == null || k.size <= RAUTEIL) -1 else k[RAUTEIL].toInt()
     /** Zu kurz oder still: nachgesehen, aber nichts zu messen. */
     val NICHTS = ByteArray(1)
     private val GRENZEN = doubleArrayOf(30.0, 80.0, 160.0, 400.0, 1000.0, 2500.0, 5000.0, 9000.0, 15000.0)
@@ -59,10 +81,10 @@ object Klangfarbe {
     /** Maßstab der Sammlung: Was hier weit auseinanderliegt, zählt nicht mehr als das, worin sich alles ähnelt. */
     class Mass(alle: List<ByteArray>) {
         private val f = FloatArray(N); val mitte = FloatArray(N)
-        init { val g = alle.filter { it.size == N }; val teil = sqrt(2 * GEWICHT.sum())
+        init { val g = alle.filter { it.size >= N }; val teil = sqrt(2 * GEWICHT.sum())
             for (i in 0 until N) { val w = FloatArray(g.size) { g[it][i].toFloat() }.also { it.sort() }; var s = STREUUNG[i]; if (w.size >= 40) { mitte[i] = w[w.size / 2]; s = max(s * 0.5f, (w[w.size * 84 / 100] - w[w.size * 16 / 100]) / 2) }; f[i] = sqrt(GEWICHT[i]) / s / teil } }
         /** Vergleichbar gemacht: Zwei beliebige Stücke der Sammlung liegen im Schnitt etwa 1 auseinander. */
-        fun ort(k: ByteArray?): FloatArray? = if (k == null || k.size != N) null else FloatArray(N) { k[it] * f[it] }
+        fun ort(k: ByteArray?): FloatArray? = if (k == null || k.size < N) null else FloatArray(N) { k[it] * f[it] }
     }
     fun abstand(a: FloatArray, b: FloatArray): Float { var s = 0f; for (i in 0 until N) { val d = a[i] - b[i]; s += d * d }; return sqrt(s) }
     /** 1 = klingt gleich, 0 = ganz anders. */

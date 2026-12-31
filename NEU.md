@@ -1,1 +1,4 @@
-Mehrere Anlagen: Stellst du die Hauptanlage lauter oder leiser, springt die andere nicht mehr kurz auf deren Wert. Jede bleibt durchgehend bei ihrer eigenen Lautstärke.
+PC: Ein Player für alles. Bandcamp, SoundCloud und Nextory füllen jetzt denselben Player wie deine eigene Musik; was wartet, steht als kleine Karte darüber.
+Bandcamp-Alben, die du noch nicht hast, spielen direkt dort, mit Pause, Weiter, Spulen, Lautstärke und „Kaufen“. Auf Anlagen mit Google Cast gehen sie über den Browser.
+Gemütliche Mixe bleiben gemütlich: Mukke misst jetzt im ganzen Lied, wie viel davon verzerrt und lärmend ist. Dateien auf dem Gerät werden dafür nach und nach neu analysiert.
+BPM tippen: am PC im Player, am Handy im Spieler unter ⋮.

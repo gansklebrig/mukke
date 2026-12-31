@@ -163,7 +163,7 @@ object Spieler {
     /** Endet ein Lied genau dann, wenn das vorbereitete nächste ausfällt oder getauscht wird, wartet sonst jeder auf den anderen: Stille, und angezeigt bleibt das alte. */
     private var verlorenSeit = 0
     private fun aufholen() { val s = spur; if (!spielt || s == null || !motor.verloren(s)) { verlorenSeit = 0; return }; if (++verlorenSeit < 3) return; verlorenSeit = 0; Ort.echo("Ton-Kern war weiter als ${s.titel.name}"); naechste = null; naechsteId = ""; ereignis(Ereignis.ENDE, s) }
-    private fun takt() { val j = System.currentTimeMillis(); aufholen(); if (spielt) { BcHoeren.aus(); ScHoeren.still() }; schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
+    private fun takt() { val j = System.currentTimeMillis(); aufholen(); if (spielt) { BcHoeren.still(); ScHoeren.still(); NextoryTon.still() }; schlafPruefen(j); if (spielt && positionMs / 15_000 != merkTakt) { merkTakt = positionMs / 15_000; titel?.takeIf { it.wort }?.let { merke(it) } }; if (spielt && positionMs > 5000) pech = 0; if (spielt && zuletzt > 0) { gehoertMs += (j - zuletzt).coerceAtMost(1000); vorbereiten() }; zuletzt = j; if (spielt) for (h in uhr.toList()) h() }
     private var merkTakt = 0L
     // ---- Einschlafen ----
     var schlafBis = 0L; private set
@@ -200,7 +200,7 @@ object Ansehen {
     private fun restZeit(rest: Int): String { val n = erledigt.get() - scanWar; if (!scan || n < 12 || scanAb == 0L) return ""; val min = (System.currentTimeMillis() - scanAb) * rest / n / 60_000; return if (min < 2) ", gleich fertig" else if (min < 90) ", noch etwa $min Min" else ", noch etwa ${(min + 30) / 60} Std" }
     private fun soll(): Int { val k = Runtime.getRuntime().availableProcessors(); return if (!schnell) 1 else if (Spieler.spielt) (k / 2).coerceIn(1, 8) else (k - 1).coerceIn(1, 12) }
     /** Mit der jetzigen Fassung angehört? Was eine ältere wusste, gilt weiter, bis der Titel wieder dran war. */
-    private fun kennt(t: Titel) = !veraltet(Bib.angaben(t.id))
+    private fun kennt(t: Titel) = !veraltet(Bib.angaben(t.id), t.quelle == Quelle.LOKAL)
     private fun fehlt(t: Titel) = t.quelle == Quelle.LOKAL && t.id !in pech && !kennt(t)
     private fun offen(): Int = Bib.titel.values.count { fehlt(it) }
     /** Diese Titel nebenbei vor allen anderen: aus ihnen wurde eben gewürfelt. */

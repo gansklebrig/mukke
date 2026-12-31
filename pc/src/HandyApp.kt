@@ -14,7 +14,7 @@ object HandyApp {
     const val PAKET = "com.gtl.nextory"; private const val FASSUNG = "v4.1"; private const val PRUEFSUMME = "5b12172b3264b2889f4583ee64752ce832e29bc8b1089dca81093459697165db"
     private val ordner = File(Ort.daten, "scrcpy-$FASSUNG"); private fun datei(n: String) = File(System.getProperty("mukke.scrcpy")?.let { File(it) } ?: ordner, if (Ort.windows) "$n.exe" else n)
     val da get() = datei("scrcpy").isFile && datei("adb").isFile
-    @Volatile private var fenster: Process? = null; val offen get() = fenster?.isAlive == true
+    @Volatile private var geraet: Geraet? = null; private var amEnde: (String) -> Unit = { }; @Volatile private var fenster: Process? = null; val offen get() = fenster?.isAlive == true
 
     /** Ein Gerät, wie `adb devices` es meldet. */
     class Geraet(val nr: String, val stand: String) { val bereit get() = stand == "device"; val funk get() = ':' in nr || "._tcp" in nr }
@@ -40,8 +40,13 @@ object HandyApp {
     /** Öffnet das Fenster; [ende] bekommt einen Fehlertext oder "" (Oberflächen-Faden). */
     /** scrcpy leitet den ganzen Handy-Ton um, nicht nur Nextory: Alles andere am Handy verstummt dann. Darum abschaltbar. */
     val tonHier get() = !Einst.an("nextoryTonHandy", false)
-    fun zeigen(g: Geraet, ende: (String) -> Unit) { if (offen) return; val p = los(datei("scrcpy").path, "-s", g.nr, "--new-display=1080x1920/400", "--no-vd-system-decorations", "--start-app=$PAKET", "--window-title=Nextory", *(if (tonHier) arrayOf("--audio-bit-rate=192K") else arrayOf("--no-audio")), "--stay-awake").start(); p.outputStream.close(); fenster = p; val ab = System.currentTimeMillis()
-        Thread({ val t = p.inputStream.readBytes().toString(Charsets.UTF_8); p.waitFor(); fenster = null; val kurz = System.currentTimeMillis() - ab < 6000; if (p.exitValue() != 0) Ort.echo("scrcpy ${p.exitValue()}: ${t.takeLast(600)}"); Ort.im { beenden() }; Ort.oben { ende(if (p.exitValue() != 0 && kurz) (t.lines().lastOrNull { it.startsWith("ERROR") }?.substringAfter("ERROR: ") ?: "Das Fenster ging gleich wieder zu") else "") } }, "mukke-handy").apply { isDaemon = true; start() } }
+    /** Ein Befehl in der Schale des Handys. */
+    fun schale(b: String): String = adb("-s", (geraet ?: throw QuellFehler("Kein Handy")).nr, "shell", b, sek = 6)
+    /** Nur noch der Ton, ohne Bild, oder wieder mit Fenster. Das alte endet erst, wenn das neue läuft. */
+    fun umschalten(nurTon: Boolean) { val alt = fenster ?: return; starten(geraet ?: return, nurTon); Thread.sleep(1500); alt.destroy() }
+    fun zeigen(g: Geraet, ende: (String) -> Unit) { if (offen) return; geraet = g; amEnde = ende; starten(g, false) }
+    private fun starten(g: Geraet, nurTon: Boolean) { val ende = amEnde; val p = los(datei("scrcpy").path, "-s", g.nr, *(if (nurTon) arrayOf("--no-video", "--no-window") else arrayOf("--new-display=1080x1920/400", "--no-vd-system-decorations", "--no-vd-destroy-content", "--start-app=$PAKET", "--window-title=Nextory")), *(if (tonHier) arrayOf("--audio-bit-rate=192K") else arrayOf("--no-audio")), "--stay-awake").start(); p.outputStream.close(); fenster = p; val ab = System.currentTimeMillis()
+        Thread({ val t = p.inputStream.readBytes().toString(Charsets.UTF_8); p.waitFor(); if (fenster !== p) return@Thread; val lief = NextoryTon.stand.spielt; if (lief) try { schale("cmd media_session dispatch pause") } catch (_: Exception) { }; fenster = null; val kurz = System.currentTimeMillis() - ab < 6000; if (p.exitValue() != 0) Ort.echo("scrcpy ${p.exitValue()}: ${t.takeLast(600)}"); Ort.im { beenden() }; Ort.oben { ende(if (p.exitValue() != 0 && kurz) (t.lines().lastOrNull { it.startsWith("ERROR") }?.substringAfter("ERROR: ") ?: "Das Fenster ging gleich wieder zu") else "") } }, "mukke-handy").apply { isDaemon = true; start() } }
 }
 
 /** Nextory gibt es nicht für Windows. Zwei Wege: die App vom eigenen Handy im Fenster, oder ein Android-Emulator (z. B. GameLoop). */
@@ -59,7 +64,7 @@ object Nextory {
                 while (!zu && !fertig) { val g = HandyApp.suchen(); if (g == null) sagen("Noch kein Handy gefunden") else if (g.stand == "unauthorized") sagen("Gefunden. Bitte am Handy „Zulassen“ tippen") else if (!g.bereit) sagen("Handy gefunden, antwortet noch nicht") else if (!HandyApp.hatNextory(g)) sagen("Auf dem Handy fehlt Nextory. Bitte dort installieren und anmelden") else { schliessen(); Ort.oben { starten(f, g) }; break }; Thread.sleep(1500) }
                 if (zu && !fertig) HandyApp.beenden() } catch (e: Exception) { sagen(e.message ?: "Das ging nicht") } }, "mukke-handysuche").apply { isDaemon = true; start() }
                 dialog(f, "Nextory vom Handy", inhalt, "Schließen" to { true }, "Lieber GameLoop" to { SwingUtilities.invokeLater { Einst.setzen("nextoryArt", "programm"); programm(f) }; true }); zu = true } } }
-    private fun starten(f: Fenster, g: HandyApp.Geraet) { if (HandyApp.tonHier && Spieler.spielt) Spieler.pause(); f.hinweis("Nextory öffnet sich gleich"); HandyApp.zeigen(g) { if (it.isNotEmpty()) f.hinweis("Nextory: $it") }
+    private fun starten(f: Fenster, g: HandyApp.Geraet) { if (HandyApp.tonHier && Spieler.spielt) Spieler.pause(); f.hinweis("Nextory öffnet sich gleich"); HandyApp.zeigen(g) { if (it.isNotEmpty()) f.hinweis("Nextory: $it") }; NextoryTon.an()
         if (!g.funk && !Einst.an("funkGefragt", false)) { Einst.setzen("funkGefragt", true); Timer(6000) { dialog(f, "Nächstes Mal ohne Kabel?", absatz("Mukke kann sich das Handy im WLAN merken. Das gilt, bis das Handy neu startet; dann einmal kurz anstecken.\n\nMach das nur in deinem eigenen WLAN. Neue Computer muss das Handy weiterhin erst zulassen.", C.TEXT, 400), "Nein" to { true }, "Ohne Kabel" to { Ort.im { val ok = try { HandyApp.ohneKabel(g) } catch (_: Exception) { false }; Ort.oben { f.hinweis(if (ok) "Gemerkt. Das Kabel darf beim nächsten Mal weg" else "Das ging nicht. Ist das Handy im selben WLAN?") } }; true }) }.apply { isRepeats = false; start() } } }
 
     // ---- GameLoop und andere Programme ----

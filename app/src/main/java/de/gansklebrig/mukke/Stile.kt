@@ -58,7 +58,11 @@ object Stile {
     /** Nennt ein Album mehrere Stile, die im Tempo weit auseinanderliegen, gelten für dieses Lied nur die, die dazu passen. Passt keiner, bleibt alles. */
     fun passende(marken: List<String>, a: Angaben?): List<String> { val b = a?.bpm ?: 0f; if (b <= 0f || marken.size < 2) return marken; val p = marken.map { tempoPasst(it, b) }; return if (p.none { it == true }) marken else marken.filterIndexed { i, _ -> p[i] != false } }
 
-    private val HART = PSYCORE + HITECH + DARKPSY + PSY + w("trance,tekk,hardtek,tek,tekno,freetekno,tribe,tribecore,raggatek,acidcore,mentalcore,hard techno,schranz,hardcore,gabber,gabba,frenchcore,speedcore,breakcore,terrorcore,neurofunk,uptempo,industrial techno,metal,noise")
+    /** Verzerrte Gitarren und Lärm. Steht so etwas am Album, kommt es nie auf den Balkon, auch wenn „ambient“ oder „experimental“ danebensteht. */
+    private val LAERM = w("metal,punk,noise,noisecore,grindcore,screamo,sludge,doom,crust,powerviolence,blackgaze,mathcore,deathcore,metalcore,emoviolence,skramz,hardcore punk,noise rock,harsh noise,power electronics,post metal,stoner rock")
+    /** Zu viel davon verzerrt und lärmend für etwas Gemütliches? Noch nicht Gemessenes gilt als unverdächtig. */
+    fun rau(a: Angaben?): Boolean = Klangfarbe.rauteil(a?.klang) >= 12
+    private val HART = PSYCORE + HITECH + DARKPSY + PSY + w("trance,tekk,hardtek,tek,tekno,freetekno,tribe,tribecore,raggatek,acidcore,mentalcore,hard techno,schranz,hardcore,gabber,gabba,frenchcore,speedcore,breakcore,terrorcore,neurofunk,uptempo,industrial techno,industrial metal") + LAERM
     private val WEICH = w("r and b,soul,neo soul,hip hop,lofi,chillhop,jazzhop,trip hop,chill,chillout,downtempo,lounge,jazz,nu jazz,bossa nova,acoustic,folk,singer songwriter,ambient,new age,neoclassical,classical,piano,handpan,meditation,sleep,balearic,sunset,reggae,balcony vibes,pop,indie,organic house,deep house,psybient,psychill")
     /** Grobe Richtung: 1 = hart und schnell, -1 = weich und ruhig, 0 = beides oder nichts davon. Was hart ist, passt nie zu etwas Weichem. */
     fun lager(marken: Collection<String>): Int { val m = marken.map { marke(it) }; val weich = hat(m, WEICH); val hart = m.any { x -> !hat(listOf(x), WEICH) && hat(listOf(x), HART) }; return if (hart == weich) 0 else if (hart) 1 else -1 }
@@ -78,12 +82,12 @@ object Stile {
         Stil("Hi-Tech", HITECH, PSYCORE),
         Stil("Trance", w("trance,goa,goa trance,psytrance,psy trance,progressive trance,progressive psytrance,psychedelic trance,uplifting trance,acid trance,zenonesque,full on"), PSYCORE + HITECH + DARKPSY) { f -> psyTempo(f.angaben).let { it <= 0f || it < 168f } },
         Stil("Hip-Hop", HIPHOP, LOFI),
-        Stil("Lo-Fi", LOFI),
+        Stil("Lo-Fi", LOFI, LAERM) { f -> !rau(f.angaben) },
         Stil("Bands", w("rock,indie,indie rock,alternative,alternative rock,metal,punk,punk rock,post rock,post punk,stoner,stoner rock,doom,psychedelic rock,krautrock,garage rock,funk,soul,blues,folk,folk rock,ska,reggae,grunge,hardcore punk,math rock,prog,progressive rock,liedermacher,singer songwriter,jazz,brass,balkan,live band,band"),
             w("techno,trance,psytrance,electronic music,edm,drum and bass,dubstep,lofi,lo fi,future funk,liquid funk")),
         Stil("Instrumentals", w("instrumental,instrumentals,instrumental hip hop,post rock,neoclassical,neo classical,modern classical,classical,klassik,piano,solo piano,handpan,hang,hang drum,didgeridoo,acoustic guitar,fingerstyle,cello,score,soundtrack,beats"), w("rap,vocal,vocals,singer songwriter")),
         Stil("Balcony Vibes", w("downtempo,down tempo,chill,chillout,chill out,chillhop,balearic,lounge,organic house,deep house,melodic house,trip hop,nu jazz,jazzhop,reggae,dub,psydub,psybient,world,world music,afro house,afrobeat,cumbia,electro swing,bossa nova,soul,sunset,summer,tropical,funk"),
-            w("metal,harsh noise,hardcore,darkpsy,psycore,techno,drone,dark ambient,horror")) { f -> val a = f.angaben; a == null || a.bpm <= 0f || a.bpm in 66f..126f },
+            w("hardcore,darkpsy,psycore,techno,drone,dark ambient,horror,industrial") + LAERM) { f -> val a = f.angaben; a == null || !rau(a) && (a.bpm <= 0f || a.bpm in 66f..126f) },
     )
     private val nach = ALLE.associateBy { it.name }
     fun von(name: String) = nach[name]

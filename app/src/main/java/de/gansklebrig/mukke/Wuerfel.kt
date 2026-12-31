@@ -35,7 +35,11 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
             val d = tonAbstand(a.tonart, b.tonart); if (a.tonart.isNotEmpty() && b.tonart.isNotEmpty()) { s += 0.6f * (if (d == 0) 1f else if (d == 1) 0.85f else 0.3f); g += 0.6f }
         } else { s += 0.8f; g += 2f }
         if (teil == null) { val m = markenNaehe(x.t, y.t); if (m >= 0) { s += 0.9f * m; g += 0.9f } }
-        return s / g }
+        var w = s / g
+        // Ein Fremdkörper bleibt einer, auch wenn Tempo, Lautheit und Tonart passen
+        if (x.ort != null && y.ort != null) w *= min(1f, 0.6f + 1.6f * Klangfarbe.naehe(x.ort, y.ort))
+        val r = Klangfarbe.rauteil(a?.klang); val q = Klangfarbe.rauteil(b?.klang); if (r >= 0 && q >= 0) w *= 1f - 0.6f * min(1f, abs(r - q) / 50f)
+        return w }
 
     /**
      * [n] = Wunschlänge. [kuerzlich] = Titel der letzten Würfe, sie rücken nach hinten, damit jeder Wurf anders wird.
@@ -78,7 +82,7 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
     // ---- Reihenfolge: jeder Übergang soll passen, und das Ganze einen Bogen haben ----
     private fun schritt(x: P, y: P): Float { var k = Mischung.kosten(x.t, x.a, y.t, y.a).toFloat(); if (x.ort != null && y.ort != null) k += min(3f, Klangfarbe.abstand(x.ort, y.ort) * 3f); if (x.wer.isNotEmpty() && x.wer == y.wer) k += 2.5f; return k }
     private fun kraft(m: List<P>): FloatArray { fun rang(f: (P) -> Float?): FloatArray { val da = m.mapNotNull(f).sorted(); return FloatArray(m.size) { i -> val v = f(m[i]); if (v == null || da.size < 2) 0.5f else da.indexOfFirst { it >= v } / (da.size - 1f) } }
-        val a = rang { it.a?.lufs?.takeIf { x -> x < 0 } }; val b = rang { x -> x.a?.klang?.takeIf { it.size == Klangfarbe.N }?.let { Klangfarbe.kraft(it) } }; val c = rang { x -> x.a?.bpm }
+        val a = rang { it.a?.lufs?.takeIf { x -> x < 0 } }; val b = rang { x -> x.a?.klang?.takeIf { it.size >= Klangfarbe.N }?.let { Klangfarbe.kraft(it) } }; val c = rang { x -> x.a?.bpm }
         val s = FloatArray(m.size) { a[it] * 0.35f + b[it] * 0.4f + c[it] * 0.25f }; val f = s.sorted(); return FloatArray(m.size) { f.indexOf(s[it]) / max(1f, m.size - 1f) } }
     private fun reihe(m: List<P>, w: java.util.Random): List<P> { val n = m.size; if (n < 4) return m
         val k = Array(n) { i -> FloatArray(n) { j -> if (i == j) 0f else schritt(m[i], m[j]) } }; val e = kraft(m)
@@ -93,7 +97,7 @@ class Wuerfel(titel: List<Titel>, private val angaben: (String) -> Angaben?, pri
             val neu = ganz(); if (neu <= ist || hitze > 0.02f && w.nextFloat() < exp((ist - neu) / hitze)) { ist = neu; if (ist < bw) { bw = ist; best = o.copyOf() } } else System.arraycopy(alt, 0, o, i, alt.size) }
         return best.map { m[it] } }
 
-    private fun thema(m: List<P>): String { val wort = ArrayList<String>(); val alle = p.mapNotNull { it.a?.klang?.takeIf { k -> k.size == Klangfarbe.N } }; val da = m.mapNotNull { it.a?.klang?.takeIf { k -> k.size == Klangfarbe.N } }
+    private fun thema(m: List<P>): String { val wort = ArrayList<String>(); val alle = p.mapNotNull { it.a?.klang?.takeIf { k -> k.size >= Klangfarbe.N } }; val da = m.mapNotNull { it.a?.klang?.takeIf { k -> k.size >= Klangfarbe.N } }
         // im Vergleich zum Rest des Genres, sonst wäre Darkpsy immer „dunkel“
         if (da.size >= 4 && alle.size >= 12) { fun lage(f: (ByteArray) -> Float): Float { val s = alle.map(f).sorted(); val d = da.map(f).sorted()[da.size / 2]; return s.count { it < d } / s.size.toFloat() }
             lage { Klangfarbe.hell(it) }.let { if (it < 0.36f) wort += "dunkel" else if (it > 0.64f) wort += "hell" }; lage { Klangfarbe.kraft(it) }.let { if (it < 0.36f) wort += "ruhig" else if (it > 0.64f) wort += "treibend" } }
