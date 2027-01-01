@@ -1,0 +1,159 @@
+20:25:06 ECHO Seite start
+20:25:06 ECHO Genres: 0 von 0 zugeordnet, 0 nach Klang oder Künstler, 31 ms
+HAKT seit 713 ms: null
+20:25:07 ECHO Bibliothek 8 Titel, 6 Alben
+OK     Eigene Musik da – 8
+20:25:07 ECHO Bandcamp gekauft
+20:25:07 ECHO Seite bandcamp
+20:25:07 ECHO Bandcamp gekauft
+20:25:07 ECHO Titelleiste: 1
+20:25:08 ECHO Bandcamp fuerdich
+OK     Vorschläge auch ohne Anmeldung, nach den Genres der eigenen Dateien
+OK     Stöbern braucht keinen Browser
+OK     Ehrliche Kennung – [Mukke/1.0 (+https://github.com/gansklebrig/mukke)]
+OK     Anmeldefenster öffnet sich
+20:25:14 ECHO Hinweis Angemeldet als gans. Deine Käufe kommen jetzt
+OK     Angemeldet – gans
+OK     Dialog geht von allein zu
+20:25:14 ECHO Bandcamp gekauft
+20:25:14 ECHO Genres: 8 von 8 zugeordnet, 0 nach Klang oder Künstler, 155 ms
+20:25:15 ECHO Bandcamp 36 Käufe, 1 Playlists
+OK     Alle Käufe da, über mehrere Seiten – 36 
+20:25:15 ECHO Hinweis Holt „Tiefefunk“ …
+20:25:15 ECHO Spielt Tiefefunk Teil 1 ab 0
+20:25:15 ECHO Genres: 16 von 19 zugeordnet, 0 nach Klang oder Künstler, 235 ms
+OK     Album ohne geholte Titel spielt – Tiefefunk Teil 1
+20:25:18 ECHO Neues auf Bandcamp: 9 Künstler angesehen
+20:25:19 ECHO Genres: 105 von 105 zugeordnet, 0 nach Klang oder Künstler, 57 ms
+20:25:21 ECHO Bandcamp-Titel da: 36 von 36
+OK     Titel kommen nach und nach von allein – 36 Alben, 145 Lieder
+20:25:21 ECHO Genres: 145 von 145 zugeordnet, 0 nach Klang oder Künstler, 47 ms
+OK     Browser geht nach kurzer Ruhe zu – 0
+20:25:21 ECHO Seite album:farngeister2|glutecho
+20:25:21 ECHO Spielt Glutecho Teil 1 ab 0
+OK     Kauf streamt – Glutecho Teil 1 1600
+OK     in der besseren Qualität
+20:25:25 ECHO Spielt Glutecho Teil 2 ab 0
+OK     Nächster Titel
+OK     Gespieltes wird angehört und liegt im Zwischenspeicher
+20:25:26 ECHO Spielt Glutecho Teil 2 ab 20000
+20:25:26 ECHO Geplant Album am Stück 0 ms bei 0
+OK     Springen
+OK     Doppelte Platte ist ein Eintrag, die Datei steht vorn
+OK     Gestreamter Zwilling nimmt die Datei – C:\Users\RUNNER~1\AppData\Local\Temp\pc-bandcamp-probe\Musik\Flächenreh\Nebelplatte\01 Abendnebel.mp3
+OK     Herz gilt für beide
+OK     Bandcamp-Playlist da, nur Gekauftes spielbar
+OK     Nicht Gekauftes spielt nie
+OK     Schlagworte gelten für die Genre-Knöpfe – 28
+20:25:26 ECHO Seite alben
+20:25:28 ECHO Geplant Album am Stück 0 ms bei 0
+OK     Alben filtern nach Bandcamp-Schlagworten – [(Balcony Vibes, 8), (Tekk, 7), (Trance, 7), (Bands, 7), (Instrumentals, 7), (Dub, 16), (Ambient, 12), (Dub techno, 8), (Techno, 8), (Drone, 7), (Handpan, 7), (Reggae, 7), (Hardtek, 7), (Psytrance, 7)]
+OK     Orte sind keine Genres
+OK     Alle herunterladen lässt Vorhandenes aus – 35 von 36
+20:25:30 ECHO Seite bandcamp
+20:25:30 ECHO Bandcamp listen
+20:25:31 ECHO Bandcamp gekauft
+20:25:32 ECHO Seite listen
+20:25:32 ECHO Seite titel
+OK     Keine Platzhalter in der Titelliste
+OK     Geschmack aus der Sammlung, ohne Städte – [Dub, Ambient, Dub Techno, Drone, Goa, Handpan]
+20:25:32 ECHO Seite bandcamp
+20:25:32 ECHO Bandcamp fuerdich
+OK     Erstes Regal gefüllt
+OK     Gekauftes fehlt in den Vorschlägen
+OK     Keine Wiederholungen im Regal
+OK     Mausrad rollt die Seite, nicht das Regal – 227 0.0
+OK     Umschalt + Mausrad schiebt das Regal – 332.0352
+OK     Regal lädt seitlich endlos nach – 39 → 312
+OK     Nach unten kommen weitere Regale – 1632 → 8992
+20:25:45 ECHO Bandcamp merkliste
+20:25:45 ECHO Seite alben
+20:25:46 ECHO Seite bandcamp
+20:25:46 ECHO Bandcamp fuerdich
+20:25:46 ECHO Wechsel Glutecho Teil 3
+OK     Stellen bleiben beim Weggehen und Zurückkommen – 7678/7678 20980.0/20980.0
+20:25:46 ECHO Bandcamp entdecken
+OK     Entdecken gefüllt
+OK     Schlagwort gewählt
+OK     Suche findet Alben und Künstler
+20:25:50 ECHO Seite bc:band-88
+OK     Künstlerseite – 5
+OK     Jeder Fund führt zum Künstler
+20:25:50 ECHO Seite wer:Suchband
+OK     Künstlerseite zeigt, was es auf Bandcamp noch gibt – [9, 1]
+20:25:51 ECHO Seite bc:album-77000000
+OK     Einzelseite mit Titelliste
+20:25:51 ECHO Seite bandcamp
+20:25:51 ECHO Bandcamp merkliste
+OK     Merkliste
+OK     Merkliste ist gespeichert
+20:25:52 ECHO Spielt Glutecho Teil 1 ab 0
+20:25:54 ECHO Reinhören album-77000000
+OK     Reinhören im Player von Bandcamp, Mukke pausiert
+20:25:56 ECHO Bandcamp spielt Probelied 1
+OK     Es spielt von allein, im Spieler von Mukke – Stand(offen=true, bereit=true, spielt=true, titel=Probelied 1, von=Suchband, ms=358, dauer=40000, fehler=, folge=true, zu=true, cover=https://f4.bcbits.com/img/a0000000001_16.jpg)
+OK     Nächstes Lied – Stand(offen=true, bereit=true, spielt=true, titel=Probelied 2, von=Suchband, ms=161, dauer=40000, fehler=, folge=true, zu=true, cover=https://f4.bcbits.com/img/a0000000001_16.jpg)
+OK     Spulen – Stand(offen=true, bereit=true, spielt=true, titel=Probelied 2, von=Suchband, ms=3345, dauer=40000, fehler=, folge=true, zu=true, cover=https://f4.bcbits.com/img/a0000000001_16.jpg)
+OK     Pause
+OK     Bleibt in Pause
+20:25:59 ECHO Bandcamp spielt Probelied 2
+OK     Weiter
+OK     Spielt Mukke wieder, macht der Player Pause und bleibt da
+20:26 ECHO Reinhören album-404
+OK     Nicht Freigegebenes sagt es – Stand(offen=true, bereit=true, spielt=false, titel=Gesperrt, von=y, ms=0, dauer=0, fehler=Bandcamp gibt das nicht zum Reinhören frei, folge=false, zu=true, cover=)
+OK     Schließen
+20:26:02 ECHO Bandcamp neu
+OK     Neues von den eigenen Künstlern – 9
+OK     Ausgeblendet bleibt ausgeblendet
+20:26:04 ECHO Neues auf Bandcamp: 9 Künstler angesehen
+20:26:05 ECHO Laden Steingeister 6 – Farnglut: Download unterbrochen. „Nochmal“ macht dort weiter
+20:26:05 ECHO Hinweis Steingeister 6 – Farnglut: Download unterbrochen. „Nochmal“ macht dort weiter
+OK     Abgebrochener Download meldet sich verständlich – Auftrag(album=bc:1006, name=Steingeister 6 – Farnglut, fehler=Download unterbrochen. „Nochmal“ macht dort weiter)
+20:26:05 ECHO Geladen Steingeister 6 – Farnglut
+20:26:05 ECHO Hinweis „Steingeister 6 – Farnglut“ liegt jetzt auf der Platte
+20:26:05 ECHO Bibliothek 13 Titel, 42 Alben
+OK     Heruntergeladen, die Datei übernimmt – null
+OK     Download wurde fortgesetzt
+20:26:05 ECHO Geladen Raumgeister 4 – Wassernacht
+20:26:05 ECHO Hinweis „Raumgeister 4 – Wassernacht“ liegt jetzt auf der Platte
+20:26:05 ECHO Bibliothek 14 Titel, 42 Alben
+OK     Einzelnes Lied geladen – null
+20:26:06 ECHO Bandcamp: Bandcamp antwortet unerwartet
+OK     Störung „kaputt“: verständlicher Hinweis, Sammlung bleibt – Bandcamp antwortet unerwartet
+20:26:06 ECHO Bandcamp gekauft
+20:26:06 ECHO Genres: 147 von 147 zugeordnet, 0 nach Klang oder Künstler, 35 ms
+OK     Störung „pruefung“: verständlicher Hinweis, Sammlung bleibt – Bandcamp möchte kurz prüfen, ob du ein Mensch bist
+OK     Prüfung wird angeboten
+20:26:27 ECHO Hinweis Angemeldet als gans. Deine Käufe kommen jetzt
+20:26:27 ECHO Bandcamp 36 Käufe, 1 Playlists
+OK     Mensch löst die Prüfung, danach geht alles weiter
+OK     Fenster hing nie – 820 ms
+OK     Keine Fehler in Fäden
+20:26:27 ECHO Seite start
+20:26:27 ECHO Seite einstellungen
+20:26:27 ECHO Bandcamp gekauft
+20:26:27 ECHO Seite bandcamp
+20:26:27 ECHO Bandcamp fuerdich
+20:26:28 ECHO Titelleiste: 1
+20:26:30 ECHO Bandcamp gekauft
+20:26:31 ECHO Seite start
+20:26:31 ECHO Seite einstellungen
+20:26:31 ECHO Titelleiste: 1
+OK     Farbwechsel lässt keine Hörer zurück – 2 → 2
+20:26:31 ECHO Bandcamp gekauft
+20:26:31 ECHO Seite bandcamp
+20:26:31 ECHO Bandcamp fuerdich
+20:26:32 ECHO Bandcamp gekauft
+20:26:33 ECHO Bandcamp abgemeldet
+OK     Abgemeldet: Käufe und Profil weg, Merkliste und Downloads bleiben – 14 false
+20:26:33 ECHO Bandcamp gekauft
+20:26:34 ECHO Hinweis Das ist kein Bandcamp-Link. Er beginnt mit https:// und gehört zu bandcamp.com
+OK     Fremder Link wird abgelehnt
+20:26:37 ECHO Hinweis Angemeldet als gans. Deine Käufe kommen jetzt
+20:26:37 ECHO Genres: 14 von 14 zugeordnet, 0 nach Klang oder Künstler, 1 ms
+20:26:38 ECHO Bandcamp 36 Käufe, 1 Playlists
+20:26:38 ECHO Genres: 14 von 17 zugeordnet, 0 nach Klang oder Künstler, 2 ms
+OK     Anmeldung mit dem Link aus der Mail – gans 36 
+20:26:38 ECHO Bandcamp: Bandcamp bremst gerade. In einer Viertelstunde geht es weiter
+OK     Störung „429“: verständlicher Hinweis, Sammlung bleibt – Bandcamp bremst gerade. In einer Viertelstunde geht es weiter
+71 von 71 bestanden

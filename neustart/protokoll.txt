@@ -1,0 +1,4 @@
+20:18:22 ECHO Seite start
+20:18:22 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 36 ms
+OK     Neustart läuft mit der neuen Fassung – Probe-Update
+1 von 1 bestanden

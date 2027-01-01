@@ -1,0 +1,12 @@
+20:28:10 ECHO Seite start
+20:28:10 ECHO Genres: 3 von 3 zugeordnet, 0 nach Klang oder Künstler, 38 ms
+20:28:11 ECHO Bibliothek 3 Titel, 1 Alben
+20:28:12 ECHO Titelleiste: 1
+20:28:13 ECHO SoundCloud-Player offen
+OK     Echt: Player bereit – Stand(offen=true, bereit=true, spielt=false, titel=Flickermood, von=Forss, ms=0, dauer=213890, fehler=, folge=false, zu=true, cover=)
+OK     Echt: nennt den Titel – Stand(offen=true, bereit=true, spielt=false, titel=Flickermood, von=Forss, ms=0, dauer=213890, fehler=, folge=false, zu=true, cover=)
+20:28:15 ECHO SoundCloud spielt
+OK     Echt: spielt – Stand(offen=true, bereit=true, spielt=true, titel=Flickermood, von=Forss, ms=1009, dauer=213890, fehler=, folge=false, zu=true, cover=)
+OK     Echt: Pause – Stand(offen=true, bereit=true, spielt=false, titel=Flickermood, von=Forss, ms=1009, dauer=213890, fehler=, folge=false, zu=true, cover=)
+ECHO Anmeldeadresse antwortet 200
+4 von 4 bestanden

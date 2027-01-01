@@ -1,0 +1,293 @@
+HAKT seit 720 ms: null
+20:16:17 ECHO Seite start
+20:16:17 ECHO Genres: 0 von 0 zugeordnet, 0 nach Klang oder Künstler, 6 ms
+20:16:17 ECHO Bibliothek 13 Titel, 10 Alben
+OK     Musik eingelesen – 13 Titel, 10 Alben
+OK     Beim Start wartet nicht das Suchfeld auf Tasten
+20:16:18 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 344 ms
+20:16:20 ECHO Seite alben
+20:16:21 ECHO Titelleiste: 1
+OK     Alben nach Genre – [(Hip-Hop, 2), (Bands, 2), (Balcony Vibes, 2), (Trance, 1), (Dub, 2), (Rock, 2), (Techno, 2), (Psytrance, 1), (Ambient, 1)]
+OK     Genre filtert die Alben – (Hip-Hop, 2)
+OK     Genres werden nie abgeschnitten – [true, true, true, true]
+OK     Meistgehörte Genres stehen vorn – [Alle, Stilrichtung 42  2, Stilrichtung 8  2, Stilrichtung 1  2, Stilrichtung 2  2, Stilrichtung 3  2, Stilrichtung 4  2, Weitere]
+OK     Unter „Weitere“ stehen alle Genres – 60
+OK     Wahl aus „Weitere“ ist vorn zu sehen
+20:16:23 ECHO Update 999999 geladen
+20:16:23 ECHO Hinweis Version Probe-Update ist geladen und gilt ab dem nächsten Start
+OK     Umlaute und Angaben aus der Datei
+20:16:24 ECHO Seite album:flächenreh|nebelplatte
+20:16:25 ECHO Seite titel
+20:16:25 ECHO Seite kuenstler
+20:16:26 ECHO Spielt Abendnebel ab 0
+OK     Spielt und die Zeit läuft – 1280
+OK     Analyse kommt von allein – 0.0 BPM A -24.615156 LUFS
+20:16:27 ECHO Spielt Abendnebel ab 23026
+20:16:28 ECHO Geplant Album am Stück 0 ms bei 0
+20:16:36 ECHO Wechsel Größe des Waldes
+OK     Geht von allein weich ins nächste Lied – Größe des Waldes
+OK     Pause hält an – 26 → 86
+OK     Weiter macht weiter
+20:16:38 ECHO Spielt Tau ab 0
+OK     Nächster Titel von Hand
+20:16:38 ECHO Seite herzen
+OK     Favoriten
+20:16:39 ECHO Seite liste:1
+OK     Playlist umsortiert
+20:16:39 ECHO Seite suche:nebel
+20:16:40 ECHO Seite schlange
+20:16:41 ECHO Seite einstellungen
+OK     Klangfarbe gemessen – 13 von 13
+OK     Alte Angaben werden erneuert – 119.98124
+20:16:45 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 3 ms
+20:16:45 ECHO Hinweis Alles analysiert: 13 von 13 Songs haben ein Genre
+OK     Ganze Sammlung analysieren läuft durch
+20:16:45 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 1 ms
+OK     Alle haben ein Genre – 13, geahnt 0, weitere [Ambient]
+20:16:45 ECHO Seite start
+20:16:47 ECHO Gewürfelt Bands: 2 von 2, 
+OK     Würfel Bands – 2 Titel, 
+20:16:47 ECHO Gewürfelt Flow: 4 von 4, um 120 BPM
+OK     Würfel Flow – 4 Titel, um 120 BPM
+20:16:47 ECHO Gewürfelt Hip-Hop: 2 von 2, 
+OK     Würfel Hip-Hop – 2 Titel, 
+20:16:47 ECHO Gewürfelt Sleep: 3 von 3, ohne Beat
+OK     Genre-Knopf findet Ambient – 3
+20:16:47 ECHO Hinweis Schlaf-Mix: bleibt durchgehend leise
+20:16:47 ECHO Spielt Tau ab 0
+OK     Schlaf-Mix läuft leise
+20:16:47 ECHO Hinweis Sucht Ähnliches zu „Tau“ …
+20:16:47 ECHO Hinweis Dazu findet Mukke noch nichts Passendes
+20:16:48 ECHO Spielt Abendnebel ab 0
+OK     Danach wieder normal
+OK     Gespeichert
+20:16:48 ECHO Spielt Stück 0 ab 0
+OK     Umzug fragt vorher
+20:16:50 ECHO Seite album:band0|platte0
+OK     Vom laufenden Lied zum Album und in eine Playlist – album:band0|platte0
+OK     Tempo mitklopfen auf der Album-Seite – 150.0
+20:16:51 ECHO Hinweis Datei kopiert. Im Messenger mit Strg + V einfügen
+OK     Datei teilen: liegt zum Einfügen bereit – C:\Users\RUNNER~1\AppData\Local\Temp\pc-probe\Musik\Band 0\Platte 0\Stück 0.mp3
+20:16:51 ECHO Seite einstellungen
+20:16:51 ECHO Umzug: 13 Titel, 0 Kapitel
+20:16:51 ECHO Spielt Stück 0 ab 2740
+20:16:51 ECHO Umzug: Umgezogen: 14 Dateien liegen jetzt in „Umgezogen ä“
+20:16:51 ECHO Bibliothek 13 Titel, 10 Alben
+OK     Umzug hin: alle Dateien drüben, nichts doppelt – Umgezogen: 14 Dateien liegen jetzt in „Umgezogen ä“ 13/13 [D:\a\mukke\mukke\pc-bericht\Umgezogen ä]
+OK     Umzug hin: Favoriten, Playlist, Stelle, Hörzeit, Analysen da – 13 Analysen, 0 Einträge
+OK     Umzug hin: Musik spielt weiter – 4040 4440
+20:16:53 ECHO Umzug: 13 Titel, 0 Kapitel
+20:16:53 ECHO Spielt Stück 0 ab 4640
+20:16:53 ECHO Umzug: Umgezogen: 14 Dateien liegen jetzt in „Musik“
+20:16:53 ECHO Bibliothek 13 Titel, 10 Alben
+OK     Umzug zurück: alle Dateien drüben, nichts doppelt – Umgezogen: 14 Dateien liegen jetzt in „Musik“ 13/13 [C:\Users\RUNNER~1\AppData\Local\Temp\pc-probe\Musik]
+OK     Umzug zurück: Favoriten, Playlist, Stelle, Hörzeit, Analysen da – 13 Analysen, 0 Einträge
+OK     Umzug zurück: Musik spielt weiter – 5820 6200
+OK     Nichts wartet mehr auf einen Umzug
+20:16:54 ECHO Seite start
+20:16:54 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 4 ms
+20:16:54 ECHO Seite einstellungen
+20:16:54 ECHO Seite start
+20:16:55 ECHO Seite einstellungen
+20:16:55 ECHO Seite start
+20:16:55 ECHO Seite einstellungen
+20:16:56 ECHO Seite start
+20:16:56 ECHO Seite einstellungen
+20:16:56 ECHO Seite start
+20:16:57 ECHO Seite einstellungen
+20:16:57 ECHO Analysen abgegeben: 13
+20:16:57 ECHO Abgleich übernommen
+OK     Abgleich eingerichtet
+OK     Fenster bleibt beim Abgleich bedienbar – längste Pause 38 ms
+OK     Fortschritt wird gezeigt – [Abgleich: Holt die Listen der anderen Geräte, Abgleich: Vergleicht, Abgleich: Übernimmt 4003 Änderungen, Abgleich: Gibt deine Listen ab, Abgleich: Hörzeit]
+OK     Playlist vom Handy erscheint
+OK     Herz vom Handy erscheint
+20:16:57 ECHO Seite liste:2
+20:16:59 ECHO Abgleich fertig
+OK     Neues Herz geht von allein raus – 2071 ms
+OK     Podcast-Abo vom Handy ist da – [Folge drei, Folge zwei, Folge eins]
+20:16:59 ECHO Seite podcasts
+OK     Neue Folgen sind wirklich zu sehen
+20:17 ECHO Seite podcast:pod:7fb627f16e7c
+20:17:01 ECHO Spielt Folge eins ab 0
+OK     Podcast streamt, die nächsten Folgen stehen an – 1580
+20:17:02 ECHO Spielt Folge eins ab 40000
+OK     Springen im Strom – 41020
+20:17:04 ECHO Spielt Folge eins ab 21080
+20:17:04 ECHO Spielt Folge eins ab 1080
+OK     Zweimal 20 Sekunden zurück – 41080 -> 1080
+20:17:04 ECHO Spielt Folge eins ab 21080
+20:17:04 ECHO Spielt Folge eins ab 41080
+OK     Und wieder vor – 41080
+OK     Folge führt zum Podcaster – [Podcast öffnen, Mehr von Klickgans]
+20:17:04 ECHO Seite podcastwer:Klickgans
+OK     Seite des Podcasters
+OK     Album führt zum Künstler
+20:17:04 ECHO Seite wer:Klickgans
+20:17:05 ECHO Seite podcast:pod:7fb627f16e7c
+20:17:05 ECHO Spielt Folge eins ab 42120
+20:17:05 ECHO Abgleich fertig
+20:17:09 ECHO Abgleich fertig
+OK     Tempo 1,5 läuft schneller – 4500 ms in 3 s
+20:17:09 ECHO Spielt Folge eins ab 48870
+20:17:09 ECHO Seite jetzt
+OK     Kapitel aus der Beschreibung
+20:17:11 ECHO Spielt Folge zwei ab 0
+OK     Stelle in der Folge ist gemerkt – 50130
+OK     Gehörtes verschwindet aus den neuen Folgen
+OK     Folge heruntergeladen
+OK     Download gelöscht
+OK     Folgen tauchen nicht in der Musik auf
+20:17:11 ECHO Spielt Abendnebel ab 0
+20:17:13 ECHO Abgleich fertig
+20:17:14 ECHO Spielt Größe des Waldes ab 0
+OK     Nach einer Pause beginnt das neue Lied sofort, ohne Blende – false 1300
+20:17:15 ECHO Spielt Abendnebel ab 0
+OK     Ausgeblendetes Album ist überall weg – 9/10 1
+20:17:15 ECHO Genres: 10 von 10 zugeordnet, 0 nach Klang oder Künstler, 2 ms
+20:17:15 ECHO Spielt Morgenrot ab 0
+OK     Auch nicht in Mixen und beim Mischen
+20:17:15 ECHO Seite weg
+20:17:16 ECHO Seite album:flächenreh|nebelplatte
+OK     Steht bei den Ausgeblendeten und geht noch auf
+20:17:16 ECHO Spielt Abendnebel ab 0
+OK     Wieder eingeblendet
+OK     Nextory: Buch, Stelle und Zustand gelesen – Der Nebelwald Mara Mond, Kapitel 3 70000 true
+OK     Nextory: Pause, und eine andere App ist dran
+OK     Nextory: nichts offen
+OK     Klick daneben schließt das offene Fenster – true true true
+OK     Danach ist Mukke frei
+OK     Getipptes geht dabei nicht verloren
+OK     Hörbuch geht beim zweiten Kapitel weiter
+20:17:17 ECHO Seite buch:pod:lv-probe
+20:17:17 ECHO Seite buecher
+OK     Gekauftes ZIP in Downloads erkannt – [Die Eule]
+20:17:19 ECHO Abgleich fertig
+20:17:19 ECHO Hinweis „Die Eule“ steht im Regal
+OK     Gekauftes Buch steht im Regal – [Das Gespenst: 3, Platte 0: 3]
+OK     Kapitel in Lesefolge, Datei da – [Hörbücher, Die Eule, Kapitel 1.mp3, Kapitel 2.mp3, Kapitel 3.mp3]
+OK     Danach wartet nichts mehr in Downloads
+20:17:19 ECHO Spielt Stück 0 ab 0
+OK     Eigenes Buch spielt
+20:17:19 ECHO Seite buch:buch:1cc0069057c8
+20:17:20 ECHO Bibliothek 13 Titel, 10 Alben
+20:17:22 ECHO Abgleich fertig
+OK     Hörbuch taucht nicht bei der Musik auf – 13
+20:17:22 ECHO Umzug: 0 Titel, 3 Kapitel
+20:17:22 ECHO Spielt Stück 0 ab 0
+20:17:23 ECHO Umzug: Umgezogen: 3 Dateien liegen jetzt in „Bücher neu“
+20:17:23 ECHO Bibliothek 13 Titel, 10 Alben
+OK     Hörbücher umgezogen, Stelle und Gehörtes da – Umgezogen: 3 Dateien liegen jetzt in „Bücher neu“ [D:\a\mukke\mukke\pc-bericht\Bücher neu\Die Eule\Kapitel 1.mp3, D:\a\mukke\mukke\pc-bericht\Bücher neu\Die Eule\Kapitel 2.mp3, D:\a\mukke\mukke\pc-bericht\Bücher neu\Die Eule\Kapitel 3.mp3]
+OK     Handy am Kabel wird erkannt
+OK     Browser kann an Mukke zurückgeben – true mukke://soundcloud/?probe=1
+20:17:25 ECHO Abgleich fertig
+OK     Hilfsprogramm fürs Handy-Fenster geladen und startbar – scrcpy 4.1 <https://github.com/Genymobile/scrcpy> / kein Handy
+20:17:28 ECHO Spielt Abendnebel ab 0
+20:17:28 ECHO Seite jetzt
+OK     Songtext neben der Datei gefunden
+OK     Klangbild hört mit
+OK     Klangbild 0 ist bunt – 2483
+OK     Klangbild 1 ist bunt – 1107
+OK     Klangbild 2 ist bunt – 2950
+OK     Anlage erkannt
+OK     Anlage bekommt Ton – null {log=[Stop, SetAVTransportURI, Play, GetVolume, GetPositionInfo], daten=917504.0, pegel=255.0, laut=30.0}
+OK     Lautstärke der Anlage
+OK     Der Hauptregler stellt die Anlage selbst – 33.0 80 1.0
+OK     Der Knopf nennt die Anlage – [Spielt auf Testbox (A)]
+OK     Pause hält auch die Anlage an
+20:17:44 ECHO Spielt Größe des Waldes ab 0
+20:17:45 ECHO Abgleich fertig
+OK     Nach der Pause bekommt die Anlage für ein anderes Lied einen frischen Strom – 1 2
+OK     Zurück am PC
+OK     Am PC gilt wieder seine eigene Lautstärke
+20:17:58 ECHO Anlage Testbox: de.gansklebrig.mukke.pc.Anlage$Gesperrt: holt den Ton nicht ab
+OK     Holt die Anlage den Ton nicht ab, sagt Mukke das und spielt hier weiter – Die Anlage kommt nicht an Mukke heran. Meist sperrt das die Windows-Firewall. 9.2578609
+20:17:58 ECHO Geplant Album am Stück 0 ms bei 0
+OK     Gruppe spielt mit den Anlagen, die da sind – Nicht alle Anlagen der Gruppe antworten
+20:18:04 ECHO Firewall freigegeben: true
+OK     Firewall-Freigabe klappt
+OK     Anklopfen findet eine Anlage – [Klopfbox]
+20:18:05 ECHO Hinweis Pause nach diesem Titel
+20:18:05 ECHO Spielt Größe des Waldes ab 30500
+20:18:05 ECHO Geplant Album am Stück 0 ms bei 0
+20:18:05 ECHO Abgleich fertig
+20:18:06 ECHO Wechsel Tau
+20:18:06 ECHO Hinweis Gute Nacht
+OK     Pause nach diesem Titel
+20:18:06 ECHO Genres: 13 von 13 zugeordnet, 0 nach Klang oder Künstler, 0 ms
+OK     Passendes gefunden – [Stück 5, Stück 2]
+20:18:06 ECHO Seite rueckblick
+20:18:08 ECHO Seite liste:3
+20:18:08 ECHO Hinweis 3 von 3 Liedern gefunden
+OK     M3U eingelesen
+OK     Kleines Fenster
+OK     Schlüssel liegt verschlüsselt und lässt sich wieder lesen
+OK     Update geladen, abgebrochener Download fortgesetzt – Version Probe-Update ist geladen und gilt ab dem nächsten Start
+20:18:10 ECHO Spielt Abendnebel ab 0
+20:18:10 ECHO Seite start
+20:18:10 ECHO Seite einstellungen
+20:18:10 ECHO Abgleich fertig
+20:18:11 ECHO Titelleiste: 1
+20:18:11 ECHO Seite start
+20:18:11 ECHO Seite einstellungen
+20:18:11 ECHO Seite alben
+20:18:11 ECHO Titelleiste: 1
+20:18:12 ECHO Seite start
+20:18:12 ECHO Seite einstellungen
+20:18:12 ECHO Titelleiste: 1
+20:18:12 ECHO Seite start
+20:18:12 ECHO Seite einstellungen
+20:18:12 ECHO Seite alben
+20:18:13 ECHO Titelleiste: 1
+20:18:13 ECHO Seite start
+20:18:13 ECHO Seite einstellungen
+20:18:13 ECHO Titelleiste: 1
+20:18:13 ECHO Seite start
+20:18:13 ECHO Seite einstellungen
+20:18:14 ECHO Seite alben
+20:18:14 ECHO Titelleiste: 1
+20:18:14 ECHO Seite start
+20:18:14 ECHO Seite einstellungen
+20:18:15 ECHO Titelleiste: 1
+20:18:15 ECHO Seite start
+20:18:15 ECHO Seite einstellungen
+20:18:15 ECHO Seite alben
+20:18:15 ECHO Titelleiste: 1
+20:18:15 ECHO Seite start
+20:18:15 ECHO Seite einstellungen
+20:18:16 ECHO Titelleiste: 1
+20:18:16 ECHO Seite start
+20:18:16 ECHO Seite einstellungen
+20:18:16 ECHO Seite alben
+20:18:16 ECHO Titelleiste: 1
+OK     Schrift in allen Farben gut lesbar – []
+20:18:17 ECHO Seite start
+20:18:17 ECHO Seite einstellungen
+20:18:17 ECHO Seite start
+20:18:17 ECHO Seite einstellungen
+20:18:17 ECHO Seite start
+20:18:17 ECHO Seite einstellungen
+20:18:17 ECHO Seite start
+20:18:17 ECHO Seite einstellungen
+20:18:17 ECHO Titelleiste: 1
+20:18:18 ECHO Seite start
+20:18:18 ECHO Seite einstellungen
+20:18:18 ECHO Titelleiste: 1
+20:18:18 ECHO Seite start
+20:18:18 ECHO Seite einstellungen
+20:18:18 ECHO Seite start
+20:18:18 ECHO Titelleiste: 1
+20:18:18 ECHO Titelleiste: 1
+20:18:18 ECHO Titelleiste: 1
+OK     Alte Fenster geben ihren Speicher frei – 0 von 6 noch da
+OK     Farbwechsel lässt nichts zurück – (1, 1) 1 1
+OK     Musik läuft beim Farbwechsel weiter
+OK     Titelleiste von Windows eingefärbt – 1
+OK     Kein Blau
+20:18:19 ECHO Seite start
+20:18:19 ECHO Seite einstellungen
+20:18:19 ECHO Seite start
+20:18:19 ECHO Titelleiste: 1
+20:18:19 ECHO Titelleiste: 1
+20:18:20 ECHO Seite titel
+113 von 113 bestanden

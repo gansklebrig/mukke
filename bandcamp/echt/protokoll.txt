@@ -1,0 +1,38 @@
+HAKT seit 720 ms: null
+20:26:55 ECHO Seite start
+20:26:55 ECHO Genres: 14 von 17 zugeordnet, 0 nach Klang oder Künstler, 57 ms
+OK     Echt: Entdecken – BcNeu(id=album-3213274386, titel=SloTech, kuenstler=Der K, cover=https://f4.bcbits.com/img/a2778299343_16.jpg, seite=https://derk3.bandcamp.com/album/slotech, datum=1798761600)
+OK     Echt: nächste Seite bringt anderes – 40
+20:26:55 ECHO Bibliothek 14 Titel, 42 Alben
+OK     Echt: zwei Schlagworte – 40
+20:26:55 ECHO Titelleiste: 1
+OK     Echt: Suche – 50
+OK     Echt: Albumseite mit Titeln und Schlagworten – 8 [experimental, funk, reggae, dub, dub techno, minimal, Italy]
+OK     Echt: Künstlerseite – 1
+OK     Echt: Erscheinungstag
+OK     Echt: Cover
+OK     Echt: Konto fragt nach Anmeldung, statt etwas zu melden
+FEHLER Echt: Anmeldeseite im sichtbaren Fenster – https://bandcamp.com/login 0 Enter the characters seen in the image below:
+
+Download audio CAPTCHA
+Answer
+Submit
+OK     Echt: Player zeigt das Album –  
+SloTech download share
+Der K
+  
+1.Pressure04:22
+2.Dread04:38
+3.Reality04:02
+4.Night05:06
+5.King04:54
+6.Island04:27
+7.M
+20:27:08 ECHO Reinhören album-3213274386
+OK     Echt: Reinhören startet oder sagt, warum nicht – Stand(offen=true, bereit=true, spielt=false, titel=SloTech, von=Der K, ms=0, dauer=0, fehler=Bandcamp fragt, ob du ein Mensch bist: ⋮ › Fenster zeigen, folge=false, zu=true, cover=https://f4.bcbits.com/img/a2778299343_16.jpg)
+Reinhören echt: Stand(offen=true, bereit=true, spielt=false, titel=SloTech, von=Der K, ms=0, dauer=0, fehler=Bandcamp fragt, ob du ein Mensch bist: ⋮ › Fenster zeigen, folge=false, zu=true, cover=https://f4.bcbits.com/img/a2778299343_16.jpg), Anlagen [], 
+20:27:08 ECHO Bandcamp gekauft
+20:27:08 ECHO Seite bandcamp
+20:27:08 ECHO Bandcamp fuerdich
+OK     Echt: Für dich füllt sich
+12 von 13 bestanden

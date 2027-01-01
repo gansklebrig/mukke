@@ -1,0 +1,98 @@
+20:27:20 ECHO Seite start
+20:27:20 ECHO Genres: 0 von 0 zugeordnet, 0 nach Klang oder Künstler, 6 ms
+20:27:20 ECHO Bibliothek 3 Titel, 1 Alben
+20:27:20 ECHO Genres: 3 von 3 zugeordnet, 0 nach Klang oder Künstler, 138 ms
+20:27:20 ECHO Seite soundcloud
+20:27:20 ECHO SoundCloud entdecken
+20:27:21 ECHO Titelleiste: 1
+20:27:22 ECHO SoundCloud: Anmeldung im Browser offen
+20:27:23 ECHO Hinweis SoundCloud hat die Verbindung nicht erlaubt
+OK     Abgelehnt: verständlich, nicht verbunden
+20:27:24 ECHO SoundCloud: Anmeldung im Browser offen
+OK     Fremde Rückleitung wird abgelehnt
+20:27:26 ECHO SoundCloud verbunden
+20:27:26 ECHO Hinweis Verbunden als Gansklebrig
+OK     Verbunden, ohne die Rückleitung umzustellen – Gansklebrig
+OK     Dialog geht zu
+20:27:26 ECHO SoundCloud entdecken
+OK     Neues von Leuten, denen er folgt
+OK     Regal lädt seitlich nach – 150
+OK     Ähnliches zu Titeln, die gefallen
+OK     Genres – [GET /tracks?genres=Dub&limit=50&linked_partitioning=true&access=playable,preview&created_at[from]=2026-11-17 00:00:00, GET /tracks?genres=Ambient&limit=50&linked_partitioning=true&access=playable,preview&created_at[from]=2026-11-17 00:00:00]
+20:27:33 ECHO SoundCloud meine
+OK     Reiter meine – 3
+20:27:34 ECHO SoundCloud likes
+OK     Reiter likes – 150
+20:27:34 ECHO SoundCloud listen
+OK     Reiter listen – 7
+20:27:34 ECHO SoundCloud leute
+OK     Reiter leute – 18
+20:27:34 ECHO SoundCloud likes
+20:27:35 ECHO SoundCloud entdecken
+OK     Stellen bleiben – 2450 8986.0
+20:27:35 ECHO SoundCloud suche
+OK     Suche
+OK     Suche lädt beim Blättern nach – 100
+OK     Leute finden
+20:27:37 ECHO Seite sc:band-soundcloud:users:30
+OK     Profil zeigt seine Titel
+20:27:37 ECHO Spielt Eigenes 0 ab 0
+20:27:40 ECHO SoundCloud-Player offen
+20:27:41 ECHO SoundCloud spielt
+OK     SoundClouds Player spielt, Mukke macht Pause – Stand(offen=true, bereit=true, spielt=true, titel=Titel t800, von=Reh, ms=0, dauer=200000, fehler=, folge=false, zu=true, cover=)
+OK     Der Player rechts zeigt ihn
+OK     Zeit läuft mit
+OK     Pause aus Mukke
+20:27:44 ECHO SoundCloud spielt
+OK     Weiter aus Mukke
+OK     Lautstärke stellt auch SoundCloud – [GET /laut?0, GET /laut?0, GET /laut?37]
+OK     Fenster von SoundCloud liegt nicht im Weg – {left=-30000.0, top=0.0, width=460.0, height=560.0, windowState=normal}
+OK     und lässt sich hervorholen – {left=200.0, top=140.0, width=460.0, height=560.0, windowState=normal}
+OK     Mukke spielt: SoundCloud hält an, und Mukke spielt weiter – Stand(offen=true, bereit=true, spielt=false, titel=Titel t800, von=Reh, ms=3600, dauer=200000, fehler=, folge=false, zu=true, cover=) true
+20:27:49 ECHO SoundCloud spielt
+OK     und umgekehrt
+20:27:49 ECHO Seite soundcloud
+20:27:49 ECHO SoundCloud meine
+OK     Vor der ersten Playlist wird gefragt
+20:27:49 ECHO Hinweis Stellt 3 Titel zusammen …
+20:27:49 ECHO SoundCloud Folge 3
+20:27:49 ECHO SoundCloud-Player offen
+20:27:50 ECHO SoundCloud spielt
+OK     Private Playlist angelegt und im Player – Stand(offen=true, bereit=true, spielt=true, titel=Listentitel 1, von=Reh, ms=400, dauer=200000, fehler=, folge=true, zu=true, cover=)
+OK     Nächster Titel der Folge
+20:27:51 ECHO Hinweis Stellt 3 Titel zusammen …
+20:27:51 ECHO SoundCloud Folge 3
+OK     Beim zweiten Mal dieselbe Playlist
+20:27:51 ECHO SoundCloud suche
+20:27:51 ECHO SoundCloud-Player offen
+OK     Abgelaufener Zugang wird still erneuert
+OK     Störung 429 verständlich
+OK     Störung kaputt verständlich
+OK     Nichts davon in der eigenen Musik
+OK     Bilder nur im Speicher – []
+OK     Schlüssel liegen verschlüsselt
+20:27:52 ECHO Seite start
+20:27:52 ECHO SoundCloud spielt
+20:27:52 ECHO Seite einstellungen
+20:27:52 ECHO Seite soundcloud
+20:27:52 ECHO SoundCloud entdecken
+20:27:52 ECHO Titelleiste: 1
+20:27:55 ECHO Seite start
+20:27:55 ECHO Seite einstellungen
+20:27:56 ECHO Titelleiste: 1
+OK     Farbwechsel lässt nichts zurück
+20:27:56 ECHO Seite soundcloud
+20:27:56 ECHO SoundCloud likes
+OK     Schmal: Karte unten
+OK     Player geht zu – 0
+20:27:58 ECHO SoundCloud leute
+OK     Zugang entzogen: zurück zum Verbinden
+OK     Client ID ist noch da – meine-id
+20:27:59 ECHO SoundCloud: Anmeldung im Browser offen
+20:28:01 ECHO SoundCloud verbunden
+20:28:01 ECHO Hinweis Verbunden als Gansklebrig
+OK     Verbunden über die Skript-Weiterleitung
+OK     Getrennt: bei SoundCloud abgemeldet, Profil weg
+OK     Fenster hing nie – 238 ms
+OK     Keine Fehler in Fäden
+46 von 46 bestanden

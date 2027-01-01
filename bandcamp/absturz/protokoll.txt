@@ -1,0 +1,4 @@
+HAKT seit 719 ms: null
+20:26:47 ECHO Seite start
+OK     Browser antwortet – {"fan_id": 4242, "collection_summary": {"username": "gans"}}
+20:26:48 ECHO Genres: 14 von 17 zugeordnet, 0 nach Klang oder Künstler, 516 ms
