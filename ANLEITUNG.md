@@ -191,6 +191,10 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Bedienen:** Doppelklick spielt. Rechtsklick (oder ⋮) öffnet das Menü. In Playlists und in der Warteschlange ziehst du Titel mit der Maus an ihren Platz, „Entf“ nimmt sie heraus. Doppelklick auf einen Regler stellt den Grundwert ein.
 
+**Mehr von jemandem:** Rechtsklick auf Album, Lied, Podcast oder Hörbuch › „Mehr von …“ (am Handy gedrückt halten). Bei Musik steht oben, was du hast, darunter, was es auf Bandcamp noch gibt; „Auf SoundCloud suchen“ geht von dort weiter. Bei Podcasts und Hörbüchern sucht Mukke nach derselben Person.
+
+**20 Sekunden vor und zurück:** die Tasten „−20“ und „+20“ neben der Pause-Taste oder die Pfeiltasten. Mehrmals drücken zählt zusammen. Gut, um Werbung zu überspringen, die der Podcast nicht als Kapitel kennzeichnet.
+
 **Aufbau:** Oben die Bereiche, unter „Sammlung“ stehen Alben, Titel, Künstler, Favoriten, Playlists und Rückblick. Rechts läuft die Musik, darunter „Danach“, „Songtext“ und „Passt dazu“. Machst du das Fenster schmal, wandert der Spieler nach unten.
 
 **Lieder teilen:** Am Handy ⋮ neben dem Lied oder im Spieler: „Bandcamp-Link teilen“ schickt die Bandcamp-Seite, „Datei teilen“ das Lied selbst. Angezeigt wird nur, was es zu dem Lied gibt. Mehrere Lieder: eins gedrückt halten, weitere antippen, dann „Teilen“. Am PC Rechtsklick › „Teilen“: Link oder Datei kopieren und im Messenger mit Strg + V einfügen.
@@ -216,7 +220,7 @@ Den Schlüssel gibst du nur in Mukke ein, nirgends sonst. Er liegt dort verschl�
 
 **Aussehen:** Einstellungen › Aussehen: dunkel, hell oder wie Windows, dazu fünf Farbwelten.
 
-**Tasten:** Leertaste = Pause, Pfeile = 10 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
+**Tasten:** Leertaste = Pause, Pfeile = 20 Sekunden vor/zurück, Strg + Pfeile = Titel wechseln und Lautstärke, L = Favorit, Z = Zufall, W = Wiederholen, Q = Warteschlange, Strg + F = Suchen, Rücktaste = zurück. F1 zeigt alle.
 
 **Klemmt etwas?** Einstellungen › „Fehlerprotokoll kopieren“ und den Text in den Chat einfügen. Schlüssel stehen nie darin.
 

@@ -97,7 +97,10 @@ fun Fenster.soundcloudSeite(k: String = "soundcloud"): Fenster.Seite { if (k.sta
         when (hier) { "entdecken" -> { if (!vorDa) { vorDa = true; vor.neu(scRegale()) }; vor.auffuellen(); vor.v.repaint() }; "suche" -> { }; else -> eigene[hier]?.holen() }; seite?.putClientProperty("suchen", if (hier == "suche") such else eigene[hier]?.filter) }
     geh = { x -> hier = x; for ((n, r) in reiter) r.an = n == x; stapel.show(mitte, x); Ort.echo("SoundCloud $x"); auffrischen(); if (x == "suche" && such.text.isEmpty()) such.requestFocusInWindow() }
     val v = Flaeche().apply { layout = BorderLayout(); add(kopf, BorderLayout.NORTH); add(inhalt, BorderLayout.CENTER); putClientProperty("reiter", geh) }; seite = v; for ((n, r) in reiter) r.an = n == hier; stapel.show(mitte, hier)
-    return Seite("SoundCloud", v) { auffrischen() } }
+    return Seite("SoundCloud", v) { if (scFrage.isNotEmpty() && Sc.verbunden) { such.text = scFrage; scFrage = ""; geh("suche"); suchen() } else auffrischen() } }
+private var scFrage = ""
+/** Den SoundCloud-Bereich mit dieser Suche öffnen. */
+internal fun Fenster.scSuchen(s: String) { scFrage = s; zeige("soundcloud") }
 
 /** Gitter mit Kopfzeile, „Alle nacheinander“ und Nachladen beim Hinunterscrollen. */
 private class ScGitter(private val f: Fenster, oben: List<JComponent>, anfang: String, private val folge: Boolean) { private var weiter: String? = null; private var nr = 0; private var laedt = false; private val t = wort(anfang, Schrift.n(13)); private val g: BcGitter; val inhalt get() = g.inhalt

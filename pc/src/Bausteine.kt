@@ -50,7 +50,7 @@ fun absatz(s: String, c: Color = C.MATT, breite: Int = 400) = Schild("<html><div
 open class Flaeche(val hinten: () -> Color = { C.GRUND }) : JPanel() { init { isOpaque = true }; override fun paintComponent(g: Graphics) { g.color = hinten(); g.fillRect(0, 0, width, height) } }
 
 /** Taste mit Zeichen; Tastatur und Vorlesen gehen mit. */
-class Taste(zeichen: String, was: String, private val gross: Int = 20, private val kante: Int = 40, private val tun: (MouseEvent?) -> Unit) : JComponent() {
+class Taste(zeichen: String, was: String, private val gross: Int = 20, private val kante: Int = 40, /** Statt eines Zeichens */ private val schrift: String = "", private val tun: (MouseEvent?) -> Unit) : JComponent() {
     var zeichen = zeichen; set(v) { if (v != field) { field = v; repaint() } }; var farbe: Color = C.TEXT; set(v) { if (v != field) { field = v; repaint() } }; var gefuellt = false; private var drueber = false; private var weil = 0f; private val t = Timer(15) { e -> weil = (weil + if (drueber) 0.2f else -0.15f).coerceIn(0f, 1f); repaint(); if (weil == 0f || weil == 1f) (e.source as Timer).stop() }
     var was = was; set(v) { field = v; toolTipText = v; getAccessibleContext()?.accessibleName = v }
     init { toolTipText = was; preferredSize = Dimension(kante, kante); minimumSize = preferredSize; maximumSize = preferredSize; isFocusable = true; cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
@@ -59,7 +59,7 @@ class Taste(zeichen: String, was: String, private val gross: Int = 20, private v
     override fun getAccessibleContext(): javax.accessibility.AccessibleContext { if (accessibleContext == null) accessibleContext = object : AccessibleJComponent() { override fun getAccessibleRole() = javax.accessibility.AccessibleRole.PUSH_BUTTON }.apply { accessibleName = was }; return accessibleContext }
     override fun paintComponent(g0: Graphics) { val g = g0.fein(); val s = minOf(width, height).toDouble(); val x = (width - s) / 2; val y = (height - s) / 2
         if (gefuellt) { g.color = if (drueber) C.HELL else C.GOLD; g.fill(Ellipse2D.Double(x, y, s, s)) } else if (weil > 0) { g.color = Color(C.GOLD.red, C.GOLD.green, C.GOLD.blue, (28 * weil).toInt()); g.fill(Ellipse2D.Double(x, y, s, s)) }
-        if (isFocusOwner) { g.color = C.GOLD; g.draw(Ellipse2D.Double(x + 1, y + 1, s - 3, s - 3)) }; Zeichen.malen(g, zeichen, (width - gross) / 2.0, (height - gross) / 2.0, gross.toDouble(), if (gefuellt) C.GRUND else farbe); g.dispose() }
+        if (isFocusOwner) { g.color = C.GOLD; g.draw(Ellipse2D.Double(x + 1, y + 1, s - 3, s - 3)) }; if (schrift.isNotEmpty()) { g.font = Schrift.mittel(12); g.color = farbe; g.drawString(schrift, (width - g.fontMetrics.stringWidth(schrift)) / 2, height / 2 + 4) } else Zeichen.malen(g, zeichen, (width - gross) / 2.0, (height - gross) / 2.0, gross.toDouble(), if (gefuellt) C.GRUND else farbe); g.dispose() }
 }
 /** Beschrifteter Knopf bzw. Auswahl. */
 class Knopf(s: String, private val stark: Boolean = false, private val zeichen: String? = null, private val tun: () -> Unit) : JButton(s) { var an = stark; set(v) { if (v != field) { field = v; repaint() } }; private var drueber = false; var stern = false

@@ -41,6 +41,7 @@ private fun buchLaden(a: MainActivity, b: Buch) {
 private fun geladene(a: MainActivity, b: Buch) = if (b.eigen) emptyList() else b.kapitel.filter { a.bib.istOffline(it) }
 private fun buchMenue(a: MainActivity, b: Buch, vomRegal: Boolean) { val pc = App.podcasts; val da = geladene(a, b); val imRegal = pc.regal.any { it.id == b.id }; val m = Blatt(a, b.name, b.autor)
     if (vomRegal) m.zeile(R.drawable.i_buch, "Hörbuch öffnen", "alle Kapitel") { a.auf(BuchSeite(a, b)) }
+    if (b.autor.isNotEmpty()) m.zeile(R.drawable.i_person, "Mehr von ${b.autor}") { a.auf(BuchSuche(a, b.autor)) }
     if (pc.angefangen(b) || pc.fertig(b)) m.zeile(R.drawable.i_zurueck, "Von vorn anfangen") { val r = pc.vonVorn(b); a.sp.hinweis("Beginnt von vorn") { r() } }
     if (!b.eigen && da.size < b.kapitel.size) m.zeile(R.drawable.i_laden, "Offline verfügbar machen", if (da.isEmpty()) "das ganze Buch" else "${da.size} von ${b.kapitel.size} Kapiteln sind schon da") { buchLaden(a, b) }
     if (da.isNotEmpty()) m.zeile(R.drawable.i_eimer, "Vom Handy löschen", "das Buch bleibt im Regal") { val l = da.filter { it.id != a.sp.titel?.id }; l.forEach { pc.vomHandy(it) }; a.sp.hinweis(if (l.size < da.size) "Gelöscht bis auf das laufende Kapitel" else "Vom Handy gelöscht") }
@@ -126,7 +127,7 @@ class BuchSeite(a: MainActivity, private val von: Buch) : Seite(a), TitelSicht {
 }
 
 // ------------------------------------------------------------------ Suche im freien Archiv
-class BuchSuche(a: MainActivity) : Seite(a) {
+class BuchSuche(a: MainActivity, private val anfang: String = "") : Seite(a) {
     private val f = a.feld("", "Titel oder Autor", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); private var l = listOf<BuchFund>(); private val da = HashSet<String>()
     private var nr = 0; private var frage = ""; private var neueste = false; private var seite = 0; private var mehr = true; private var holt = false; private var pech = false
     private val sprachen = listOf("de" to "Deutsch", "en" to "Englisch", "" to "Alle").map { (k, n) -> k to a.chip(n, false) { if (a.e.buchSprache != k) { a.e.buchSprache = k; neu() } } }
@@ -137,11 +138,11 @@ class BuchSuche(a: MainActivity) : Seite(a) {
             val b = l[i]; val ms = Rss.dauer(b.dauer); val im = App.podcasts.regal.any { it.id == Buecher.kennung(b.kennung) }; App.bilder.zeigen(z.getChildAt(0) as ImageView, b.cover, b.name, a.dp(60)); (z.getChildAt(1) as LinearLayout).let { (it.getChildAt(0) as TextView).text = b.name; (it.getChildAt(1) as TextView).text = listOf(if (ms > 0) Buecher.zeitGrob(ms) else "", b.autor).filter { it.isNotEmpty() }.joinToString(" · ") }
             z.getChildAt(2).visibility = if (im) View.VISIBLE else View.GONE; z.contentDescription = "${b.name} von ${b.autor}" + if (im) ", im Regal" else ""; return z } }
     private val ruhe = Runnable { if (f.text.toString().trim() != frage) neu() }
-    override fun bauen(): View { f.imeOptions = EditorInfo.IME_ACTION_SEARCH or OHNE_VOLLBILD; f.setOnEditorActionListener { _, _, _ -> App.haupt.removeCallbacks(ruhe); a.tastaturWeg(); ruhe.run(); true }
+    override fun bauen(): View { if (anfang.isNotEmpty()) f.setText(anfang); f.imeOptions = EditorInfo.IME_ACTION_SEARCH or OHNE_VOLLBILD; f.setOnEditorActionListener { _, _, _ -> App.haupt.removeCallbacks(ruhe); a.tastaturWeg(); ruhe.run(); true }
         f.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable?) { App.haupt.removeCallbacks(ruhe); App.haupt.postDelayed(ruhe, 800) }; override fun beforeTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {}; override fun onTextChanged(s: CharSequence?, x: Int, y: Int, z: Int) {} })
         val kopf = a.senkrecht(a.menueZeile(R.drawable.i_teilen, "vorleser.net: rund 700 deutsche Hörbücher", "im Browser laden, danach hier als eigenes Hörbuch führen") { try { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.vorleser.net"))) } catch (_: Exception) { a.sp.hinweis("Kein Browser gefunden") } },
             a.text("Von Freiwilligen eingelesen, gemeinfrei in den USA; in Deutschland kann bei einzelnen Büchern noch Schutz bestehen.", 12f, F.MATT).apply { setPadding(a.dp(20), a.dp(4), a.dp(20), a.dp(10)); setLineSpacing(0f, 1.2f) })
-        sicht = listenSicht(a).apply { addHeaderView(kopf, null, false); addFooterView(stand, null, false); adapter = ad; setOnItemClickListener { _, _, i, _ -> l.getOrNull(i - 1)?.let { b -> val id = Buecher.kennung(b.kennung); a.auf(BuchSeite(a, App.podcasts.buch(id) ?: Buch(id, b.name, b.autor, b.cover, "", emptyList(), "https://archive.org/details/${b.kennung}"))) } }
+        sicht = listenSicht(a).apply { addHeaderView(kopf, null, false); addFooterView(stand, null, false); adapter = ad; setOnItemClickListener { _, _, i, _ -> l.getOrNull(i - 1)?.let { b -> val id = Buecher.kennung(b.kennung); a.auf(BuchSeite(a, App.podcasts.buch(id) ?: Buch(id, b.name, b.autor, b.cover, "", emptyList(), "https://archive.org/details/${b.kennung}"))) } }; setOnItemLongClickListener { _, _, i, _ -> l.getOrNull(i - 1)?.let { b -> mehrVonAutor(a, b.name, b.autor, true) }; true }
             setOnScrollListener(object : AbsListView.OnScrollListener { override fun onScrollStateChanged(v: AbsListView, s: Int) { if (s == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) a.tastaturWeg() }; override fun onScroll(v: AbsListView, erste: Int, sichtbar: Int, alle: Int) { if (l.isNotEmpty() && mehr && !pech && erste + sichtbar > alle - 14) laden() } }) }
         return a.senkrecht(a.waagrecht().apply { setPadding(a.dp(4), a.dp(8), a.dp(16), a.dp(8)); addView(a.bild(R.drawable.i_links, "Zurück") { a.zurueck() }); addView(f, lp(0, SOVIEL, 1f)) },
             a.reihe(sprachen.map { it.second } + a.text("", 14f).apply { minWidth = a.dp(10) } + folgen.map { it.second }, 20).apply { setPadding(paddingLeft, a.dp(4), paddingRight, a.dp(8)) }).apply { addView(sicht, lp(VOLL, 0, 1f)) } }

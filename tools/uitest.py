@@ -887,6 +887,11 @@ def speicher():
 def bpm():
     """BPM tippen im Spieler."""
     frisch(); klick("Musik"); klick("Titel"); klick("Morgenrot von Klickgans"); klick("Laufender Titel"); time.sleep(3); foto("bpm_spieler"); klick("Mehr", 1.5, letzte=True); foto("bpm_menue"); klick("BPM tippen"); time.sleep(1); m = finde("Tempo tippen"); pruefe("Tippfläche ist da", bool(m)); a, b, c, d = map(int, m.groups()[-4:]); adb(f"'for i in 1 2 3 4 5 6 7 8; do input tap {(a + c) // 2} {(b + d) // 2}; sleep 0.4; done'"); foto("bpm_tippen"); x = baum(); pruefe("Tempo steht da", bool(re.search(r'text="\d{2,3}"[^>]*content-desc="Tempo tippen"', x)), " ".join(re.findall(r'text="([^"]*)"[^>]*content-desc="Tempo tippen"', x)))
+def mehrvon():
+    """Vom Album und vom Podcast zu dem, der es gemacht hat."""
+    run(f"ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=300:duration=180' -b:a 64k '{OUT}/_musik/pod.mp3'")
+    frisch(); klick("Musik"); klick("Alben"); time.sleep(1); n = len(echos()); klick("Testalbum von Klickgans", lang=True); time.sleep(1); foto("mehr_album"); klick("Künstler öffnen"); time.sleep(1.5); foto("mehr_kuenstler"); x = baum(); pruefe("Album führt zum Künstler", bool(finde("Klickgans", x)) and bool(finde("Gemischt abspielen", x)))
+    start(); klick("Podcasts"); klick("Podcast suchen"); time.sleep(1); adb("input text http://10.0.2.2:4533/feed.xml"); n = len(echos()); adb("input keyevent 66"); warte("Verzeichnis Gänsefunk", 15, n); time.sleep(1.5); klick("Klickgans"); time.sleep(3); foto("mehr_podcast"); pruefe("Podcast führt zur Suche nach der Person", bool(re.search(r'text="Klickgans"[^>]*class="android.widget.EditText"', baum()))); heil("Mehr von insgesamt", n)
 def ausblenden():
     """Album ausblenden: weg aus der Sammlung, in den Einstellungen wieder zu holen."""
     frisch(); klick("Musik"); klick("Alben"); time.sleep(1); n = len(echos()); klick("Testalbum von Klickgans", lang=True); time.sleep(1); foto("ausblenden_menue"); klick("Album ausblenden"); pruefe("Album wird ausgeblendet", bool(warte("Hinweis .*ist ausgeblendet", 6, n))); time.sleep(1.5)
